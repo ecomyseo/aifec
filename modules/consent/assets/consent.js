@@ -9,6 +9,8 @@
   var FOC = 'a[href],button,input:not([disabled]),summary';
   var opener = null, H = d.documentElement, cur = read();
 
+  w.ResizeObserver && new ResizeObserver(function () { var h=L1.offsetHeight;H.style.setProperty('--af-consent-h', h ? h + 12 + 'px' : '0px'); }).observe(L1);
+
   function read() {
     var m = d.cookie.match(new RegExp('(?:^|; )' + NAME + '=([^;]*)'));
     var p = m ? decodeURIComponent(m[1]).split('.') : [];
@@ -91,7 +93,6 @@
     L1.hidden = n !== 1;
     L2.hidden = n !== 2;
     box.hidden = !n;
-    H.style.setProperty('--af-consent-h', n === 1 ? L1.offsetHeight + 12 + 'px' : '0px');
     if (n === 2) {
       sync();
       opener = opener || d.activeElement;

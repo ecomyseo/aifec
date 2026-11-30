@@ -49,7 +49,8 @@ test('las variantes caben en su caja sin deformar: 2000 × 1000 da card 480 × 2
     $app = mediaApp();
     $row = mediaLib($app)->store(mediaImage(2000, 1000, 'jpeg', 4), 'ancha.jpg');
 
-    same(['thumb', 'card', 'large'], array_keys($row['variants']));
+    same(['thumb', 'card', 'large', 'small', 'medium', 'wide'], array_keys($row['variants']));
+    same(860, $row['variants']['wide']['width']);
     same(['width' => 160, 'height' => 80], ['width' => $row['variants']['thumb']['width'], 'height' => $row['variants']['thumb']['height']]);
     same(['width' => 480, 'height' => 240], ['width' => $row['variants']['card']['width'], 'height' => $row['variants']['card']['height']]);
     same(['width' => 1200, 'height' => 600], ['width' => $row['variants']['large']['width'], 'height' => $row['variants']['large']['height']]);
@@ -344,7 +345,7 @@ test('regenerate() rehace las variantes que faltan y quita las que ya no valen',
     $lib->regenerate($row['id']);
 
     $after = $lib->get($row['id']);
-    same(['thumb', 'card', 'large'], array_keys($after['variants']));
+    same(['thumb', 'card', 'large', 'small', 'medium', 'wide'], array_keys($after['variants']));
     foreach ($after['variants'] as $variant) {
         check(is_file($root . '/' . $variant['path']), 'existe ' . $variant['path']);
     }
@@ -392,4 +393,19 @@ test('todos los mensajes de error del módulo tienen traducción al castellano',
         }
     }
     check($found >= 15, 'se encontraron los mensajes (' . $found . ')');
+});
+
+test('las imágenes guardadas sin los anchos intermedios se rehacen solas, y una sin original no atasca', function (): void {
+    $app = mediaApp();
+    $library = mediaLib($app);
+    $first = $library->store(mediaImage(2000, 1000), 'a.jpg');
+    $second = $library->store(mediaImage(2000, 1000, 'jpeg', 2), 'b.jpg');
+    foreach ([$first, $second] as $row) {
+        $old = array_intersect_key($row['variants'], ['thumb' => 1, 'card' => 1, 'large' => 1]);
+        $app->db()->update('media', ['variants' => json_encode($old)], ['id' => (int) $row['id']]);
+    }
+    unlink(mediaRoot($app) . '/' . $first['path']);
+    same(2, $library->backfill());
+    check(isset($library->get((int) $second['id'])['variants']['wide']), 'la que tiene original queda al día');
+    same(0, $library->backfill(), 'no vuelve sobre las ya tratadas');
 });

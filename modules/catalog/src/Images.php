@@ -38,6 +38,7 @@ final class Images
             'thumb' => (string) $image['thumb'],
             'card' => (string) $image['card'],
             'large' => (string) $image['large'],
+            'srcset' => isset($image['srcset']) ? (string) $image['srcset'] : '',
         ];
     }
 

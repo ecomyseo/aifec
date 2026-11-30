@@ -45,7 +45,7 @@ test('purchasable de un producto sencillo: todo lo que pide el carrito', functio
     same(false, $pu['on_sale']);
     same(true, $pu['available']);
     same('', $pu['reason']);
-    same(['id', 'url', 'alt', 'width', 'height', 'thumb', 'card', 'large'], array_keys($pu['image']));
+    same(['id', 'url', 'alt', 'width', 'height', 'thumb', 'card', 'large', 'srcset'], array_keys($pu['image']));
     same('Foto 1 de Silla Ergo', $pu['image']['alt']);
 });
 

@@ -249,7 +249,7 @@ test('imágenes: por orden, la principal primero, con las claves del contrato y 
     $id = aifecProduct($app, ['name' => 'Lámpara', 'images' => 3]);
     $p = aifecCatalog($app)->product($id);
     same(3, count($p['images']));
-    same(['id', 'url', 'alt', 'width', 'height', 'thumb', 'card', 'large'], array_keys($p['images'][0]));
+    same(['id', 'url', 'alt', 'width', 'height', 'thumb', 'card', 'large', 'srcset'], array_keys($p['images'][0]));
     same($p['images'][0], $p['image']);
     contains('foto-', $p['image']['thumb']);
     contains('-thumb.webp', $p['image']['thumb']);

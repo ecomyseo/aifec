@@ -20,6 +20,9 @@ $gm_name = isset($gm_p['name']) ? (string) $gm_p['name'] : '';
 $gm_id = isset($gm_p['id']) ? (int) $gm_p['id'] : 0;
 $gm_brand = isset($gm_p['brand']) && is_string($gm_p['brand']) ? trim($gm_p['brand']) : '';
 $gm_image = isset($gm_p['image']) && is_array($gm_p['image']) ? $gm_p['image'] : null;
+// Una portada apaisada llena el ancho de la tarjeta; una cuadrada queda limitada por su alto.
+$gm_sizes = $gm_image !== null && !empty($gm_image['height']) && (int) $gm_image['width'] / (int) $gm_image['height'] > 1.4
+    ? '(max-width: 700px) 90vw, 270px' : '(max-width: 700px) 140px, 220px';
 $gm_price = isset($gm_p['price']) && is_array($gm_p['price']) ? $gm_p['price'] : [];
 $gm_avail = isset($gm_p['availability']) && is_array($gm_p['availability']) ? $gm_p['availability'] : [];
 $gm_rating = isset($gm_p['rating']) && is_array($gm_p['rating']) ? $gm_p['rating'] : null;
@@ -41,7 +44,7 @@ $gm_live = $gm_buy !== null && !empty($gm_buy['variants']);
 <?php if ($gm_home) : ?>
 <article class="gm-card gm-card-home af-product-card<?= $gm_out ? ' is-out' : '' ?>">
     <span class="af-product-card-media">
-        <?= image_tag($gm_image, 'card', ['class' => 'gm-card-img af-product-card-img', 'alt' => $gm_name]) ?>
+        <?= image_tag($gm_image, 'card', ['class' => 'gm-card-img af-product-card-img', 'alt' => $gm_name, 'sizes' => $gm_sizes]) ?>
     </span>
     <div class="af-product-card-body">
         <?php if ($gm_show_brand) : ?>
@@ -63,7 +66,7 @@ $gm_live = $gm_buy !== null && !empty($gm_buy['variants']);
 <article class="gm-card af-product-card<?= $gm_out ? ' is-out' : '' ?>"<?= $gm_buy !== null ? ' data-af-card data-af-card-url="' . e($gm_url) . '"' . ($gm_live ? ' data-af-variants' : '') : '' ?>>
     <figure class="gm-card-fig">
         <a class="af-product-card-media" href="<?= e($gm_url !== '' ? $gm_url : '#') ?>" tabindex="-1" aria-hidden="true">
-            <?= image_tag($gm_image, 'card', ['class' => 'gm-card-img af-product-card-img', 'alt' => $gm_name]) ?>
+            <?= image_tag($gm_image, 'card', ['class' => 'gm-card-img af-product-card-img', 'alt' => $gm_name, 'sizes' => $gm_sizes]) ?>
         </a>
         <?= $this->partial('partials/badges', ['product' => $gm_p, 'tag' => 'ul', 'item' => 'li', 'sale_label' => t('Sale')]) ?>
     </figure>

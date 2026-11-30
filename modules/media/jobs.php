@@ -15,5 +15,7 @@ return [
     'handlers' => [
         'media.regenerate' => [MediaJobs::class, 'regenerate'],
     ],
-    'cron' => [],
+    'cron' => [
+        'media.backfill' => ['every' => 300, 'run' => [MediaJobs::class, 'backfill'], 'description' => 'Creates the missing image sizes of older images'],
+    ],
 ];

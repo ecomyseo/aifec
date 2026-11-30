@@ -143,6 +143,7 @@ final class AssetServer
         foreach ($files as $f) {
             $target = $publicDir . '/assets/' . $f[0] . '/' . $f[1] . '/' . $build . '/' . $f[2];
             if (is_file($target)) {
+                self::readable($publicDir, $target);
                 continue;
             }
             if (!is_dir(dirname($target))) {
@@ -157,6 +158,7 @@ final class AssetServer
             } else {
                 copy($f[3], $target);
             }
+            self::readable($publicDir, $target);
         }
         if (!is_dir($publicDir . '/assets')) {
             mkdir($publicDir . '/assets', 0775, true);
@@ -164,8 +166,24 @@ final class AssetServer
         $tmp = $publicDir . '/assets/build.txt.' . bin2hex(random_bytes(3));
         file_put_contents($tmp, $build);
         rename($tmp, $publicDir . '/assets/build.txt');
+        self::readable($publicDir, $publicDir . '/assets/build.txt');
 
         return ['build' => $build, 'files' => count($files)];
+    }
+
+    /**
+     * El servidor web suele ser otro usuario: si no puede leer lo publicado, lo sirve PHP y sin minificar.
+     * Da lectura al fichero y paso a sus carpetas hasta «assets», tenga el umask que tenga quien publica.
+     */
+    private static function readable(string $publicDir, string $file): void
+    {
+        for ($path = $file; strlen($path) > strlen($publicDir); $path = dirname($path)) {
+            $mode = fileperms($path);
+            $wanted = is_dir($path) ? 0055 : 0044;
+            if ($mode !== false && ($mode & $wanted) !== $wanted) {
+                @chmod($path, ($mode & 07777) | $wanted);
+            }
+        }
     }
 
     /**

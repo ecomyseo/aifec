@@ -34,7 +34,11 @@ use Aifec\Util\Str;
 final class Library
 {
     /** @var array<string,array{0:int,1:int}> tamaños que siempre existen (el tema puede cambiarlos o añadir más) */
-    private const DEFAULT_SIZES = ['thumb' => [160, 160], 'card' => [480, 480], 'large' => [1200, 1200]];
+    private const DEFAULT_SIZES = [
+        'thumb' => [160, 160], 'card' => [480, 480], 'large' => [1200, 1200],
+        // Anchos intermedios del srcset: tarjeta en el móvil, ficha en el móvil y ficha en el escritorio.
+        'small' => [256, 256], 'medium' => [720, 720], 'wide' => [860, 860],
+    ];
 
     /** Megapíxeles máximos de una imagen subida. */
     private const MAX_PIXELS = 50000000;
@@ -397,6 +401,34 @@ final class Library
             }
         }
         $this->app->db()->update('media', ['variants' => $variants === [] ? null : $this->json($variants)], ['id' => $id]);
+    }
+
+    /**
+     * Rehace, por tandas, las variantes de las imágenes guardadas antes de que existieran los anchos intermedios.
+     * Avanza por id y no vuelve atrás: una imagen sin original no atasca a las demás.
+     *
+     * @return int imágenes tratadas en esta tanda
+     */
+    public function backfill(int $limit = 20): int
+    {
+        $after = $this->app->settings()->int('media.backfill_after', 0);
+        $rows = $this->app->db()->select(
+            'SELECT id FROM {media} WHERE id > ? AND variants IS NOT NULL AND variants NOT LIKE ? ORDER BY id LIMIT ' . max(1, $limit),
+            [$after, '%"wide"%']
+        );
+        foreach ($rows as $row) {
+            $after = (int) $row['id'];
+            try {
+                $this->regenerate($after);
+            } catch (MediaException $e) {
+                $this->app->log()->warning('Media backfill failed', ['id' => $after, 'error' => $e->getMessage()]);
+            }
+        }
+        if ($rows !== []) {
+            $this->app->settings()->set('media.backfill_after', $after);
+        }
+
+        return count($rows);
     }
 
     // ------------------------------------------------------------------ alta (interior)

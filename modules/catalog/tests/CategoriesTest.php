@@ -88,7 +88,8 @@ test('la imagen de la categoría y la de sus hijas, con el módulo de medios', f
     aifecCategory($app, 'Oficina', $root, ['media_id' => $childMedia]);
     $category = aifecCatalog($app)->category($root);
     same('Sillas', $category['image']['alt']);
-    same(['id', 'url', 'alt', 'width', 'height', 'thumb', 'card', 'large'], array_keys($category['image']));
+    same(['id', 'url', 'alt', 'width', 'height', 'thumb', 'card', 'large', 'srcset'], array_keys($category['image']));
+    contains('-card.webp ', $category['image']['srcset'], 'sin srcset el móvil descarga la copia grande (PageSpeed, 30/11/2026)');
     same('Oficina', $category['children'][0]['image']['alt']);
 });
 

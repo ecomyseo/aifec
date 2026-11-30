@@ -1,3 +1,7 @@
+# AIFEC 1.4.2
+
+PageSpeed: las imágenes de producto salen con `srcset` y anchos intermedios (256, 720 y 860 px), que las ya subidas reciben solas por tandas; los recursos publicados quedan legibles por el servidor web; el aviso de cookies ya no fuerza el cálculo del diseño. El asistente compara dos productos explicando las diferencias que figuran en sus fichas, pide los nombres que faltan cuando la pareja es ambigua y comprueba la respuesta del carrito antes de darla por buena.
+
 # AIFEC 1.4.1
 
 El botón «Más información» respeta el idioma de la conversación al mostrar un producto buscado por su título completo.

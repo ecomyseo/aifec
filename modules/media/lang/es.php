@@ -14,6 +14,7 @@ return [
     'Media' => 'Medios',
     'Media library: optimised images and private files' => 'Biblioteca de medios: imágenes optimizadas y ficheros privados',
     'Add images' => 'Añadir imágenes',
+    'Creates the missing image sizes of older images' => 'Crea los tamaños que faltan en las imágenes antiguas',
     'All folders' => 'Todas las carpetas',
     'Alternative text' => 'Texto alternativo',
     'Between 50 and 95. Higher is sharper and heavier.' => 'Entre 50 y 95. Más alto es más nítido y pesa más.',

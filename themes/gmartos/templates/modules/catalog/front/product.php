@@ -83,7 +83,7 @@ $gm_cta_second = gmartos_link((string) theme_option('cta_link2', ''));
                         $gm_first['alt'] = (string) $gm_p['name'];
                     }
                     ?>
-                    <?= image_tag($gm_first, 'large', ['loading' => 'eager', 'fetchpriority' => 'high', 'data-af-gallery-main' => true]) ?>
+                    <?= image_tag($gm_first, 'large', ['loading' => 'eager', 'fetchpriority' => 'high', 'data-af-gallery-main' => true, 'sizes' => '(max-width: 759px) calc(100vw - 2.6rem), min(860px, calc(100vw - 31rem))']) ?>
                 </div>
                 <?php if (count($gm_images) > 1) : ?>
                     <ul class="af-gallery-thumbs">

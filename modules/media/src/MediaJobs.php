@@ -42,4 +42,14 @@ final class MediaJobs
 
         return 'Image ' . $id . ' regenerated';
     }
+
+    /** Tarea periódica: pone los anchos intermedios a las imágenes que ya estaban. */
+    public static function backfill(App $app): ?string
+    {
+        /** @var Library $library */
+        $library = $app->service('media');
+        $done = $library->backfill();
+
+        return $done > 0 ? $done . ' images regenerated' : null;
+    }
 }

@@ -264,7 +264,8 @@ if (!function_exists('app')) {
         ];
         if (!empty($image['srcset'])) {
             $base['srcset'] = (string) $image['srcset'];
-            $base['sizes'] = '(max-width: 600px) 50vw, 25vw';
+            $sizes = ['thumb' => '160px', 'large' => '(max-width: 759px) 100vw, 860px'];
+            $base['sizes'] = isset($sizes[$size]) ? $sizes[$size] : '(max-width: 600px) 50vw, 25vw';
         }
 
         return '<img' . attrs($attrs + $base) . '>';
