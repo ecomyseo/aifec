@@ -166,6 +166,7 @@ a{text-underline-offset:.18em}
 .af-post>*,.af-page>*{max-width:none}
 .cf-shelf-intro{max-width:44rem}
 .cf-shelf-intro .af-prose{color:var(--muted)}
+.af-listing-description{color:var(--muted)}
 .cf-shelf-box{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:.5rem 1rem;margin:0;padding:1.1rem 1.25rem;border:1px solid var(--line);border-radius:calc(var(--radius) + 2px);background:var(--surface)}
 .cf-shelf-box dt{color:var(--muted);font-size:.75rem;font-weight:600;letter-spacing:.08em;line-height:1.9;text-transform:uppercase}
 .cf-shelf-box dd{margin:0;font-weight:600}

@@ -229,6 +229,10 @@ final class ListingController
             'kind' => $ctx['kind'],
             'heading' => $ctx['heading'],
             'description' => Support::html((string) $ctx['description']),
+            // Solo las categorías eligen: vacío deja la descripción donde cada tema la pone (marcas y demás listados).
+            'description_position' => $ctx['kind'] === 'category'
+                ? ($app->settings()->str('catalog.category_description', 'bottom') === 'top' ? 'top' : 'bottom')
+                : '',
             'children' => is_array($ctx['children']) ? $ctx['children'] : [],
             'result' => $result,
             'facets' => $facets,

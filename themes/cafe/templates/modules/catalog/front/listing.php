@@ -16,6 +16,7 @@
  * @var string                                    $kind      category, brand o search
  * @var string                                    $heading   título de la página
  * @var string                                    $description HTML limpio de la descripción (puede ir vacío)
+ * @var string|null                               $description_position en una categoría, top o bottom; en lo demás, vacío
  * @var array<int,array<string,mixed>>            $children  subcategorías: name, url, image, product_count
  * @var array<string,mixed>                       $result    lo que da catalog->listing()
  * @var array<int,array<string,mixed>>            $facets
@@ -51,7 +52,7 @@ foreach ($cf_makers !== null ? $cf_makers['values'] : [] as $cf_value) {
         <header class="cf-shelf-head">
             <div class="cf-shelf-intro">
                 <h1 class="af-title"><?= e($heading) ?></h1>
-                <?php if ($description !== '' && $query->page === 1) : ?>
+                <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') !== 'bottom') : ?>
                     <div class="af-prose"><?= $description ?></div>
                 <?php endif; ?>
             </div>
@@ -119,4 +120,7 @@ foreach ($cf_makers !== null ? $cf_makers['values'] : [] as $cf_value) {
             <?php endif; ?>
         </div>
     </section>
+    <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') === 'bottom') : ?>
+        <div class="af-prose af-listing-description"><?= $description ?></div>
+    <?php endif; ?>
 </div>

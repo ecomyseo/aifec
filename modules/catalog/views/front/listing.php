@@ -13,6 +13,7 @@
  * @var string                                    $kind      category, brand o search
  * @var string                                    $heading   título de la página
  * @var string                                    $description HTML limpio de la descripción (puede ir vacío)
+ * @var string|null                               $description_position en una categoría, top o bottom; en lo demás, vacío
  * @var array<int,array<string,mixed>>            $children  subcategorías: name, url, image, product_count
  * @var array<string,mixed>                       $result    lo que da catalog->listing()
  * @var array<int,array<string,mixed>>            $facets
@@ -28,7 +29,7 @@ $af_total = (int) $result['total'];
 <div class="af-container af-section">
     <?= $this->partial('partials/breadcrumbs', ['crumbs' => $crumbs]) ?>
     <h1 class="af-title"><?= e($heading) ?></h1>
-    <?php if ($description !== '' && $query->page === 1) : ?>
+    <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') !== 'bottom') : ?>
         <div class="af-prose"><?= $description ?></div>
     <?php endif; ?>
     <?php if ($children !== []) : ?>
@@ -83,4 +84,7 @@ $af_total = (int) $result['total'];
             <?php endif; ?>
         </div>
     </div>
+    <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') === 'bottom') : ?>
+        <div class="af-prose af-listing-description"><?= $description ?></div>
+    <?php endif; ?>
 </div>

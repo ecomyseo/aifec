@@ -389,3 +389,92 @@ test('importes escritos por una persona: coma o punto, millares, símbolo y lo q
     same('Entrega en 2 a 4 días', Support::delivery([2, 4]));
     check($app->has('catalog'), 'servicio publicado');
 });
+
+/** En qué punto del listado está la descripción: antes de la primera tarjeta («top») o después de la paginación («bottom»). */
+function frontDescriptionAt(string $html, string $text = '<p>Todo para <b>casa</b></p>'): string
+{
+    if (substr_count($html, $text) !== 1) {
+        return substr_count($html, $text) . ' veces';
+    }
+    $at = strpos($html, $text);
+    // Cada tema pone sus clases delante o detrás de «af-product-card».
+    preg_match_all('/class="[^"]*(?<![\w-])af-product-card(?![\w-])/', $html, $found, PREG_OFFSET_CAPTURE);
+    $cards = array_column($found[0], 1);
+    if ($cards === []) {
+        $empty = strpos($html, 'af-empty-title');
+        $cards = $empty === false ? [] : [$empty];
+    }
+    if ($cards === []) {
+        return 'sin listado';
+    }
+    if ($at < $cards[0]) {
+        return 'top';
+    }
+    $pager = strpos($html, 'class="af-pagination"');
+
+    return $at > $cards[count($cards) - 1] && ($pager === false || $at > $pager) ? 'bottom' : 'en medio';
+}
+
+test('descripción de la categoría: abajo de fábrica y arriba si se elige, en todos los temas y en un hijo', function (): void {
+    // «aifec» es el hijo: no trae listado propio y hereda el de «base».
+    $themes = ['base', 'aifec', 'atelier', 'cafe', 'despensa', 'gmartos', 'lookbook', 'metrica', 'taller'];
+    foreach ($themes as $theme) {
+        foreach (['' => 'bottom', 'bottom' => 'bottom', 'top' => 'top'] as $setting => $expected) {
+            $settings = ['theme.active' => $theme, 'catalog.per_page' => 2];
+            if ($setting !== '') {
+                $settings['catalog.category_description'] = $setting;
+            }
+            $app = catalogApp($settings, ['catalog', 'media']);
+            frontListingShop($app);
+            $web = new TestClient($app);
+            $body = $web->get('/categoria/muebles')->body;
+            contains('rel="next"', $body, $theme . ': hay paginación');
+            same($expected, frontDescriptionAt($body), $theme . ' con «' . $setting . '»');
+            notContains('<p>Todo para <b>casa</b></p>', $web->get('/categoria/muebles?page=2')->body, $theme . ': solo en la primera página');
+        }
+    }
+});
+
+test('descripción de la categoría: se ve aunque no tenga productos, arriba y abajo', function (): void {
+    foreach (['base', 'lookbook', 'metrica'] as $theme) {
+        foreach (['top', 'bottom'] as $position) {
+            $app = catalogApp(['theme.active' => $theme, 'catalog.category_description' => $position], ['catalog', 'media']);
+            aifecCategory($app, 'Vacía', null, ['description' => '<p>Todo para <b>casa</b></p>']);
+            $body = (new TestClient($app))->get('/categoria/vacia')->body;
+            contains('af-empty-title', $body);
+            same($position, frontDescriptionAt($body), $theme . ' sin productos, ' . $position);
+        }
+    }
+});
+
+test('descripción de la categoría: la marca se queda como estaba con cualquier valor', function (): void {
+    foreach (['base' => 'top', 'atelier' => 'top', 'lookbook' => 'bottom'] as $theme => $expected) {
+        foreach (['top', 'bottom'] as $position) {
+            $app = catalogApp(['theme.active' => $theme, 'catalog.category_description' => $position], ['catalog', 'media']);
+            frontListingShop($app);
+            $brand = (int) $app->db()->value('SELECT id FROM {brands} WHERE name = ?', ['Zeta']);
+            $app->db()->update('brands', ['description' => '<p>La marca <b>Zeta</b></p>'], ['id' => $brand]);
+            $body = (new TestClient($app))->get('/marca/zeta')->body;
+            same($expected, frontDescriptionAt($body, '<p>La marca <b>Zeta</b></p>'), $theme . ': marca con ' . $position);
+        }
+    }
+});
+
+test('descripción de la categoría: guardar el ajuste cambia la página guardada en caché', function (): void {
+    $app = catalogApp([], ['catalog', 'media']);
+    frontListingShop($app);
+    $web = new TestClient($app);
+    $saved = static function () use ($app): ?\Aifec\Kernel\Response {
+        $request = \Aifec\Kernel\Request::create('GET', '/categoria/muebles');
+        $request->host = 'tienda.test';
+        $request->secure = true;
+
+        return \Aifec\Kernel\PageCache::serve($app->site(), $request, $app->clock());
+    };
+    same('bottom', frontDescriptionAt($web->get('/categoria/muebles')->body));
+    check($saved() !== null && frontDescriptionAt($saved()->body) === 'bottom', 'la página queda guardada en caché');
+    $app->settings()->set('catalog.category_description', 'top');
+    $app->hooks()->fire('settings.saved', 'catalog', ['catalog.category_description'], $app);
+    same(null, $saved(), 'guardar el ajuste retira la copia, sin vaciar nada a mano');
+    same('top', frontDescriptionAt($web->get('/categoria/muebles')->body));
+});

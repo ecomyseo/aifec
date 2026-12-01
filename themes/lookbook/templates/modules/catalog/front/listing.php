@@ -4,7 +4,8 @@
  * y una búsqueda, compuesto como un capítulo de revista: título centrado en serifa cursiva con las subcategorías como
  * palabras; una línea de índice entre dos filetes (los filtros son palabras que abren su lista a todo el ancho, y a la
  * derecha van el recuento y el orden); y la secuencia de piezas, que alterna dos grandes con cuatro. Sin columna
- * lateral. La descripción cierra el capítulo. En móvil los filtros son el panel «af-filters» que abre la barra inferior.
+ * lateral. La descripción cierra el capítulo, o abre la cabecera si la configuración la pone arriba. En móvil los
+ * filtros son el panel «af-filters» que abre la barra inferior.
  * Conserva todos los datos de la plantilla original.
  *
  * @author    Ecom Experts <ecomyseo@gmail.com>
@@ -16,6 +17,7 @@
  * @var string                                    $kind      category, brand o search
  * @var string                                    $heading   título de la página
  * @var string                                    $description HTML limpio de la descripción (puede ir vacío)
+ * @var string|null                               $description_position en una categoría, top o bottom; en lo demás, vacío
  * @var array<int,array<string,mixed>>            $children  subcategorías: name, url, image, product_count
  * @var array<string,mixed>                       $result    lo que da catalog->listing()
  * @var array<int,array<string,mixed>>            $facets
@@ -48,6 +50,9 @@ if ($kind === 'search') {
                         <a class="lb-word" href="<?= e((string) $lb_child['url']) ?>"><?= e((string) $lb_child['name']) ?> <sup><?= e((int) $lb_child['product_count']) ?></sup></a>
                     <?php endforeach; ?>
                 </nav>
+            <?php endif; ?>
+            <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') === 'top') : ?>
+                <div class="lb-chapter-intro af-prose"><?= ($description) ?></div>
             <?php endif; ?>
         </header>
         <div class="lb-contents">
@@ -97,7 +102,7 @@ if ($kind === 'search') {
                 </div>
             <?php endif; ?>
         </div>
-        <?php if ($description !== '' && $query->page === 1) : ?>
+        <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') !== 'top') : ?>
             <footer class="lb-chapter-note af-prose"><?= ($description) ?></footer>
         <?php endif; ?>
     </section>

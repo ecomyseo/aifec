@@ -224,6 +224,7 @@ a.mt-card-pick:hover small{color:var(--accent-ink)}
 .af-prose{max-width:none;line-height:1.7}
 .af-post>*,.af-page>*{max-width:none}
 .mt-shelf-head .af-prose{color:var(--muted)}
+.af-listing-description{color:var(--muted)}
 .mt-shelf-head .af-prose p:last-child{margin-bottom:0}
 .mt-subs ul{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
 .mt-subs a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.35rem .9rem;border:1px solid var(--ink);color:var(--ink);font-size:.875rem;font-weight:600;text-decoration:none}

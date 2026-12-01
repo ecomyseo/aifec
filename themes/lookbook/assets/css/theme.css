@@ -150,6 +150,7 @@ a{text-underline-offset:.2em}
 .lb-sequence>li,.lb-rail>li{min-width:0}
 .lb-blank{border-bottom:1px solid var(--line)}
 .lb-chapter-note{max-width:47rem;margin:5rem auto 0;color:var(--muted)}
+.lb-chapter-intro{max-width:47rem;margin:1.75rem auto 0;color:var(--muted);text-align:left}
 .lb-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.5rem .65rem;margin:0;padding:0;list-style:none}
 
 /* ---------- ficha: fotos a la vista a la izquierda, compra estrecha a la derecha ---------- */

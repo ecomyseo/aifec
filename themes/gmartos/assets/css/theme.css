@@ -5,7 +5,7 @@
  * Tipografía de origen: «Segoe UI», Arial (del sistema): no hay nada que alojar.
  */
 
-/* Valores de fábrica con especificidad cero: las variables que escribe el personalizador en el <head> (:root) siempre mandan. */
+/* Valores de fábrica sin especificidad: mandan las variables del personalizador. */
 :where(:root){
   --bg:#f5f8fe;--surface:#ffffff;--ink:#10233f;--muted:#51647e;--line:#d9e3f2;
   --accent:#2563eb;--accent-ink:#ffffff;--sale:#10233f;--ok:#1d6b43;--warn:#7a5200;--bad:#b3261e;
@@ -70,6 +70,7 @@ hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
 .af-muted{color:var(--muted)}
 .af-small{font-size:.875rem}
 .af-prose{max-width:none;line-height:1.7}
+.af-listing-description{margin-top:2.5rem}
 .af-prose h2,.af-prose h3{margin:1.6em 0 .5em}
 .af-prose :first-child{margin-top:0}
 .af-prose p,.af-prose ul,.af-prose ol{margin:0 0 1.1em}

@@ -5,7 +5,7 @@
  * Autor: Ecom Experts · 2026 · Ver LICENSE.md
  */
 
-/* Valores de fábrica con especificidad cero: las variables que escribe el personalizador en el <head> (:root) siempre mandan. */
+/* Valores de fábrica sin especificidad: mandan las variables del personalizador. */
 :where(:root){
   --bg:#f1f2f3;--surface:#ffffff;--ink:#1d2125;--muted:#545c64;--line:#d2d7dc;
   --accent:#ffc20e;--accent-ink:#1d2125;--link:#7a5200;--dark:#1d2125;--sale:#c4122f;--ok:#1b7a3d;--warn:#8a5a00;--bad:#b3261e;
@@ -76,6 +76,7 @@ hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
 .af-muted{color:var(--muted)}
 .af-small{font-size:.875rem}
 .af-prose{max-width:none;line-height:1.65}
+.af-listing-description{margin-top:2.5rem}
 .af-prose h2,.af-prose h3{margin:1.5em 0 .5em}
 .af-prose :first-child{margin-top:0}
 .af-prose p,.af-prose ul,.af-prose ol{margin:0 0 1em}

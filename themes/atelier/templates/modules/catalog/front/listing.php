@@ -14,6 +14,7 @@
  * @var string                                    $kind      category, brand o search
  * @var string                                    $heading   título de la página
  * @var string                                    $description HTML limpio de la descripción (puede ir vacío)
+ * @var string|null                               $description_position en una categoría, top o bottom; en lo demás, vacío
  * @var array<int,array<string,mixed>>            $children  subcategorías: name, url, image, product_count
  * @var array<string,mixed>                       $result    lo que da catalog->listing()
  * @var array<int,array<string,mixed>>            $facets
@@ -31,7 +32,7 @@ $at_cols = (string) theme_option('listing_cols', '4') === '3' ? 3 : 4;
     <?= $this->partial('partials/breadcrumbs', ['crumbs' => $crumbs]) ?>
     <header class="at-list-head">
         <h1 class="at-list-title af-title"><?= e($heading) ?></h1>
-        <?php if ($description !== '' && $query->page === 1) : ?>
+        <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') !== 'bottom') : ?>
             <div class="at-list-intro af-prose"><?= ($description) ?></div>
         <?php endif; ?>
         <?php if ($children !== []) : ?>
@@ -91,4 +92,7 @@ $at_cols = (string) theme_option('listing_cols', '4') === '3' ? 3 : 4;
             <?php endif; ?>
         </div>
     </div>
+    <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') === 'bottom') : ?>
+        <div class="af-prose af-listing-description"><?= $description ?></div>
+    <?php endif; ?>
 </div>

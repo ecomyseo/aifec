@@ -14,6 +14,7 @@
  * @var string                                    $kind      category, brand o search
  * @var string                                    $heading   título de la página
  * @var string                                    $description HTML limpio de la descripción (puede ir vacío)
+ * @var string|null                               $description_position en una categoría, top o bottom; en lo demás, vacío
  * @var array<int,array<string,mixed>>            $children  subcategorías: name, url, image, product_count
  * @var array<string,mixed>                       $result    lo que da catalog->listing()
  * @var array<int,array<string,mixed>>            $facets
@@ -33,7 +34,7 @@ $tl_view = theme_option('listing_view', 'grid') === 'list' ? 'list' : 'grid';
     <header class="tl-list-head">
         <h1 class="tl-list-title af-title"><?= e($heading) ?></h1>
         <p class="tl-list-count af-small"><?= e(tn('{n} product', '{n} products', $tl_total)) ?></p>
-        <?php if ($description !== '' && $query->page === 1) : ?>
+        <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') !== 'bottom') : ?>
             <div class="tl-list-intro af-prose"><?= $description ?></div>
         <?php endif; ?>
         <?php if ($children !== []) : ?>
@@ -95,4 +96,7 @@ $tl_view = theme_option('listing_view', 'grid') === 'list' ? 'list' : 'grid';
             <?php endif; ?>
         </section>
     </div>
+    <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') === 'bottom') : ?>
+        <div class="af-prose af-listing-description"><?= $description ?></div>
+    <?php endif; ?>
 </div>

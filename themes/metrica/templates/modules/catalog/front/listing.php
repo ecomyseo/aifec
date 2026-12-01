@@ -15,6 +15,7 @@
  * @var string                                    $kind      category, brand o search
  * @var string                                    $heading   título de la página
  * @var string                                    $description HTML limpio de la descripción (puede ir vacío)
+ * @var string|null                               $description_position en una categoría, top o bottom; en lo demás, vacío
  * @var array<int,array<string,mixed>>            $children  subcategorías: name, url, image, product_count
  * @var array<string,mixed>                       $result    lo que da catalog->listing()
  * @var array<int,array<string,mixed>>            $facets
@@ -33,7 +34,7 @@ $mt_cols = (string) theme_option('listing_cols', '5') === '4' ? 4 : 5;
     <section class="af-listing mt-listing">
         <header class="mt-shelf-head">
             <h1 class="af-title"><?= e($heading) ?></h1>
-            <?php if ($description !== '' && $query->page === 1) : ?>
+            <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') !== 'bottom') : ?>
                 <div class="af-prose"><?= $description ?></div>
             <?php endif; ?>
             <?php if ($children !== []) : ?>
@@ -89,4 +90,7 @@ $mt_cols = (string) theme_option('listing_cols', '5') === '4' ? 4 : 5;
             <?php endif; ?>
         </div>
     </section>
+    <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') === 'bottom') : ?>
+        <div class="af-prose af-listing-description"><?= $description ?></div>
+    <?php endif; ?>
 </div>

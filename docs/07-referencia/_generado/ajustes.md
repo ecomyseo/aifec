@@ -64,6 +64,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | assistant.tone | assistant | General | select | "friendly" | Tone |
 | catalog.card_options | catalog | Listings | toggle | true | Choose the combination and the quantity in the listings |
 | catalog.card_options_max | catalog | Listings | number | 24 | Combinations that fit in a card |
+| catalog.category_description | catalog | Listings | select | "bottom" | Position of the category description |
 | catalog.low_stock | catalog | Listings | number | 5 | Warn when the stock is at or below |
 | catalog.new_days | catalog | Listings | number | 30 | Days a product counts as new |
 | catalog.per_page | catalog | Listings | number | 24 | Products per page |

@@ -12,6 +12,7 @@
  * @var array<string,mixed> $page
  * @var array<string,mixed> $result
  * @var object              $query
+ * @var string|null         $description_position
  */
 
 $this->layout('layout', ['page' => $page, 'filters' => true]);
@@ -24,7 +25,7 @@ $gm_to = $gm_total > 0 ? min($gm_total, $gm_from + count($result['items']) - 1) 
     <?= $this->partial('partials/breadcrumbs', ['crumbs' => $crumbs]) ?>
     <header class="gm-list-head">
         <h1 class="gm-list-title af-title"><?= e($heading) ?></h1>
-        <?php if ($description !== '' && $query->page === 1) : ?>
+        <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') !== 'bottom') : ?>
             <div class="gm-list-intro af-prose"><?= $description ?></div>
         <?php endif; ?>
     </header>
@@ -86,4 +87,7 @@ $gm_to = $gm_total > 0 ? min($gm_total, $gm_from + count($result['items']) - 1) 
             <?php endif; ?>
         </section>
     </div>
+    <?php if ($description !== '' && $query->page === 1 && ($description_position ?? '') === 'bottom') : ?>
+        <div class="af-prose af-listing-description"><?= $description ?></div>
+    <?php endif; ?>
 </div>

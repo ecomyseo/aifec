@@ -121,9 +121,9 @@ return static function (App $app): void {
 
         return $out;
     });
-    // Encender o apagar esa compra cambia todas las páginas con tarjetas que la caché tenga guardadas.
+    // Encender o apagar esa compra, o mover la descripción de las categorías, cambia páginas que la caché tenga guardadas.
     $app->hooks()->on('settings.saved', static function (string $module, array $keys, App $application): void {
-        if (array_intersect(['catalog.card_options', 'catalog.card_options_max'], $keys) !== []) {
+        if (array_intersect(['catalog.card_options', 'catalog.card_options_max', 'catalog.category_description'], $keys) !== []) {
             $application->invalidate(['catalog']);
         }
     });

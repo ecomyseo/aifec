@@ -22,6 +22,17 @@ La «Dirección» se saca del nombre si la dejas vacía, y siempre lleva delante
 
 Una categoría con subcategorías o con productos no se puede borrar.
 
+### Dónde sale la descripción
+
+En «Ajustes» → «Catálogo», pestaña «Listados», elige «Posición de la descripción de la categoría»:
+
+- «Abajo, después de los productos» (de fábrica): debajo de la rejilla y de la paginación.
+- «Arriba, antes de los productos»: junto al título, con el aspecto de cada tema.
+
+En los dos casos solo sale en la primera página del listado y se ve también si la categoría no tiene productos. Al guardar, la tienda lo refleja sin vaciar nada. Las páginas de marca y la búsqueda no cambian.
+
+Si haces un tema propio que sustituye el listado (`modules/catalog/front/listing.php`), la plantilla recibe `$description_position` (`top` o `bottom` en una categoría, vacío en lo demás) y es ella la que tiene que respetarlo. Un tema hijo que no sustituye el listado lo respeta sin hacer nada.
+
 ## Poner un producto en una categoría
 
 En la ficha del producto, pestaña «Categorías y etiquetas», marca todas las categorías en las que debe salir. En «Más opciones», elige la «Categoría principal»: es la que decide las migas de pan y la dirección que se enseña del producto. Si no eliges ninguna, vale la primera que hayas marcado.

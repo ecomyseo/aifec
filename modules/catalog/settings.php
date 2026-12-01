@@ -18,6 +18,9 @@ return [
     'tabs' => [
         'cglisting' => ['label' => 'Listings', 'fields' => [
             'catalog.per_page' => ['type' => 'number', 'label' => 'Products per page', 'default' => 24, 'rules' => 'required|between:1,200', 'width' => 'sm'],
+            'catalog.category_description' => ['type' => 'select', 'label' => 'Position of the category description', 'default' => 'bottom', 'width' => 'md',
+                'options' => ['bottom' => 'Below the products', 'top' => 'Above the products'],
+                'hint' => 'It is only shown on the first page of the category.'],
             'catalog.show_out_of_stock' => ['type' => 'toggle', 'label' => 'Show the products that are out of stock', 'default' => true],
             'catalog.new_days' => ['type' => 'number', 'label' => 'Days a product counts as new', 'default' => 30, 'rules' => 'required|between:0,365', 'width' => 'sm'],
             'catalog.low_stock' => ['type' => 'number', 'label' => 'Warn when the stock is at or below', 'default' => 5, 'rules' => 'required|between:0,100000', 'width' => 'sm'],
