@@ -71,6 +71,30 @@ final class FeedEligibility
         return $purchasable ? 'free' : 'not_purchasable';
     }
 
+    /** La clave del recuento guardado. */
+    private static function key(App $app): string
+    {
+        return 'semantic:feed-eligibility:' . (self::includeFree($app) ? 'free' : 'paid');
+    }
+
+    /**
+     * El recuento si ya está calculado; si no, null y NO se calcula. Recorrer todo el catálogo cuesta decenas de segundos en una
+     * tienda de miles de productos: lo que atiende a un visitante o a un robot (llms.txt) no puede esperarlo (01/12/2026: 20 s y
+     * agotada la memoria en el primer llms.txt tras vaciar la caché, y la auditoría de agentes lo dio por caído). Lo calcula
+     * «feeds:excluded», que el programador de tareas lanza fuera de cualquier visita.
+     *
+     * @return array{total:int,eligible:int,excluded:array<int,array{id:int,name:string,reason:string}>}|null
+     */
+    public static function cached(App $app): ?array
+    {
+        if (!$app->has('catalog')) {
+            return ['total' => 0, 'eligible' => 0, 'excluded' => []];
+        }
+        $report = $app->cache()->get(self::key($app));
+
+        return is_array($report) && isset($report['total'], $report['eligible'], $report['excluded']) ? $report : null;
+    }
+
     /**
      * El recuento de todo el catálogo publicado: total, los que entran en los feeds y los que no con su motivo.
      *
@@ -82,7 +106,7 @@ final class FeedEligibility
             return ['total' => 0, 'eligible' => 0, 'excluded' => []];
         }
 
-        return $app->cache()->remember('semantic:feed-eligibility:' . (self::includeFree($app) ? 'free' : 'paid'), self::TTL, static function () use ($app): array {
+        return $app->cache()->remember(self::key($app), self::TTL, static function () use ($app): array {
             $catalog = $app->service('catalog');
             $semantic = new Semantic($app);
             $total = 0;
