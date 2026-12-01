@@ -5,6 +5,7 @@
  *   php aifec prestashop:status                 qué está encendido y cómo va cada cosa
  *   php aifec prestashop:configure [...]        datos de la tienda de origen (las claves, por variables de entorno)
  *   php aifec prestashop:stock                  trae las existencias ahora
+ *   php aifec prestashop:data                   trae ahora una tanda de precios y datos cambiados
  *   php aifec prestashop:products               trae lo nuevo ahora
  *   php aifec prestashop:texts [--seconds=50]   reescribe textos ahora
  *   php aifec prestashop:queue-texts            apunta los productos y categorías importados para reescribir
@@ -21,6 +22,7 @@ declare(strict_types=1);
 
 use Aifec\Cli\Console;
 use Aifec\Kernel\App;
+use Plugins\PrestashopSync\DataSync;
 use Plugins\PrestashopSync\Deleted;
 use Plugins\PrestashopSync\NewProducts;
 use Plugins\PrestashopSync\Orders;
@@ -37,7 +39,7 @@ return [
     }],
     'prestashop:status' => ['help' => 'Shows what the PrestaShop sync is doing', 'run' => static function (App $app, array $args, Console $io): int {
         $source = new Source($app);
-        foreach (['stock', 'new_products', 'tidy', 'rewrite', 'orders'] as $flag) {
+        foreach (['stock', 'data', 'new_products', 'tidy', 'rewrite', 'orders'] as $flag) {
             $io->line($flag . ': ' . ($source->on($flag) ? 'on' : 'off'));
         }
         $io->line('source: ' . ($source->configured() ? 'set up' : 'not set up'));
@@ -88,6 +90,11 @@ return [
     ],
     'prestashop:stock' => ['help' => 'Brings the stock from the source shop now', 'run' => static function (App $app, array $args, Console $io): int {
         $io->line((new StockSync())->run($app, true));
+
+        return 0;
+    }],
+    'prestashop:data' => ['help' => 'Brings a batch of changed prices and data now', 'run' => static function (App $app, array $args, Console $io): int {
+        $io->line((new DataSync())->run($app, true));
 
         return 0;
     }],

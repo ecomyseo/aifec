@@ -13,7 +13,7 @@
     "contract": {
         "hosts": ["www.todo-deporte.com"],
         "personal_data": ["email", "name", "phone", "address"],
-        "tables": ["prestashop_sync_stock", "prestashop_sync_texts", "prestashop_sync_orders", "prestashop_sync_failed", "prestashop_sync_locks"],
+        "tables": ["prestashop_sync_stock", "prestashop_sync_texts", "prestashop_sync_orders", "prestashop_sync_failed", "prestashop_sync_locks", "prestashop_sync_data"],
         "capabilities": []
     }
 }

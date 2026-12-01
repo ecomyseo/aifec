@@ -17,6 +17,7 @@
 | Interruptor | Qué hace al encenderlo |
 |---|---|
 | Existencias | Las existencias y el estado de cada producto pasan a mandarlos la tienda de origen. Lo que cambies aquí a mano se sobrescribe. Cada noche se retiran los productos y se desactivan las combinaciones borrados allí. |
+| Mantener al día los precios y los datos | Cada cinco minutos copia lo que haya cambiado allí: precios, ofertas, referencias, códigos de barras, peso y medidas, marca, categorías, fotos y combinaciones. Los nombres, las descripciones, los textos para buscadores y las direcciones se quedan como estén aquí. Un precio que cambies aquí a mano se sobrescribe cuando cambie ese producto allí. La primera pasada recorre el catálogo entero poco a poco. |
 | Productos nuevos | Los productos y las combinaciones que aparezcan allí se crean aquí. |
 | Orden de lo traído | «Inicio» deja de salir en el menú y las migas; las descripciones pierden los enlaces (el texto se queda). Lo que corrijas después en el panel no se vuelve a tocar. |
 | Textos con IA | Reescribe nombre, resumen, descripción, textos para buscadores y texto de las fotos de cada producto, y la descripción y los textos para buscadores de cada categoría. Las direcciones no cambian. |

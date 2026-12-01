@@ -6,6 +6,7 @@
 |---|---|
 | `src/Source.php` | La tienda de origen: ajustes, conexión de solo lectura, qué está importado, nombre de la tienda |
 | `src/StockSync.php` | Existencias y estado |
+| `src/DataSync.php` | Precios y datos de los productos que ya están, por firma de cambio; escribe con `data_only` (sin textos) |
 | `src/NewProducts.php` | Productos y combinaciones nuevos, con el lector y los escritores del importador |
 | `src/Tidy.php` | Categoría portada, enlaces y nombre del origen |
 | `src/Texts.php` | Cola y reescritura con IA |

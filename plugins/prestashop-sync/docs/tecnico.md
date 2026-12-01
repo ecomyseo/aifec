@@ -39,6 +39,7 @@ La contraseña de la base de datos y la clave de pedidos se pasan a `prestashop:
 | Tabla | Para qué |
 |---|---|
 | `prestashop_sync_stock` | Lo último aplicado de cada producto y combinación del origen |
+| `prestashop_sync_data` | Firma de los precios y datos de cada producto del origen y fallos seguidos |
 | `prestashop_sync_texts` | Cola de reescritura y resultado, para volver a ponerlo |
 | `prestashop_sync_orders` | Bandeja de salida de pedidos |
 | `prestashop_sync_failed` | Productos nuevos que no se pudieron traer (se borran a las 24 h) |
@@ -50,6 +51,7 @@ La contraseña de la base de datos y la clave de pedidos se pasan a `prestashop:
 - A la cantidad del origen se le restan las unidades vendidas aquí que el origen todavía no ha descontado (pedidos de los últimos 60 días no enviados).
 - Los productos solo se publican o se retiran cuando el estado cambia en el origen.
 - Un producto importado que desaparece del origen se retira. Si desaparecen más de 100 de golpe no se toca ninguno: se trata como un error de lectura.
+- La tarea `prestashop_sync.data` (`DataSync`, cada 300 s, cerrojo `catalog`, tandas de 45 s) calcula en PHP una firma de cada producto importado (`product`, `product_shop`, combinaciones, `specific_price` con su vigencia, categorías y fotos; no entran existencias, textos ni fechas de modificación) y solo vuelve a leer los que han cambiado. Escribe con la opción `data_only` de `ProductsWriter`: columnas comerciales, categorías, fotos y combinaciones; no toca textos, direcciones, etiquetas, datos de ficha, estado ni existencias. Tras tres fallos seguidos un producto descansa un día. La vía de combinaciones nuevas de `NewProducts` usa la misma opción.
 - La tarea `prestashop_sync.deleted` (`Deleted`, cada 10 minutos; trabaja una vez por noche entre las 3 y las 7, hora de la tienda, con cerrojo `catalog`) compara lo importado con `product_shop` y `product_attribute_shop` del origen: retira los productos y desactiva las combinaciones borradas. Solo aborta si falta más de la mitad y más de 100.
 - Una respuesta sin ninguna fila es un error, no un catálogo a cero.
 

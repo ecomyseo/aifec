@@ -18,6 +18,7 @@ use Aifec\Http\FakeHttpClient;
 use Aifec\Http\HttpRequest;
 use Aifec\Http\HttpResponse;
 use Aifec\Kernel\App;
+use Plugins\PrestashopSync\DataSync;
 use Plugins\PrestashopSync\Deleted;
 use Plugins\PrestashopSync\Lock;
 use Plugins\PrestashopSync\NewProducts;
@@ -94,13 +95,14 @@ if (!function_exists('pssApp')) {
     }
 }
 
-test('Con los cinco interruptores apagados no se hace ni se apunta nada', function (): void {
+test('Con los interruptores apagados no se hace ni se apunta nada', function (): void {
     [$app, $http] = pssApp();
     $source = new Source($app);
-    foreach (['stock', 'new_products', 'tidy', 'rewrite', 'orders'] as $flag) {
+    foreach (['stock', 'data', 'new_products', 'tidy', 'rewrite', 'orders'] as $flag) {
         check(!$source->on($flag), $flag . ' nace apagado');
     }
     same('Stock sync is off', (new StockSync())->run($app), 'existencias apagadas');
+    same('Data sync is off', (new DataSync())->run($app), 'precios y datos apagados');
     same('New products are off', (new NewProducts())->run($app), 'novedades apagadas');
     same('Rewriting is off', (new Texts())->run($app), 'textos apagados');
     same('Tidying is off', (new Tidy())->run($app), 'limpieza apagada');
@@ -355,6 +357,95 @@ test('Lo nuevo de la tienda de origen entra solo y queda en cola para la IA', fu
     check($local > 0, 'queda enlazado con el origen');
     same('pending', $app->db()->value("SELECT status FROM {prestashop_sync_texts} WHERE entity = 'product' AND entity_id = ?", [$local]), 'en cola para la IA');
     same('Nothing new', (new NewProducts())->run($app), 'no se trae dos veces');
+});
+
+if (!function_exists('pssImported')) {
+    /** Una tienda con el catálogo de PrestaShop de las pruebas ya importado. @return array{0:App,1:PDO} */
+    function pssImported(array $settings): array
+    {
+        $modules = ['import', 'jobs', 'mail', 'customers', 'coupons', 'orders', 'ai', 'cms', 'media', 'catalog', 'tax', 'shipping', 'seo', 'search', 'plugins', 'prestashop-sync'];
+        [$app] = e2eApp([], ['modules' => $modules, 'settings' => $settings + ['modules.active' => $modules, 'mail.mode' => 'live', 'mail.from_email' => 'tienda@tienda.test']]);
+        $app->migrate(true);
+        $pdo = e2ePsPdo();
+        $pdo->exec('CREATE TABLE ps_shop_group (id_shop_group INTEGER, share_stock INTEGER)');
+        $pdo->exec('INSERT INTO ps_shop_group VALUES (1, 0)');
+        same('done', e2eRun($app, e2ePsDraft($app, $pdo, ['import_images' => false]))['status'], 'primera importación');
+        pssConnect($app, $pdo);
+
+        return [$app, $pdo];
+    }
+
+    /** @return array<string,mixed> */
+    function pssProduct(App $app, int $id): array
+    {
+        return [
+            'product' => $app->db()->row('SELECT sku, price, compare_price, sale_price, weight, stock, status FROM {products} WHERE id = ?', [$id]),
+            'texts' => $app->db()->select('SELECT * FROM {product_i18n} WHERE product_id = ? ORDER BY lang', [$id]),
+        ];
+    }
+}
+
+test('Los precios y datos que cambian en el origen llegan sin tocar textos ni existencias', function (): void {
+    [$app, $pdo] = pssImported(['prestashop_sync.data' => true]);
+    $source = new Source($app);
+    $local = (int) $source->mapped('products')['1'];
+    // La primera pasada solo apunta cómo está cada uno.
+    $first = (new DataSync())->run($app);
+    check(strpos($first, ' 0 errors, 0 left') !== false, 'la primera pasada recorre todo: ' . $first);
+    same('No data changes', (new DataSync())->run($app), 'sin cambios no hace nada');
+
+    // Textos propios (los de la IA) y existencias de aquí.
+    $app->db()->update('product_i18n', ['name' => 'Nombre escrito aquí', 'description' => '<p>Descripción propia</p>'], ['product_id' => $local]);
+    $app->db()->update('products', ['stock' => 77], ['id' => $local]);
+    $before = pssProduct($app, $local);
+    same('No data changes', (new DataSync())->run($app), 'lo que se cambia aquí no lo despierta');
+
+    // Un nombre o unas existencias nuevas en el origen no cuentan.
+    $pdo->exec("UPDATE ps_product_lang SET name = 'Otro nombre del origen' WHERE id_product = 1");
+    $pdo->exec('UPDATE ps_stock_available SET quantity = 1234 WHERE id_product = 1');
+    same('No data changes', (new DataSync())->run($app), 'ni los textos ni las existencias del origen');
+
+    foreach (['ps_product', 'ps_product_shop'] as $table) {
+        $pdo->exec('UPDATE ' . $table . " SET price = '123.450000' WHERE id_product = 1");
+    }
+    $pdo->exec("UPDATE ps_product SET reference = 'REF-NUEVA' WHERE id_product = 1");
+    same('1 updated, 0 unchanged, 0 errors, 0 left', (new DataSync())->run($app), 'precio y referencia cambiados');
+    $after = pssProduct($app, $local);
+    check($after['product']['price'] !== $before['product']['price'], 'el precio cambia: ' . $after['product']['price']);
+    same('REF-NUEVA', $after['product']['sku'], 'la referencia cambia');
+    same($before['texts'], $after['texts'], 'nombres, descripciones y direcciones siguen como estaban aquí');
+    same($before['product']['stock'], $after['product']['stock'], 'las existencias no se tocan');
+    same($before['product']['status'], $after['product']['status'], 'ni el estado');
+    same('No data changes', (new DataSync())->run($app), 'no se escribe dos veces');
+
+    // Una oferta no cambia la fecha del producto: se ve igual.
+    $columns = $pdo->query('SELECT * FROM ps_specific_price WHERE id_specific_price = 1')->fetch(PDO::FETCH_ASSOC);
+    psInsert($pdo, 'specific_price', array_merge($columns, ['id_specific_price' => 90, 'id_product' => 1, 'reduction' => '0.100000']));
+    same('1 updated, 0 unchanged, 0 errors, 0 left', (new DataSync())->run($app), 'la oferta nueva');
+    check((string) pssProduct($app, $local)['product']['sale_price'] !== (string) $after['product']['sale_price'], 'queda la oferta puesta');
+    same($before['texts'], pssProduct($app, $local)['texts'], 'los textos siguen');
+});
+
+test('Una combinación nueva del origen entra sin pisar los textos de aquí', function (): void {
+    [$app, $pdo] = pssImported(['prestashop_sync.new_products' => true]);
+    $source = new Source($app);
+    $row = $pdo->query('SELECT * FROM ps_product_attribute ORDER BY id_product_attribute LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    $local = (int) $source->mapped('products')[(string) $row['id_product']];
+    $app->db()->update('product_i18n', ['name' => 'Nombre escrito aquí', 'description' => '<p>Descripción propia</p>'], ['product_id' => $local]);
+    $before = pssProduct($app, $local);
+    $count = (int) $app->db()->value('SELECT COUNT(*) FROM {variants} WHERE product_id = ?', [$local]);
+
+    $copy = array_merge($row, ['id_product_attribute' => 900, 'reference' => 'COMB-900', 'default_on' => null]);
+    psInsert($pdo, 'product_attribute', $copy);
+    $shop = $pdo->query('SELECT * FROM ps_product_attribute_shop WHERE id_product_attribute = ' . (int) $row['id_product_attribute'] . ' AND id_shop = 1')->fetch(PDO::FETCH_ASSOC);
+    psInsert($pdo, 'product_attribute_shop', array_merge($shop, ['id_product_attribute' => 900, 'reference' => 'COMB-900', 'default_on' => null]));
+    // Otra mezcla de valores: dos combinaciones iguales serían la misma.
+    $other = (int) $pdo->query('SELECT MAX(id_attribute) FROM ps_attribute')->fetchColumn();
+    psInsert($pdo, 'product_attribute_combination', ['id_attribute' => $other, 'id_product_attribute' => 900]);
+
+    same('0 new, 1 with new combinations, 0 errors', (new NewProducts())->run($app), 'entra la combinación');
+    same($count + 1, (int) $app->db()->value('SELECT COUNT(*) FROM {variants} WHERE product_id = ?', [$local]), 'una más');
+    same($before['texts'], pssProduct($app, $local)['texts'], 'los textos de aquí no se pisan');
 });
 
 test('Los enlaces se quitan dejando su texto, y el nombre del origen sale de los textos para buscadores', function (): void {

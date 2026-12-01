@@ -5,8 +5,8 @@
  * Usa el lector y los escritores del importador, así que un producto nuevo queda igual que los de la primera importación.
  * Nunca trae el catálogo entero por su cuenta: si no hay una primera importación hecha, no hace nada.
  *
- * Una combinación nueva obliga a volver a escribir el producto con los datos del origen (precio incluido); los textos que
- * escribió la IA se vuelven a poner a continuación.
+ * Una combinación nueva obliga a volver a escribir el producto: se hace con «data_only», así que los precios y datos quedan
+ * como en el origen y los nombres, las descripciones y el resto de textos no se tocan.
  *
  * @author    Ecom Experts <ecomyseo@gmail.com>
  * @copyright 2026 Ecom Experts
@@ -108,6 +108,7 @@ final class NewProducts
             $this->dependencies($app, $reader, $ctx);
             $again = $run;
             $again['options']['overwrite_local'] = true;
+            $again['options']['data_only'] = true;
             $overwrite = new Context($app, $import->runs(), $again, $secrets, '');
             $queue = [];
             foreach ($new as $id) {
@@ -122,7 +123,7 @@ final class NewProducts
                 }
                 try {
                     [$localId, $given] = $this->one($app, $reader, $context, (int) $id);
-                    // Escrito queda: sus textos de IA se vuelven a poner aunque le falte alguna combinación.
+                    // Escrito queda, aunque le falte alguna combinación.
                     $written[$localId] = $isNew;
                     $isNew ? ++$created : ++$updated;
                     // Una combinación que no llega se cuenta como fallo; si no, el producto se reescribiría sin parar.
@@ -141,7 +142,7 @@ final class NewProducts
             $app->silence($previous);
         }
 
-        // Lo recién escrito trae otra vez la portada, los enlaces y el nombre del origen: se quitan antes de tocar los textos.
+        // Lo recién escrito trae otra vez la categoría portada, los enlaces y el nombre del origen: se quitan lo primero.
         if ($written !== [] && $source->on('tidy')) {
             (new Tidy())->apply($app, $source);
         }
@@ -149,12 +150,6 @@ final class NewProducts
         foreach ($written as $localId => $isNew) {
             if ($isNew) {
                 $texts->queue($app, (int) $localId);
-            } else {
-                try {
-                    $texts->reapply($app, (int) $localId);
-                } catch (\Throwable $e) {
-                    $app->log()->exception($e, 'prestashop_sync:texts');
-                }
             }
             $app->hooks()->fire('admin.resource.saved', 'products', (int) $localId, [], null);
         }
@@ -201,7 +196,7 @@ final class NewProducts
     }
 
     /** Las marcas, categorías y atributos que todavía no están. */
-    private function dependencies(App $app, \Aifec\Modules\Import\Readers\PrestaShop\DbReader $reader, Context $ctx): void
+    public function dependencies(App $app, \Aifec\Modules\Import\Readers\PrestaShop\DbReader $reader, Context $ctx): void
     {
         foreach (['brands', 'categories', 'attributes'] as $type) {
             $writer = $app->service('import')->registry()->writer($type);
@@ -233,7 +228,7 @@ final class NewProducts
      *
      * @return array<string,mixed>
      */
-    private function importRun(App $app, Source $source): array
+    public function importRun(App $app, Source $source): array
     {
         $runs = $app->service('import')->runs();
         $options = ['keep_urls' => false, 'overwrite_local' => false, 'import_images' => true];

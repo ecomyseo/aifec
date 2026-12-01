@@ -33,6 +33,10 @@ final class ProductsWriter extends WriterBase
     /** Tamaño máximo de un fichero de producto digital que se baja de una dirección. */
     private const MAX_FILE_BYTES = 52428800;
 
+    /** Las columnas que se ponen al día con la opción «data_only». */
+    private const COMMERCIAL = ['sku', 'gtin', 'mpn', 'brand_id', 'tax_class_id', 'price', 'compare_price', 'sale_price', 'sale_from', 'sale_to', 'cost',
+        'weight', 'length', 'width', 'height', 'updated_at'];
+
     private const VISIBILITY = ['visible' => 'everywhere', 'catalog' => 'catalog', 'search' => 'search', 'hidden' => 'hidden'];
 
     private const RELATIONS = ['related_ids' => 'related', 'upsell_ids' => 'upsell', 'cross_sell_ids' => 'cross'];
@@ -100,6 +104,19 @@ final class ProductsWriter extends WriterBase
         if ($data['sale_price'] === null && isset($record['sale_reduction']) && is_array($record['sale_reduction'])) {
             $data['sale_price'] = $this->reducedPrice($data['price'], $record['sale_reduction'], $classId, $ctx);
         }
+        // «data_only»: de un producto que ya está aquí solo se ponen al día los datos comerciales. Los textos, las direcciones,
+        // las etiquetas, los datos de ficha, el estado y las existencias se quedan como están.
+        if ($row !== null && $ctx->option('data_only', false) === true) {
+            $localId = (int) $row['id'];
+            $db->update('products', array_intersect_key($data, array_flip(self::COMMERCIAL)), ['id' => $localId]);
+            $this->saveCategories($localId, $record, $ctx);
+            // Si el origen no da ninguna foto, las de aquí se conservan.
+            $byIndex = empty($record['images']) ? [] : $this->saveImages($localId, $record, $ctx, $id);
+            $this->saveVariants($localId, $variants, $record, $byIndex, $includes, $classId, $manage, $ctx);
+            $this->finish($localId, $id, $record, $ctx);
+
+            return $this->result(self::UPDATED, $localId);
+        }
         $published = $this->sqlDate(isset($record['published_at']) ? $record['published_at'] : null);
         if ($data['status'] === 'published') {
             $data['published_at'] = $published !== null ? $published : ($row !== null && $row['published_at'] !== null ? (string) $row['published_at'] : $now);
@@ -124,12 +141,22 @@ final class ProductsWriter extends WriterBase
         }
         $this->saveFiles($localId, $record, $ctx);
         $this->saveAddresses($localId, $record, $names, $ctx);
+        $this->finish($localId, $id, $record, $ctx);
+
+        return $this->result($row === null ? self::CREATED : $action, $localId);
+    }
+
+    /**
+     * Lo que se hace al final de cada producto escrito.
+     *
+     * @param array<string,mixed> $record
+     */
+    private function finish(int $localId, string $id, array $record, WriteContext $ctx): void
+    {
         $ctx->remember('products', $id, $localId, Neutral::hash($record));
         VariantAdmin::refresh($this->app, $localId);
         CategoryAdmin::recount($this->app);
         $this->app->invalidate(['product:' . $localId, 'catalog']);
-
-        return $this->result($row === null ? self::CREATED : $action, $localId);
     }
 
     /**
@@ -696,6 +723,11 @@ final class ProductsWriter extends WriterBase
             } else {
                 $variantId = (int) $row['id'];
                 $before = (int) $row['stock'];
+                // Con «data_only», las existencias y el estado de una variante que ya estaba no se tocan.
+                if ($ctx->option('data_only', false) === true) {
+                    unset($data['stock'], $data['active']);
+                    $stock = $before;
+                }
                 $db->update('variants', $data, ['id' => $variantId]);
             }
             $db->delete('variant_values', ['variant_id' => $variantId]);

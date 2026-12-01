@@ -6,6 +6,7 @@ Plugin de AIFEC que mantiene al día un catálogo traído de una tienda PrestaSh
 
 - **Existencias**: cada uno o dos minutos copia las existencias y el estado activo o inactivo de cada producto y combinación.
 - **Borrados**: cada noche (entre las 3 y las 7) retira los productos y desactiva las combinaciones que ya no existen en la tienda de origen. Nada se borra aquí. Va con el interruptor de existencias; a mano, `php aifec prestashop:deleted`.
+- **Precios y datos**: cada cinco minutos copia lo que haya cambiado de los productos que ya están: precios, ofertas, coste, referencias, códigos de barras, peso y medidas, marca, impuesto, categorías, fotos y combinaciones. Los nombres, las descripciones, los textos para buscadores y las direcciones se quedan como están aquí. Tiene su interruptor; a mano, `php aifec prestashop:data` (una tanda).
 - **Productos nuevos**: cada cuatro minutos trae los productos y las combinaciones que todavía no están.
 - **Orden de lo traído**: saca la categoría portada de PrestaShop («Inicio») del menú, las direcciones y las migas, y quita los enlaces de las descripciones y el nombre de la tienda de origen de los textos para buscadores.
 - **Textos con IA**: vuelve a escribir los textos de cada producto traído y la descripción de cada categoría.
@@ -17,7 +18,7 @@ La base de datos de origen **solo se lee**. Los pedidos viajan firmados al módu
 
 ## Qué no hace
 
-- No copia cambios de precio de productos que ya están.
+- No vuelve a copiar nombres ni descripciones de productos que ya están.
 - No trae clientes, direcciones, pedidos, equipo, suscriptores ni valoraciones.
 - La devolución total de un pedido se envía como anulación (la tienda de origen repone las existencias, aunque aquí no se haya marcado reponer). Las devoluciones parciales no se envían.
 
@@ -29,4 +30,4 @@ La base de datos de origen **solo se lee**. Los pedidos viajan firmados al módu
 
 ## Contrato AIFEC
 
-Un servicio externo declarado (la tienda de origen), datos personales declarados (los del pedido que se apunta: correo, nombre, teléfono y dirección), cinco tablas propias y ninguna capacidad. `php aifec contract:check prestashop-sync`.
+Un servicio externo declarado (la tienda de origen), datos personales declarados (los del pedido que se apunta: correo, nombre, teléfono y dirección), seis tablas propias y ninguna capacidad. `php aifec contract:check prestashop-sync`.
