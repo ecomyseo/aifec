@@ -75,7 +75,8 @@ final class PriceCheck
             $ctx->remember(self::TYPE, 's:' . $id, $this->gross($record['sale_price'], Verify::micros($record, 'sale_price_micros', $record['sale_price']), $includes, $use), '');
         }
         foreach (isset($record['variants']) && is_array($record['variants']) ? $record['variants'] : [] as $variant) {
-            if (!is_array($variant) || !isset($variant['id']) || !is_scalar($variant['id']) || !isset($variant['price']) || !is_int($variant['price'])) {
+            // Con rebaja por restar aquí, el precio del registro no es el que queda escrito.
+            if (!is_array($variant) || !isset($variant['id']) || !is_scalar($variant['id']) || !isset($variant['price']) || !is_int($variant['price']) || isset($variant['sale_reduction'])) {
                 continue;
             }
             // La clave lleva también el producto (al enseñar un desacuerdo hace falta): «v:<variante>|<producto>».

@@ -180,7 +180,7 @@ final class NeutralSchema
             'variant' => [
                 'id' => 'id!', 'sku' => 'str', 'gtin' => 'str', 'price' => 'cents!', 'compare_price' => 'cents?', 'price_micros' => 'micros?', 'compare_price_micros' => 'micros?',
                 'cost' => 'cents?', 'stock' => 'int', 'weight' => 'int+',
-                'image_index' => 'int+?', 'active' => 'bool', 'position' => 'int+', 'values' => 'list:variant_value!',
+                'image_index' => 'int+?', 'active' => 'bool', 'position' => 'int+', 'values' => 'list:variant_value!', 'sale_reduction' => 'part:sale_reduction?',
             ],
             'variant_value' => ['attribute_id' => 'ref:attributes!', 'value_id' => 'str!'],
             // Un dato del producto: valores de lista (value_ids), o texto libre, o número.

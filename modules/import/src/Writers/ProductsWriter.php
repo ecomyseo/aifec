@@ -684,6 +684,12 @@ final class ProductsWriter extends WriterBase
                 'stock' => $stock, 'weight' => $weight, 'media_id' => $media, 'active' => isset($variant['active']) && $variant['active'] === false ? 0 : 1,
                 'position' => isset($variant['position']) ? (int) $variant['position'] : 0, 'updated_at' => $now,
             ];
+            // Rebaja por importe con impuestos: la resta se hace aquí y el precio sin rebaja queda como precio de comparación.
+            $reduced = isset($variant['sale_reduction']) && is_array($variant['sale_reduction']) ? $this->reducedPrice($data['price'], $variant['sale_reduction'], $classId, $ctx) : null;
+            if ($reduced !== null) {
+                $data['compare_price'] = $data['price'];
+                $data['price'] = $reduced;
+            }
             if ($row === null) {
                 $variantId = $db->insert('variants', $data + ['product_id' => $productId, 'label' => null, 'created_at' => $now]);
                 $before = 0;

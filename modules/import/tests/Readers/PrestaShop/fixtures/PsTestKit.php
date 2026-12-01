@@ -46,6 +46,9 @@ class PsRecordingPdo extends PDO
     /** @var bool */
     public $deny = false;
 
+    /** @var string Si no está vacío, solo se niega la consulta que nombra esta tabla (usuario con permisos por tabla). */
+    public $denyTable = '';
+
     /**
      * @param string $query
      * @param array  $options
@@ -55,7 +58,7 @@ class PsRecordingPdo extends PDO
     #[\ReturnTypeWillChange]
     public function prepare($query, $options = [])
     {
-        if ($this->deny) {
+        if ($this->deny || ($this->denyTable !== '' && preg_match('/\b(FROM|JOIN)\s+`?' . $this->denyTable . '`?\b/i', (string) $query) === 1)) {
             $error = new PDOException('SELECT command denied to user secreto-de-mentira');
             $error->errorInfo = ['42000', 1142, 'SELECT command denied to user secreto-de-mentira'];
             throw $error;

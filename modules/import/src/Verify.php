@@ -172,7 +172,7 @@ final class Verify
             $sale, $sale !== null ? self::micros($record, 'sale_price_micros', $sale) : null, [],
         ];
         foreach (array_slice($variants, 0, self::VARIANTS) as $variant) {
-            if (is_array($variant) && isset($variant['id']) && isset($variant['price']) && is_int($variant['price'])) {
+            if (is_array($variant) && isset($variant['id']) && isset($variant['price']) && is_int($variant['price']) && !isset($variant['sale_reduction'])) {
                 $item[9][] = [
                     (string) $variant['id'], isset($variant['sku']) && is_string($variant['sku']) ? $variant['sku'] : '', $variant['price'],
                     self::micros($variant, 'price_micros', $variant['price']),

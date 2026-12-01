@@ -131,6 +131,57 @@ test('precios específicos: solo la rebaja general que no ha caducado es la ofer
     same(null, $make([['id' => 12, 'price' => '150.000000', 'reduction' => '0'] + $sp])['sale_price'], 'un precio fijo mayor no es una oferta');
 });
 
+test('precios específicos: con varios que sirven manda la prioridad de PrestaShop, no el que más rebaja', function (): void {
+    $env = psEnv();
+    $sp = ['id_group' => 0, 'id_shop' => 0, 'id_country' => 0, 'id_currency' => 0, 'id_customer' => 0, 'id_product_attribute' => 0, 'from_quantity' => 1, 'price' => '-1.000000', 'reduction' => '0', 'reduction_tax' => 0, 'reduction_type' => 'percentage', 'from' => '0000-00-00 00:00:00', 'to' => '0000-00-00 00:00:00'];
+    $make = static function (array $specific) use ($env): array {
+        return Mapper::product(['id' => 1, 'name' => [1 => 'X'], 'price' => '100.000000', 'active' => 1, 'specific_prices' => $specific], $env);
+    };
+    $shop = $make([['id' => 1, 'reduction' => '0.300000'] + $sp, ['id' => 2, 'id_shop' => 1, 'reduction' => '0.100000'] + $sp]);
+    same(9000, $shop['sale_price'], 'la de la tienda gana a la de todas las tiendas');
+    same(['1'], array_column($shop['extra']['specific_prices'], 'id'));
+    $manual = $make([['id' => 3, 'id_specific_price_rule' => 4, 'reduction' => '0.500000'] + $sp, ['id' => 4, 'reduction' => '0.200000'] + $sp]);
+    same(8000, $manual['sale_price'], 'la puesta a mano gana a la de una regla de catálogo');
+    $current = $make([['id' => 5, 'reduction' => '0.500000', 'from' => '2026-12-01 00:00:00'] + $sp, ['id' => 6, 'reduction' => '0.100000'] + $sp]);
+    same(9000, $current['sale_price'], 'la que está en vigor gana a la futura');
+    $taxed = $make([['id' => 7, 'reduction' => '30', 'reduction_type' => 'amount', 'reduction_tax' => 1] + $sp, ['id' => 8, 'id_shop' => 1, 'reduction' => '0.100000'] + $sp]);
+    same([9000, false], [$taxed['sale_price'], isset($taxed['sale_reduction'])], 'la de la tienda gana también a un importe con impuestos de todas');
+});
+
+test('combinaciones: la oferta en vigor del producto llega a su precio y el de antes queda de comparación', function (): void {
+    $env = psEnv();
+    $sp = ['id' => 1, 'id_group' => 0, 'id_country' => 0, 'id_currency' => 0, 'id_customer' => 0, 'id_product_attribute' => 0, 'from_quantity' => 1, 'price' => '-1.000000', 'reduction' => '0.200000', 'reduction_tax' => 0, 'reduction_type' => 'percentage', 'from' => '0000-00-00 00:00:00', 'to' => '0000-00-00 00:00:00'];
+    $make = static function (array $specific) use ($env): array {
+        return Mapper::product(['id' => 7, 'name' => [1 => 'Silla'], 'price' => '100.000000', 'active' => 1, 'specific_prices' => $specific, 'combinations' => [
+            ['id' => 11, 'price' => '10.000000', 'values' => [1], 'images' => []],
+        ]], $env);
+    };
+    $of = static function (array $product): array {
+        $v = $product['variants'][0];
+
+        return [$v['price'], isset($v['compare_price']) ? $v['compare_price'] : null];
+    };
+    $percentage = $make([$sp]);
+    same([8800, 11000], $of($percentage), '110 menos el 20 %');
+    same([], Neutral::check('products', $percentage));
+    same([10000, 11000], $of($make([['reduction' => '10', 'reduction_type' => 'amount'] + $sp])), 'un importe sin impuestos');
+    same([6600, 11000], $of($make([['price' => '70.000000', 'reduction' => '14', 'reduction_type' => 'amount'] + $sp])), 'precio fijo 70 más el impacto, menos el importe');
+    $taxed = $make([['reduction' => '10', 'reduction_type' => 'amount', 'reduction_tax' => 1] + $sp]);
+    same([11000, null], $of($taxed));
+    same(['amount' => 1000, 'amount_micros' => 10000000, 'includes_tax' => true], $taxed['variants'][0]['sale_reduction'], 'la resta la hace el escritor');
+    same([], Neutral::check('products', $taxed));
+    same([11000, null], $of($make([['to' => '2026-12-31 00:00:00'] + $sp])), 'con fecha de fin no: la combinación no guarda fechas');
+    same([11000, null], $of($make([['from' => '2026-12-01 00:00:00'] + $sp])), 'todavía no ha empezado');
+});
+
+test('categorías: la principal entra aunque el origen no la tenga enlazada', function (): void {
+    $env = psEnv();
+    $product = Mapper::product(['id' => 7, 'name' => [1 => 'Silla'], 'price' => '10', 'active' => 1, 'categories' => [3], 'id_category_default' => 9], $env);
+    same([['3', '9'], '9'], [$product['category_ids'], $product['main_category_id']]);
+    $linked = Mapper::product(['id' => 8, 'name' => [1 => 'Mesa'], 'price' => '10', 'active' => 1, 'categories' => [9], 'id_category_default' => 9], $env);
+    same(['9'], $linked['category_ids']);
+});
+
 test('reglas de impuestos: códigos postales, comportamiento y país', function (): void {
     $env = psEnv();
     $rule = ['id' => 1, 'id_tax_rules_group' => 1, 'id_country' => 1, 'id_state' => 0, 'zipcode_from' => '0', 'zipcode_to' => '0', 'behavior' => 0, 'tax_rate' => '7.000', 'tax_name' => [1 => 'IGIC 7 %'], 'tax_active' => 1];

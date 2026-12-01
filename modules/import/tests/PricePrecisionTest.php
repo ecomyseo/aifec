@@ -438,7 +438,7 @@ test('de punta a punta con PrestaShop: un producto a 82,644628 con una combinaci
     same('created', $out['result']);
     $row = $site[0]->db()->find('products', ['id' => (int) $out['id']]);
     $variant = $site[0]->db()->row('SELECT * FROM {variants} WHERE product_id = ?', [$row['id']]);
-    same([10000, 10500, 9000], [(int) $row['price'], (int) $variant['price'], (int) $row['sale_price']], 'producto 100,00; combinación 105,00; rebajado 90,00');
+    same([10000, 9500, 10500, 9000], [(int) $row['price'], (int) $variant['price'], (int) $variant['compare_price'], (int) $row['sale_price']], 'producto 100,00 rebajado a 90,00; combinación 105,00 rebajada a 95,00');
 });
 
 // ---------------------------------------------------------------------------------------------------------------- lector de WooCommerce

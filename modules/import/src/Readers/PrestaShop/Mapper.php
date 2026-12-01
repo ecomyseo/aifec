@@ -597,6 +597,12 @@ final class Mapper
             $backorders = $env->cfg('PS_ORDER_OUT_OF_STOCK') === '1' ? 1 : 0;
         }
         $sale = self::sale($r, $price6, $env);
+        // La categoría principal vale aunque el origen no tenga la fila que la enlaza con el producto.
+        $mainCategory = self::i(isset($r['id_category_default']) ? $r['id_category_default'] : 0);
+        $categories = array_map('strval', isset($r['categories']) && is_array($r['categories']) ? array_values($r['categories']) : []);
+        if ($mainCategory > 0 && !in_array((string) $mainCategory, $categories, true)) {
+            $categories[] = (string) $mainCategory;
+        }
         $record = [
             'id' => $id,
             'kind' => $isVirtual ? 'digital' : 'physical',
@@ -604,8 +610,8 @@ final class Mapper
             'gtin' => self::s(isset($r['ean13']) ? $r['ean13'] : '') !== '' ? self::s($r['ean13']) : self::s(isset($r['upc']) ? $r['upc'] : ''),
             'mpn' => self::s(isset($r['mpn']) ? $r['mpn'] : ''),
             'brand_id' => self::i(isset($r['id_manufacturer']) ? $r['id_manufacturer'] : 0) > 0 ? (string) self::i($r['id_manufacturer']) : null,
-            'category_ids' => array_map('strval', isset($r['categories']) && is_array($r['categories']) ? array_values($r['categories']) : []),
-            'main_category_id' => self::i(isset($r['id_category_default']) ? $r['id_category_default'] : 0) > 0 ? (string) self::i($r['id_category_default']) : null,
+            'category_ids' => $categories,
+            'main_category_id' => $mainCategory > 0 ? (string) $mainCategory : null,
             'tax_class_id' => self::i(isset($r['id_tax_rules_group']) ? $r['id_tax_rules_group'] : 0) > 0 ? (string) self::i($r['id_tax_rules_group']) : null,
             'name' => $name,
             'summary' => $env->text(self::langs(isset($r['description_short']) ? $r['description_short'] : [])),
@@ -656,7 +662,7 @@ final class Mapper
         if ($sale['reduction'] !== null) {
             $record['sale_reduction'] = $sale['reduction'];
         }
-        $variants = self::variants($r, $price6, $stock, count($images), $env, $skipped);
+        $variants = self::variants($r, $price6, $stock, count($images), $env, $skipped, $sale['offer']);
         $record['variants'] = $variants;
         $record['extra'] = self::productExtra($r, $price6, $sale['rest'], $variants, $skipped, $env);
 
@@ -667,14 +673,19 @@ final class Mapper
      * El precio de oferta: un precio específico general (todos los grupos, países y monedas, desde una unidad) que rebaja el
      * precio y no ha caducado. Los demás se devuelven aparte para guardarlos en «extra».
      *
+     * Con varios que sirven se elige como PrestaShop, no el que más rebaja: primero el que ya está en vigor, luego el de la
+     * tienda sobre el de todas las tiendas, el puesto a mano sobre el de una regla de catálogo y el que acaba y empieza más tarde.
+     *
+     * «offer» es la oferta en vigor y sin fecha de fin: la que se puede llevar al precio de las combinaciones, que aquí no
+     * guardan fechas.
+     *
      * @param array<string,mixed> $r
      *
-     * @return array{price:?int,micros:?int,reduction:?array<string,mixed>,from:?string,to:?string,rest:array<int,array<string,mixed>>}
+     * @return array{price:?int,micros:?int,reduction:?array<string,mixed>,from:?string,to:?string,offer:?array<string,mixed>,rest:array<int,array<string,mixed>>}
      */
     private static function sale(array $r, int $price6, Env $env): array
     {
-        $best = null;
-        $reduced = null;
+        $chosen = null;
         $rest = [];
         foreach (isset($r['specific_prices']) && is_array($r['specific_prices']) ? $r['specific_prices'] : [] as $sp) {
             $from = $env->utc(isset($sp['from']) ? $sp['from'] : null);
@@ -695,38 +706,76 @@ final class Mapper
                 $sale6 = $base6 - $reduction6;
             }
             $sale6 = max(0, $sale6);
-            if ($general && !$expired && !$taxed && $sale6 < $price6) {
-                if ($best === null || $sale6 < $best['p']) {
-                    if ($best !== null) {
-                        $rest[] = $best['sp'];
-                    }
-                    $best = ['p' => $sale6, 'from' => $from, 'to' => $to, 'sp' => self::specificExtra($sp, $from, $to)];
-                    continue;
+            // Una rebaja por importe CON impuestos (la forma por defecto desde 1.7) no se puede convertir en un precio sin impuestos
+            // porque aquí no se conoce el tipo; se entrega tal cual y la resta la hace el escritor. Solo sin precio fijo.
+            if ($general && !$expired && ($taxed ? !$fixed : $sale6 < $price6)) {
+                $current = $from === null || strcmp($from, $env->now) <= 0;
+                $rank = [
+                    $current ? 1 : 0,
+                    self::i(isset($sp['id_shop']) ? $sp['id_shop'] : 0) > 0 ? 1 : 0,
+                    -self::i(isset($sp['id_specific_price_rule']) ? $sp['id_specific_price_rule'] : 0),
+                    (string) $to,
+                    (string) $from,
+                    $taxed ? 0 : 1,
+                    $taxed ? $reduction6 : $price6 - $sale6,
+                ];
+                if ($chosen === null || $rank > $chosen['rank']) {
+                    $chosen = [
+                        'rank' => $rank, 'at' => count($rest), 'taxed' => $taxed, 'p' => $sale6, 'r' => $reduction6, 'type' => $type,
+                        'fixed' => $fixed ? $base6 : null, 'current' => $current, 'from' => $from, 'to' => $to,
+                    ];
                 }
-            }
-            // Rebaja por importe CON impuestos (la forma por defecto desde 1.7): no se puede convertir en un precio sin impuestos porque
-            // aquí no se conoce el tipo; se entrega tal cual y la resta la hace el escritor. Solo sobre el precio del producto (sin precio fijo).
-            if ($general && !$expired && $taxed && !$fixed && ($reduced === null || $reduction6 > $reduced['r'])) {
-                $reduced = ['r' => $reduction6, 'from' => $from, 'to' => $to, 'at' => count($rest)];
             }
             $rest[] = self::specificExtra($sp, $from, $to);
         }
-        // Solo cuando no hay ya un precio rebajado: entonces la rebaja elegida sale de «extra» y viaja en su campo.
-        if ($best !== null) {
-            $reduced = null;
-        } elseif ($reduced !== null) {
-            unset($rest[$reduced['at']]);
+        // La rebaja elegida sale de «extra» y viaja en su campo.
+        if ($chosen !== null) {
+            unset($rest[$chosen['at']]);
             $rest = array_values($rest);
+        }
+        $plain = $chosen !== null && !$chosen['taxed'];
+        $offer = null;
+        if ($chosen !== null && $chosen['current'] && $chosen['to'] === null) {
+            $offer = ['type' => $chosen['taxed'] ? 'taxed' : ($chosen['type'] === 'percentage' ? 'percentage' : 'amount'), 'r' => $chosen['r'], 'fixed' => $chosen['fixed']];
         }
 
         return [
-            'price' => $best === null ? null : self::centsOf($best['p']),
-            'micros' => $best === null ? null : $best['p'],
-            'reduction' => $reduced === null ? null : ['amount' => self::centsOf($reduced['r']), 'amount_micros' => $reduced['r'], 'includes_tax' => true],
-            'from' => $best !== null ? $best['from'] : ($reduced !== null ? $reduced['from'] : null),
-            'to' => $best !== null ? $best['to'] : ($reduced !== null ? $reduced['to'] : null),
+            'price' => $plain ? self::centsOf($chosen['p']) : null,
+            'micros' => $plain ? $chosen['p'] : null,
+            'reduction' => $chosen !== null && $chosen['taxed'] ? ['amount' => self::centsOf($chosen['r']), 'amount_micros' => $chosen['r'], 'includes_tax' => true] : null,
+            'from' => $chosen !== null ? $chosen['from'] : null,
+            'to' => $chosen !== null ? $chosen['to'] : null,
+            'offer' => $offer,
             'rest' => $rest,
         ];
+    }
+
+    /**
+     * La oferta del producto sobre una combinación, como la calcula PrestaShop: sobre el precio de la combinación (o sobre el
+     * precio fijo de la oferta más su impacto). El precio sin rebaja queda como precio de comparación.
+     *
+     * @param array<string,mixed> $variant
+     * @param array<string,mixed> $offer
+     *
+     * @return array<string,mixed>
+     */
+    private static function variantOffer(array $variant, int $final6, int $price6, array $offer): array
+    {
+        if ($offer['type'] === 'taxed') {
+            $variant['sale_reduction'] = ['amount' => self::centsOf($offer['r']), 'amount_micros' => $offer['r'], 'includes_tax' => true];
+
+            return $variant;
+        }
+        $base6 = $offer['fixed'] !== null ? $offer['fixed'] + $final6 - $price6 : $final6;
+        $now6 = $offer['type'] === 'percentage' ? $base6 - intdiv($base6 * $offer['r'] + 500000, 1000000) : $base6 - $offer['r'];
+        if ($now6 > 0 && $now6 < $final6) {
+            $variant['price'] = self::centsOf($now6);
+            $variant['price_micros'] = $now6;
+            $variant['compare_price'] = self::centsOf($final6);
+            $variant['compare_price_micros'] = $final6;
+        }
+
+        return $variant;
     }
 
     /**
@@ -845,7 +894,7 @@ final class Mapper
      *
      * @return array<int,array<string,mixed>>
      */
-    private static function variants(array $r, int $price6, array $stock, int $imageCount, Env $env, ?int &$skipped): array
+    private static function variants(array $r, int $price6, array $stock, int $imageCount, Env $env, ?int &$skipped, ?array $offer = null): array
     {
         $skipped = 0;
         $groups = $env->lookup('attribute_groups');
@@ -898,7 +947,7 @@ final class Mapper
             if (isset($variant['image_index']) && $variant['image_index'] >= $imageCount) {
                 unset($variant['image_index']);
             }
-            $variants[] = $variant;
+            $variants[] = $offer === null ? $variant : self::variantOffer($variant, $final6, $price6, $offer);
             ++$position;
         }
 

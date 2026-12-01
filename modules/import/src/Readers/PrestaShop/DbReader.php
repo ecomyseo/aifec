@@ -1346,39 +1346,56 @@ final class DbReader extends BaseReader
     public function checksums(): array
     {
         $shop = $this->shopId();
-        $sums = [
-            'products_count' => (int) $this->count('products'),
-            'categories_count' => (int) $this->count('categories'),
-            'customers_count' => (int) $this->count('customers'),
-            'orders_count' => (int) $this->count('orders'),
-            'coupons_count' => (int) $this->count('coupons'),
-            'tax_rates_count' => (int) $this->count('tax_rates'),
-            'pages_count' => (int) $this->count('pages'),
-            'carriers_count' => (int) $this->count('carriers'),
-            'brands_count' => (int) $this->count('brands'),
-            'customer_groups_count' => (int) $this->count('customer_groups'),
-        ];
-        $sums['variants_count'] = $this->db->tableExists('product_attribute_shop')
-            ? $this->db->count($this->q('SELECT COUNT(*) FROM {product_attribute_shop} WHERE id_shop = ?'), [$shop])
-            : $this->db->count($this->q('SELECT COUNT(*) FROM {product_attribute}'));
-        $sums['addresses_count'] = $this->db->count($this->q('SELECT COUNT(*) FROM {address} a INNER JOIN {customer} c ON c.id_customer = a.id_customer WHERE a.deleted = 0 AND c.deleted = 0 AND c.id_shop = ?'), [$shop]);
-        $sums['orders_valid_count'] = $this->db->count($this->q('SELECT COUNT(*) FROM {orders} WHERE id_shop = ? AND valid = 1'), [$shop]);
-        $sums['order_items_count'] = $this->db->count($this->q('SELECT COUNT(*) FROM {order_detail} d INNER JOIN {orders} o ON o.id_order = d.id_order WHERE o.id_shop = ?'), [$shop]);
-        $total = 0;
-        $cursor = '';
-        do {
-            list($rows, $next) = $this->db->page($this->q('SELECT o.id_order, o.total_paid_tax_incl FROM {orders} o'), [$shop], 'o.id_shop = ?', 'o.id_order', 'id_order', $cursor, 1000);
-            foreach ($rows as $row) {
-                $total += Neutral::cents($row['total_paid_tax_incl']);
-            }
-            $cursor = (string) $next;
-        } while ($next !== null);
-        $sums['orders_total'] = $total;
-        $stock = $this->scalar('SELECT SUM(quantity) FROM {stock_available} WHERE id_product_attribute = 0 AND id_shop = ?', [$shop]);
-        if ($stock === null) {
-            $stock = $this->scalar('SELECT SUM(quantity) FROM {stock_available} WHERE id_product_attribute = 0 AND id_shop = 0');
+        $reads = [];
+        foreach (['products', 'categories', 'customers', 'orders', 'coupons', 'tax_rates', 'pages', 'carriers', 'brands', 'customer_groups'] as $type) {
+            $reads[$type . '_count'] = function () use ($type) {
+                return (int) $this->count($type);
+            };
         }
-        $sums['stock_total'] = (int) $stock;
+        $reads['variants_count'] = function () use ($shop) {
+            return $this->db->tableExists('product_attribute_shop')
+                ? $this->db->count($this->q('SELECT COUNT(*) FROM {product_attribute_shop} WHERE id_shop = ?'), [$shop])
+                : $this->db->count($this->q('SELECT COUNT(*) FROM {product_attribute}'));
+        };
+        $reads['addresses_count'] = function () use ($shop) {
+            return $this->db->count($this->q('SELECT COUNT(*) FROM {address} a INNER JOIN {customer} c ON c.id_customer = a.id_customer WHERE a.deleted = 0 AND c.deleted = 0 AND c.id_shop = ?'), [$shop]);
+        };
+        $reads['orders_valid_count'] = function () use ($shop) {
+            return $this->db->count($this->q('SELECT COUNT(*) FROM {orders} WHERE id_shop = ? AND valid = 1'), [$shop]);
+        };
+        $reads['order_items_count'] = function () use ($shop) {
+            return $this->db->count($this->q('SELECT COUNT(*) FROM {order_detail} d INNER JOIN {orders} o ON o.id_order = d.id_order WHERE o.id_shop = ?'), [$shop]);
+        };
+        $reads['orders_total'] = function () use ($shop) {
+            $total = 0;
+            $cursor = '';
+            do {
+                list($rows, $next) = $this->db->page($this->q('SELECT o.id_order, o.total_paid_tax_incl FROM {orders} o'), [$shop], 'o.id_shop = ?', 'o.id_order', 'id_order', $cursor, 1000);
+                foreach ($rows as $row) {
+                    $total += Neutral::cents($row['total_paid_tax_incl']);
+                }
+                $cursor = (string) $next;
+            } while ($next !== null);
+
+            return $total;
+        };
+        $reads['stock_total'] = function () use ($shop) {
+            $stock = $this->scalar('SELECT SUM(quantity) FROM {stock_available} WHERE id_product_attribute = 0 AND id_shop = ?', [$shop]);
+            if ($stock === null) {
+                $stock = $this->scalar('SELECT SUM(quantity) FROM {stock_available} WHERE id_product_attribute = 0 AND id_shop = 0');
+            }
+
+            return (int) $stock;
+        };
+        // Un usuario de solo lectura puede no tener permiso sobre pedidos o clientes: esa suma no se da y las demás sí.
+        $sums = [];
+        foreach ($reads as $key => $read) {
+            try {
+                $sums[$key] = (int) $read();
+            } catch (SourceDenied $e) {
+                continue;
+            }
+        }
 
         return $sums;
     }

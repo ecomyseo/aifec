@@ -672,6 +672,17 @@ test('PrestaShop (copia): recuentos y sumas de control', function (): void {
     same(14 + 25 + 999 + 6 + 0 + 2, $sums['stock_total']);
 });
 
+test('PrestaShop (copia): sin permiso sobre pedidos, las demás sumas de control se dan igual', function (): void {
+    $pdo = new PsRecordingPdo('sqlite::memory:');
+    foreach (PsTestKit::pdo()->query("SELECT sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN) as $create) {
+        $pdo->exec((string) $create);
+    }
+    $pdo->denyTable = 'ps_orders';
+    $sums = (new DbReader($pdo, ['prefix' => 'ps_']))->checksums();
+    same(false, isset($sums['orders_count']) || isset($sums['orders_total']) || isset($sums['orders_valid_count']) || isset($sums['order_items_count']));
+    same(true, isset($sums['products_count'], $sums['stock_total'], $sums['customers_count']));
+});
+
 test('PrestaShop (copia): lo que no se trae: módulos de terceros y funciones sin equivalente, con su recuento', function (): void {
     $unmapped = PsTestKit::db()->unmapped();
     $names = array_column($unmapped, 'name');
