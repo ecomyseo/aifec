@@ -211,6 +211,27 @@ test('Un envío que falla se reintenta, caduca a las 24 horas y la anulación vi
     check(!isset($last['customer']), 'la anulación no lleva datos personales');
 });
 
+test('Un pedido devuelto entero se anula en la tienda de origen; una devolución parcial no viaja', function (): void {
+    [$app, $http] = pssApp(['prestashop_sync.orders' => true]);
+    pssAccept($http);
+    pssConnect($app, pssSourcePdo());
+    $web = new TestClient($app);
+    $product = aifecProduct($app, ['name' => 'Casco', 'price' => 3000, 'stock' => 9, 'status' => 'published']);
+    $id = aifecOrderPaid($app, $web, [[$product, 0, 1]]);
+    same('1 orders registered, 0 errors, 0 expired', (new Orders())->push($app), 'el pedido llega');
+    $total = (int) $app->service('orders')->find($id)['total'];
+
+    $app->service('orders')->refund($id, 100, [], 'parte', false, false);
+    same('sent', pssOrderRow($app, $id)['status'], 'una devolución parcial no cambia nada');
+
+    $app->service('orders')->refund($id, $total - 100, [], 'el resto', false, true);
+    same('cancel_pending', pssOrderRow($app, $id)['status'], 'la devolución total deja la anulación por enviar');
+    same('1 orders registered, 0 errors, 0 expired', (new Orders())->push($app), 'se envía');
+    $last = json_decode((string) $http->last()->body, true);
+    same('cancel', $last['action'], 'es una anulación');
+    same('cancelled', pssOrderRow($app, $id)['status'], 'anulado en los dos sitios');
+});
+
 test('Un pedido anulado antes de enviarse no sale, ni los de prueba ni los importados', function (): void {
     [$app, $http] = pssApp(['prestashop_sync.orders' => true]);
     $orders = new Orders();

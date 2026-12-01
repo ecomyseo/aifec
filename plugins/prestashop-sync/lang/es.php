@@ -15,7 +15,7 @@ return [
     'Keeps a catalogue brought from a PrestaShop shop up to date: stock changes in minutes, new products and combinations, AI rewriting of the product texts, and paid orders registered back in that shop' => 'Mantiene al día un catálogo traído de una tienda PrestaShop: cambios de existencias en minutos, productos y combinaciones nuevos, textos de producto reescritos con IA y pedidos pagados apuntados en esa tienda',
     'Stock, new products, AI texts and orders with the PrestaShop shop the catalogue came from' => 'Existencias, productos nuevos, textos con IA y pedidos con la tienda PrestaShop de la que vino el catálogo',
     'The source shop rules the stock and the on or off state of each product. Price changes of existing products are not copied.' => 'La tienda de origen manda en las existencias y en si cada producto está activo. Los cambios de precio de los productos que ya están no se copian.',
-    'Orders are changed here, not in the source shop. An order cancelled here is cancelled there too; refunds are not sent.' => 'Los pedidos se modifican aquí, no en la tienda de origen. Un pedido anulado aquí se anula también allí; los reembolsos no se envían.',
+    'Orders are changed here, not in the source shop. An order cancelled or refunded in full here is cancelled there too; partial refunds are not sent.' => 'Los pedidos se modifican aquí, no en la tienda de origen. Un pedido anulado o devuelto entero aquí se anula también allí; las devoluciones parciales no se envían.',
     'The source database is only read.' => 'La base de datos de origen solo se lee.',
     'What it does' => 'Qué hace',
     'Keep the stock up to date' => 'Mantener las existencias al día',

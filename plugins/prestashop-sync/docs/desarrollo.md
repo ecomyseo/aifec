@@ -11,7 +11,7 @@
 | `src/Texts.php` | Cola y reescritura con IA |
 | `src/Orders.php` | Bandeja de salida y envío firmado |
 | `src/Lock.php` | Un trabajo, una pasada a la vez (el programador de tareas no lo garantiza) |
-| `hooks.php` | `order.paid` y `order.cancelled`: solo apuntan; dentro del aviso no se llama a ningún servidor |
+| `hooks.php` | `order.paid`, `order.cancelled` y `order.refunded` (solo la devolución total, `payment_status` = `refunded`): solo apuntan; dentro del aviso no se llama a ningún servidor |
 
 ## Reglas que no se pueden romper
 

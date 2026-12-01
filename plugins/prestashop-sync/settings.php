@@ -14,7 +14,7 @@ return [
     'description' => 'Stock, new products, AI texts and orders with the PrestaShop shop the catalogue came from',
     'icon' => 'refresh',
     'cap' => 'pssync.edit',
-    'help' => "The source shop rules the stock and the on or off state of each product. Price changes of existing products are not copied.\nOrders are changed here, not in the source shop. An order cancelled here is cancelled there too; refunds are not sent.\nThe source database is only read.",
+    'help' => "The source shop rules the stock and the on or off state of each product. Price changes of existing products are not copied.\nOrders are changed here, not in the source shop. An order cancelled or refunded in full here is cancelled there too; partial refunds are not sent.\nThe source database is only read.",
     'tabs' => [
         'pssyncwhat' => ['label' => 'What it does', 'fields' => [
             'prestashop_sync.stock' => ['type' => 'toggle', 'label' => 'Keep the stock up to date', 'default' => false, 'hint' => 'Every minute the stock and the on or off state of the products are copied from the source shop.'],

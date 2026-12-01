@@ -16,7 +16,7 @@ La base de datos de origen **solo se lee**. Los pedidos viajan firmados al módu
 
 - No copia cambios de precio de productos que ya están.
 - No trae clientes, direcciones, pedidos, equipo, suscriptores ni valoraciones.
-- No envía reembolsos a la tienda de origen.
+- La devolución total de un pedido se envía como anulación (la tienda de origen repone las existencias, aunque aquí no se haya marcado reponer). Las devoluciones parciales no se envían.
 
 ## Documentación
 

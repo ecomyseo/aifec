@@ -34,7 +34,7 @@ Si la IA pierde un código o un modelo del nombre, mete una dirección web o nom
 2. Escribe la misma clave de pedidos (32 caracteres o más) en el módulo y en la pestaña **Orders** del plugin.
 3. Enciende el interruptor de pedidos.
 
-Los pedidos **se modifican aquí**, nunca en la tienda de origen. Un pedido anulado aquí se anula también allí. Un reembolso no se envía: hay que hacerlo allí a mano si hace falta.
+Los pedidos **se modifican aquí**, nunca en la tienda de origen. Un pedido anulado aquí, o devuelto entero, se anula también allí. La tienda de origen repone entonces las existencias aunque aquí no hayas marcado reponerlas: si la mercancía no ha vuelto, corrige las existencias allí. Una devolución parcial no se envía: hay que reflejarla allí a mano si hace falta.
 
 En **Ventas → Orders sent to PrestaShop** se ve cada pedido con su estado: por enviar, apuntado, anulación por enviar, anulado o no entregado. Lo que no se pueda entregar en 24 horas queda como **no entregado** y hay que apuntarlo en la tienda de origen a mano.
 

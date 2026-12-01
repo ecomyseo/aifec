@@ -28,4 +28,11 @@ return static function (App $app): void {
             (new Orders())->cancelled($app, $order);
         }
     });
+
+    // Un pedido cobrado no se anula, se devuelve: solo la devolución total viaja como anulación.
+    $hooks->on('order.refunded', static function ($order) use ($app): void {
+        if (is_array($order) && isset($order['id']) && (string) ($order['payment_status'] ?? '') === 'refunded') {
+            (new Orders())->cancelled($app, $order);
+        }
+    });
 };
