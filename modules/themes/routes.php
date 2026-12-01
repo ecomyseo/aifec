@@ -22,6 +22,7 @@ return static function (Router $r, App $app): void {
         $r->post('/brand', [ThemesController::class, 'brandSave']);
         $r->get('/new', [ThemesController::class, 'newForm'])->name('admin.themes.new');
         $r->post('/new', [ThemesController::class, 'create']);
+        $r->post('/upload', [ThemesController::class, 'upload']);
         $r->get('/preview/{slug:[a-z0-9-]+}\.png', [ThemesController::class, 'previewImage']);
         $r->get('/customise/{slug:[a-z0-9-]+}', [ThemesController::class, 'customise']);
         $r->post('/customise/{slug:[a-z0-9-]+}', [ThemesController::class, 'customiseSave']);

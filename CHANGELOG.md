@@ -1,5 +1,9 @@
 # Sin publicar
 
+## Temas por separado
+
+- El paquete de instalación lleva solo el tema `base`; cada tema extra va en su propio ZIP y se instala desde «Diseño» → «Temas» → «Subir un tema» o con `php aifec theme:install`. `php aifec theme:pack <tema>` genera el ZIP. La subida comprueba rutas, tipos de fichero y validador, no sobrescribe un tema existente y no lo activa. Las tiendas ya instaladas conservan sus temas.
+
 ## Seguridad (auditoría del 1/12/2026)
 
 - Las peticiones a direcciones escritas por terceros (imágenes por URL, importación, avisos al ERP, verificación de agentes) solo salen a internet pública y tienen tope de tamaño. Un nombre de la red propia se autoriza en `http.private_hosts`.

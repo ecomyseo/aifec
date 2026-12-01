@@ -260,6 +260,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | admin | GET | /admin/themes/new | admin.themes.new | admin |
 | admin | POST | /admin/themes/new |  | admin |
 | admin | GET | /admin/themes/preview/{slug:[a-z0-9-]+}\\.png |  | admin |
+| admin | POST | /admin/themes/upload |  | admin |
 | admin | POST | /admin/themes/{slug:[a-z0-9-]+}/activate |  | admin |
 | admin | GET | /admin/themes/{slug:[a-z0-9-]+}/report |  | admin |
 | admin | GET | /admin/tools/backups | admin.tools.backups | admin |

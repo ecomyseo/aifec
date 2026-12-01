@@ -132,6 +132,34 @@ final class ThemesController
         return Response::redirect($this->panelUrl('/admin/themes'));
     }
 
+    /**
+     * Instala un tema desde un ZIP que sube el administrador. No lo activa.
+     *
+     * @param array<string,string> $params
+     */
+    public function upload(Request $request, array $params): Response
+    {
+        // Un tema lleva código PHP: subirlo es tan delicado como crear uno, y el permiso es el mismo.
+        $this->app->auth()->requireCap('appearance.create');
+        $file = isset($request->files['theme_zip']) && is_array($request->files['theme_zip']) ? $request->files['theme_zip'] : null;
+        if ($file === null || (isset($file['error']) && (int) $file['error'] !== UPLOAD_ERR_OK) || !isset($file['tmp_name']) || !is_string($file['tmp_name']) || !is_file($file['tmp_name'])) {
+            Admin::flash($this->app, 'bad', t('Choose a ZIP file with the theme.'));
+
+            return Response::redirect($this->panelUrl('/admin/themes'));
+        }
+        $result = (new ThemeZip($this->themes()))->install($file['tmp_name']);
+        $message = (string) $result['message'];
+        if (isset($result['errors']) && is_array($result['errors']) && $result['errors'] !== []) {
+            $message .= ' — ' . implode(' · ', array_map('strval', $result['errors']));
+        }
+        if ($result['ok']) {
+            Admin::audit($this->app, 'theme.install', 'theme', (string) $result['id'], 'Theme installed from a ZIP');
+        }
+        Admin::flash($this->app, $result['ok'] ? 'ok' : 'bad', $message);
+
+        return Response::redirect($this->panelUrl('/admin/themes'));
+    }
+
     // ------------------------------------------------------------------ personalizador
 
     /**

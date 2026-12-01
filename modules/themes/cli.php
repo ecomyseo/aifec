@@ -5,6 +5,8 @@
  *   php aifec theme:create <slug> --name=… [--parent=base] [--accent=#…] [--bg=#…] [--font=…] [--header=classic|centered]
  *                                  [--cards=square|portrait] [--columns=3|4]
  *   php aifec theme:check <slug>        pasa el validador y enseña el informe (sale con 1 si hay errores)
+ *   php aifec theme:pack <slug> [--out=<carpeta>]   empaqueta un tema en su ZIP (con las demostraciones que lo usan)
+ *   php aifec theme:install <fichero.zip>           instala un tema desde su ZIP, sin activarlo
  *
  * @author    Ecom Experts <ecomyseo@gmail.com>
  * @copyright 2026 Ecom Experts
@@ -16,6 +18,7 @@ declare(strict_types=1);
 use Aifec\Cli\Console;
 use Aifec\Kernel\App;
 use Aifec\Modules\Themes\ThemeException;
+use Aifec\Modules\Themes\ThemeZip;
 use Aifec\Modules\Themes\Themes;
 
 return [
@@ -88,6 +91,45 @@ return [
             return 1;
         }
         $io->line('Active theme: ' . $slug);
+
+        return 0;
+    }],
+    'theme:pack' => ['help' => 'Packs an installed theme (with the demos that use it) into a ZIP that the panel and theme:install accept: theme:pack <slug> [--out=<folder>]', 'run' => static function (App $app, array $args, Console $io): int {
+        $slug = isset($args[0]) ? (string) $args[0] : '';
+        /** @var Themes $themes */
+        $themes = $app->service('themes');
+        if ($slug === '' || !$themes->exists($slug)) {
+            $io->error('Usage: theme:pack <slug> [--out=<folder>] (an installed theme)');
+
+            return 2;
+        }
+        $out = isset($args['out']) && is_string($args['out']) && $args['out'] !== '' ? $args['out'] : (string) getcwd();
+        $result = (new ThemeZip($themes))->pack($slug, $out);
+        if (!$result['ok']) {
+            $io->error((string) $result['message']);
+
+            return 1;
+        }
+        $io->line('Created ' . $result['file'] . ' (' . $result['files'] . ' files, ' . $result['bytes'] . ' bytes' . ($result['demos'] !== [] ? ', demos: ' . implode(', ', $result['demos']) : '') . ')');
+
+        return 0;
+    }],
+    'theme:install' => ['help' => 'Installs a theme from a ZIP made by theme:pack; it does not activate it: theme:install <file.zip>', 'run' => static function (App $app, array $args, Console $io): int {
+        $file = isset($args[0]) ? (string) $args[0] : '';
+        if ($file === '' || !is_file($file)) {
+            $io->error('Usage: theme:install <file.zip>');
+
+            return 2;
+        }
+        /** @var Themes $themes */
+        $themes = $app->service('themes');
+        $result = (new ThemeZip($themes))->install($file);
+        if (!$result['ok']) {
+            $io->error((string) $result['message'] . (isset($result['errors']) && is_array($result['errors']) ? ' — ' . implode(' · ', array_map('strval', $result['errors'])) : ''));
+
+            return 1;
+        }
+        $io->line((string) $result['message'] . ($result['demos'] !== [] ? ' (demos: ' . implode(', ', $result['demos']) . ')' : ''));
 
         return 0;
     }],

@@ -67,6 +67,8 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | theme:activate | Makes a theme the active one, if it passes the validator: theme:activate &lt;slug&gt; | themes |
 | theme:check | Runs the theme validator: theme:check &lt;slug&gt; | themes |
 | theme:create | Creates a child theme in themes/&lt;slug&gt;: theme:create &lt;slug&gt; [--name=…] [--parent=base] [--accent=#…] [--bg=#…] [--font=…] | themes |
+| theme:install | Installs a theme from a ZIP made by theme:pack; it does not activate it: theme:install &lt;file.zip&gt; | themes |
+| theme:pack | Packs an installed theme (with the demos that use it) into a ZIP that the panel and theme:install accept: theme:pack &lt;slug&gt; [--out=&lt;folder&gt;] | themes |
 | translations:approve | Publishes what the AI proposed in a language: translations:approve &lt;lang&gt; [--only=products,categories,…] | translations |
 | translations:export | Writes the interface texts of a language to a CSV file: translations:export &lt;lang&gt; [--out=file.csv] | translations |
 | translations:fill | Queues the AI translation of what is missing: translations:fill &lt;lang&gt; [--only=interface,products,…] | translations |

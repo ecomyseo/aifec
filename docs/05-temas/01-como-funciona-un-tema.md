@@ -22,6 +22,17 @@ themes/escaparate/
 
 Solo `theme.json` es obligatorio. Un tema hijo escribe únicamente lo que quiere distinto: todo lo demás lo hereda.
 
+## Instalar un tema desde su ZIP
+
+El paquete de instalación de AIFEC trae solo el tema `base`. Cada tema extra se entrega en su propio ZIP (`aifec-theme-<slug>-<versión>.zip`) y se instala de una de estas dos formas:
+
+- En el panel: «Diseño» → «Temas» → «Subir un tema».
+- Por consola: `php aifec theme:install <fichero.zip>`.
+
+La instalación comprueba el ZIP antes de copiar nada: una sola carpeta con `theme.json`, rutas sin `..` ni absolutas, sin enlaces simbólicos, sin ficheros ocultos ni carpetas de desarrollo, solo tipos de fichero propios de un tema, sin PHP dentro de `assets/` y un máximo de 20 MB descomprimido. Si el tema es hijo de otro, el padre tiene que estar instalado. Un tema que ya existe no se sobrescribe, y el tema que no pasa el validador se borra y no queda a medias. Instalar **no activa** el tema: se activa después desde la galería. Las demostraciones del tema viajan en el mismo ZIP y se copian a `demos/` solo si no existen.
+
+Para crear el ZIP de un tema propio: `php aifec theme:pack <slug> [--out=<carpeta>]`.
+
 ## theme.json
 
 ```json

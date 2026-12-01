@@ -75,6 +75,7 @@ La lista completa sale con `php aifec help`. No hay una orden `install`: la inst
 3. Programa el cron: [Tareas programadas](04-tareas-programadas.md).
 4. Abre «Sistema» → «Diagnóstico» y mira qué queda en naranja o en rojo. Con una tienda nueva saldrán tres cosas: un problema en rojo («Las tareas programadas se están ejecutando»: nunca se han ejecutado) y dos avisos en naranja (el correo retenido y que solo hay un administrador sin segundo paso).
 5. El correo de una tienda nueva sale **retenido**: no se envía nada hasta que lo sueltes. Se explica en [Correo](05-correo.md).
+6. El paquete trae solo el tema `base`. Si quieres otro diseño, descarga su ZIP y súbelo en «Diseño» → «Temas» → «Subir un tema»; después lo activas. Detalle en [Cómo funciona un tema](../05-temas/01-como-funciona-un-tema.md).
 
 ## Si algo no sale
 

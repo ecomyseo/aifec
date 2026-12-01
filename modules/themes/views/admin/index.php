@@ -16,6 +16,19 @@ use Aifec\Admin\Admin;
 $app = app();
 $this->push('admin.head', '<link rel="stylesheet" href="' . e($app->url()->asset('m', 'themes', 'admin.css')) . '">');
 ?>
+<?php if ($app->auth()->can('appearance.create')) : ?>
+    <div class="af-card">
+        <div class="af-card-body">
+            <form method="post" enctype="multipart/form-data" action="<?= e($app->url()->plain('/admin/themes/upload')) ?>" class="af-toolbar" data-af-theme-upload>
+                <?= Admin::tokenField($app) ?>
+                <label for="th-zip"><strong><?= e(t('Upload a theme')) ?></strong></label>
+                <input type="file" id="th-zip" name="theme_zip" accept=".zip,application/zip" class="af-input" required>
+                <button type="submit" class="af-btn"><?= Admin::icon('upload') ?><?= e(t('Upload ZIP')) ?></button>
+            </form>
+            <p class="af-muted af-small"><?= e(t('Each theme comes in its own ZIP. A theme is code: install only themes from sources you trust. Uploading does not activate it, and a child theme needs its parent installed first.')) ?></p>
+        </div>
+    </div>
+<?php endif; ?>
 <?php if ($rows === []) : ?>
     <div class="af-empty"><h3><?= e(t('No themes installed')) ?></h3></div>
 <?php else : ?>

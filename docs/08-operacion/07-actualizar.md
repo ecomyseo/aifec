@@ -9,7 +9,7 @@ Actualizar es sustituir el código, dejar que la base de datos se ponga al día 
 | `core/`, `modules/`, `themes/` de serie, `plugins/` de serie | La carpeta de datos (`sites.php`, `<sitio>/config.php`, bases, cachés, copias) |
 | `aifec` (la orden de consola) y `public/index.php` y `public/.htaccess` | `public/media/` (tus imágenes) |
 | `LICENSE.md`, `README.md` | `data-path.php` y `public/aifec-root.php`, si existen |
-| | Tus temas y plugins propios |
+| | Tus temas y plugins propios, y los temas que instalaste desde su ZIP |
 
 `public/assets/` se vuelve a generar con una orden; no se copia a mano.
 
