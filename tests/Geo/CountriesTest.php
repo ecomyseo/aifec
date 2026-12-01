@@ -100,27 +100,12 @@ test('pertenencia a la Unión Europea', function (): void {
 test('códigos postales por país', function (): void {
     check(Countries::validPostcode('ES', '28001'));
     check(!Countries::validPostcode('ES', '99999'));
-    check(Countries::validPostcode('PT', '1000-001'));
-    check(!Countries::validPostcode('PT', '1000001'));
-    check(Countries::validPostcode('FR', '75001'));
-    check(!Countries::validPostcode('FR', '7500'));
-    check(Countries::validPostcode('DE', '10115'));
-    check(!Countries::validPostcode('DE', '1011'));
-    check(Countries::validPostcode('IT', '00100'));
-    check(Countries::validPostcode('GB', 'SW1A 1AA'));
-    check(Countries::validPostcode('GB', 'sw1a1aa'));
-    check(Countries::validPostcode('GB', 'M1 1AE'));
-    check(!Countries::validPostcode('GB', '12345'));
-    check(Countries::validPostcode('NL', '1012 AB'));
-    check(Countries::validPostcode('NL', '1012AB'));
-    check(!Countries::validPostcode('NL', '0123 AB'));
-    check(Countries::validPostcode('BE', '1000'));
-    check(!Countries::validPostcode('BE', '0999'));
-    check(Countries::validPostcode('AD', 'AD500'));
-    check(!Countries::validPostcode('AD', '50000'));
-    check(Countries::validPostcode('US', '90210'));
-    check(Countries::validPostcode('US', '90210-1234'));
-    check(!Countries::validPostcode('US', '9021'));
+});
+
+test('sin tabla completa de prefijos no se comprueba el formato del código postal', function (): void {
+    foreach ([['PT', '1000001'], ['FR', '7500'], ['DE', '1011'], ['GB', '12345'], ['NL', '0123 AB'], ['BE', '0999'], ['AD', '50000'], ['US', '9021']] as $caso) {
+        check(Countries::validPostcode($caso[0], $caso[1]), $caso[0]);
+    }
 });
 
 test('códigos postales de otros países: cualquier valor no vacío de hasta 12 caracteres', function (): void {

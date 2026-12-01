@@ -11,9 +11,11 @@ declare(strict_types=1);
 
 namespace Aifec\Modules\Orders;
 
+use Aifec\Geo\Spain;
 use Aifec\Kernel\App;
 use Aifec\Kernel\Request;
 use Aifec\Kernel\Response;
+use Aifec\Modules\Orders\Front\Destinations;
 
 /**
  * Las rutas del carrito (nombres reservados del contrato § 3): add, update, remove, coupon, destination y summary.json.
@@ -171,6 +173,17 @@ final class CartController
         $destination = [];
         foreach (['country', 'region', 'postcode', 'city'] as $field) {
             $destination[$field] = $request->input($field) !== null ? $request->str($field) : (string) $current[$field];
+        }
+        $country = strtoupper(trim($destination['country']));
+        $postcode = trim($destination['postcode']);
+        if ($country === 'ES' && Spain::validPostcode($postcode)) {
+            // El código postal manda sobre la provincia elegida, como en la caja.
+            $destination['region'] = Destinations::provinceOf($postcode);
+        } elseif ($country !== 'ES' && isset(Destinations::provinces()[$destination['region']])) {
+            $destination['region'] = '';
+        } elseif ($request->input('region') === null
+            && ($postcode !== (string) $current['postcode'] || $country !== (string) $current['country'])) {
+            $destination['region'] = '';
         }
         $cart->setDestination($destination);
         if ($request->input('carrier_id') !== null) {

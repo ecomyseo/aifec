@@ -149,9 +149,7 @@ final class TotalsView
     public static function forCartPage(App $app, array $summary): array
     {
         $destination = is_array($summary['destination']) ? $summary['destination'] : [];
-        $known = isset($destination['postcode']) && (string) $destination['postcode'] !== '';
-
-        return self::forCart($app, $summary, $known);
+        return self::forCart($app, $summary, CartPage::destinationKnown($destination));
     }
 
     /**

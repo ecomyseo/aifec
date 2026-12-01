@@ -29,7 +29,7 @@ $af_messages = [];
 if (isset($flash['cart_error']) && is_string($flash['cart_error']) && $flash['cart_error'] !== '') {
     $af_messages[] = ['bad', $flash['cart_error']];
 }
-foreach ($cart['problems'] as $af_problem) {
+foreach ($af_v['problems'] as $af_problem) {
     $af_messages[] = ['bad', (string) $af_problem];
 }
 $af_dest = $af_v['destination'];
@@ -151,8 +151,11 @@ $af_search = $af_v['lines'] === [] && $af_app->router()->has('search') ? route('
             <section class="af-card af-stack" aria-labelledby="af-cart-ship-h">
                 <h2 id="af-cart-ship-h"><?= e(t('Calculate shipping')) ?></h2>
                 <form class="af-stack" method="post" action="<?= e(route('cart.destination')) ?>"<?= hook('webmcp.form', 'calculate_shipping') ?>>
-                    <input type="hidden" name="region" value=""<?= hook('webmcp.param', 'calculate_shipping', 'region') ?>>
+                    <input type="hidden" name="postcode" value=""<?= hook('webmcp.param', 'calculate_shipping', 'postcode') ?>>
                     <div class="af-grid af-cols-2">
+<?php if ($af_v['provinces'] === []) : ?>
+                        <input type="hidden" name="region" value=""<?= hook('webmcp.param', 'calculate_shipping', 'region') ?>>
+<?php endif; ?>
                         <div class="af-field">
                             <label for="af-cart-country"><?= e(t('Country')) ?></label>
                             <select id="af-cart-country" class="af-select" name="country" autocomplete="country"<?= hook('webmcp.param', 'calculate_shipping', 'country') ?>>
@@ -161,16 +164,23 @@ $af_search = $af_v['lines'] === [] && $af_app->router()->has('search') ? route('
 <?php endforeach; ?>
                             </select>
                         </div>
+<?php if ($af_v['provinces'] !== []) : ?>
                         <div class="af-field">
-                            <label for="af-cart-postcode"><?= e(t('Postcode')) ?></label>
-                            <input id="af-cart-postcode" class="af-input" type="text" name="postcode" value="<?= e($af_dest['postcode']) ?>" maxlength="12" autocomplete="postal-code"<?= hook('webmcp.param', 'calculate_shipping', 'postcode') ?>>
+                            <label for="af-cart-region"><?= e(t('Province')) ?></label>
+                            <select id="af-cart-region" class="af-select" name="region" autocomplete="address-level1"<?= hook('webmcp.param', 'calculate_shipping', 'region') ?>>
+                                <option value=""><?= e(t('Choose your province')) ?></option>
+<?php foreach ($af_v['provinces'] as $af_prefix => $af_province) : ?>
+                                <option value="<?= e($af_prefix) ?>"<?= (string) $af_prefix === $af_v['province'] ? ' selected' : '' ?>><?= e($af_province) ?></option>
+<?php endforeach; ?>
+                            </select>
                         </div>
+<?php endif; ?>
                     </div>
                     <div><button type="submit" class="af-btn"><?= e(t('Calculate')) ?></button></div>
                 </form>
 <?php if ($af_v['estimated']) : ?>
 <?php if ($af_v['options'] === []) : ?>
-                <p class="af-alert af-alert-warn" role="alert"><?= e(t('We cannot deliver to this destination')) ?></p>
+                <p class="af-alert af-alert-warn" role="alert"><?= e($af_v['no_delivery']) ?></p>
 <?php else : ?>
                 <ul class="af-stack" data-af-shipping-options>
 <?php foreach ($af_v['options'] as $af_option) : ?>

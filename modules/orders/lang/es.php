@@ -727,6 +727,7 @@ return [
     'We cannot deliver to the saved address selected ({place}). Choose another saved address, or choose "Use another address", write the new one and press Update.' => 'No podemos enviar a la dirección guardada que has elegido ({place}). Elige otra dirección guardada, o elige «Usar otra dirección», escríbela y pulsa «Actualizar».',
     'We cannot deliver to {place}. Change the country or the postcode and press Update.' => 'No podemos enviar a {place}. Cambia el país o el código postal y pulsa «Actualizar».',
     'We cannot deliver to {place}.' => 'No podemos enviar a {place}.',
+    'Choose your province' => 'Elige tu provincia',
     'Check the postcode' => 'Revisar el código postal',
     'Choose another address' => 'Elegir otra dirección',
     'Return or withdraw' => 'Devolver o desistir',

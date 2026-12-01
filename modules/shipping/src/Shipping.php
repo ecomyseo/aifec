@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Aifec\Modules\Shipping;
 
 use Aifec\Commerce\ShippingHandler;
+use Aifec\Geo\Spain;
 use Aifec\Kernel\App;
 use Aifec\Modules\Tax\Postcodes;
 
@@ -224,9 +225,17 @@ final class Shipping
         };
         $country = strtoupper($text('country'));
 
+        $country = preg_match('/^[A-Z]{2}$/D', $country) === 1 ? $country : $this->defaultCountry();
+        $region = $text('region');
+        // En España las zonas van por provincia: quien solo da el código postal (carrito, API, MCP) cae en la suya.
+        if ($region === '' && $country === 'ES') {
+            $province = Spain::provinceByPostcode($text('postcode'));
+            $region = $province !== null ? (string) $province['prefix'] : '';
+        }
+
         return [
-            'country' => preg_match('/^[A-Z]{2}$/D', $country) === 1 ? $country : $this->defaultCountry(),
-            'region' => $text('region'),
+            'country' => $country,
+            'region' => $region,
             'postcode' => $text('postcode'),
             'city' => $text('city'),
         ];

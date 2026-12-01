@@ -160,8 +160,8 @@ final class Countries
     }
 
     /**
-     * Forma de un código postal. Hay patrones para ES, PT, FR, DE, IT, GB, NL, BE, AD y US; en
-     * los demás países vale cualquier valor no vacío de hasta 12 caracteres.
+     * ¿Vale el código postal? Solo se comprueba donde está la tabla completa de prefijos por provincia (España); en
+     * los demás países vale cualquier valor no vacío de hasta 12 caracteres, para no rechazar códigos buenos.
      */
     public static function validPostcode(string $iso2, string $postcode): bool
     {
@@ -171,25 +171,8 @@ final class Countries
             return false;
         }
 
-        switch ($iso) {
-            case 'ES':
-                return Spain::validPostcode($pc);
-            case 'PT':
-                return preg_match('/^[0-9]{4}-[0-9]{3}$/D', $pc) === 1;
-            case 'FR':
-            case 'DE':
-            case 'IT':
-                return preg_match('/^[0-9]{5}$/D', $pc) === 1;
-            case 'GB':
-                return preg_match('/^[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}$/iD', $pc) === 1;
-            case 'NL':
-                return preg_match('/^[1-9][0-9]{3} ?[A-Z]{2}$/iD', $pc) === 1;
-            case 'BE':
-                return preg_match('/^[1-9][0-9]{3}$/D', $pc) === 1;
-            case 'AD':
-                return preg_match('/^AD[0-9]{3}$/iD', $pc) === 1;
-            case 'US':
-                return preg_match('/^[0-9]{5}(?:-[0-9]{4})?$/D', $pc) === 1;
+        if ($iso === 'ES') {
+            return Spain::validPostcode($pc);
         }
 
         return mb_strlen($pc, 'UTF-8') <= 12;

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Aifec\Modules\Orders\Front;
 
+use Aifec\Geo\Spain;
 use Aifec\Kernel\App;
 use Aifec\Modules\Orders\CartView;
 
@@ -32,8 +33,16 @@ final class CartPage
             $lines[] = CartView::line($app, $line, $cart);
         }
         $destination = is_array($cart['destination']) ? $cart['destination'] : [];
-        $known = isset($destination['postcode']) && (string) $destination['postcode'] !== '';
-        $shipping = $app->has('shipping') ? $app->service('shipping') : null;
+        $country = isset($destination['country']) ? (string) $destination['country'] : '';
+        $province = self::province($destination);
+        $known = self::destinationKnown($destination);
+
+        // Sin saber la provincia no se puede decir que no se llega: se pide, y la caja la exige con la dirección.
+        $problems = $cart['problems'];
+        if (!$known && $country === 'ES') {
+            $problems = array_values(array_diff($problems, [t('We cannot deliver to this destination')]));
+        }
+        $shipping=$app->has('shipping') ? $app->service('shipping') : null;
         $estimate = !empty($cart['needs_shipping']) && $shipping !== null && $shipping->estimateInCart();
 
         $options = [];
@@ -57,11 +66,47 @@ final class CartPage
             'estimated' => $estimate && $known,
             'countries' => $estimate ? Destinations::countries($app, true) : [],
             'destination' => $destination,
+            'provinces' => $estimate && $country === 'ES' ? Destinations::provinces() : [],
+            'province' => $province,
+            'no_delivery' => $province !== ''
+                ? t('We cannot deliver to {place}.', ['place' => Destinations::provinces()[$province]])
+                : t('We cannot deliver to this destination'),
             'options' => $options,
-            'blocked' => $cart['problems'] !== [] || (int) $cart['count'] < 1,
+            'problems' => $problems,
+            'blocked' => $problems !== [] || (int) $cart['count'] < 1,
             'coupons_enabled' => $app->has('coupons'),
             'checkout_url' => route('checkout'),
             'shop_url' => url('/'),
         ];
+    }
+
+    /**
+     * ¿Se sabe ya a dónde va el paquete? En España hace falta la provincia; en los demás países basta el país.
+     *
+     * @param array<string,mixed> $destination
+     */
+    public static function destinationKnown(array $destination): bool
+    {
+        $country = isset($destination['country']) ? (string) $destination['country'] : '';
+
+        return $country === 'ES' ? self::province($destination) !== '' : $country !== '';
+    }
+
+    /**
+     * La provincia española del destino (prefijo postal): la del código postal si se reconoce y, si no, la elegida.
+     *
+     * @param array<string,mixed> $destination
+     */
+    private static function province(array $destination): string
+    {
+        if (!isset($destination['country']) || (string) $destination['country'] !== 'ES') {
+            return '';
+        }
+        $region = Destinations::provinceOf(isset($destination['postcode']) ? trim((string) $destination['postcode']) : '');
+        if ($region === '') {
+            $region = isset($destination['region']) ? (string) $destination['region'] : '';
+        }
+
+        return isset(Destinations::provinces()[$region]) ? $region : '';
     }
 }
