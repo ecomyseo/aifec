@@ -1,0 +1,19 @@
+{
+    "name": "PrestaShop sync",
+    "version": "1.0.0",
+    "description": "Keeps a catalogue brought from a PrestaShop shop up to date: stock changes in minutes, new products and combinations, AI rewriting of the product texts, and paid orders registered back in that shop",
+    "namespace": "Plugins\\PrestashopSync",
+    "essential": false,
+    "default": false,
+    "requires": {
+        "php": ">=7.4",
+        "aifec": ">=1.0.0",
+        "modules": ["catalog", "import", "orders", "ai", "jobs", "media"]
+    },
+    "contract": {
+        "hosts": ["www.todo-deporte.com"],
+        "personal_data": ["email", "name", "phone", "address"],
+        "tables": ["prestashop_sync_stock", "prestashop_sync_texts", "prestashop_sync_orders", "prestashop_sync_failed", "prestashop_sync_locks"],
+        "capabilities": []
+    }
+}

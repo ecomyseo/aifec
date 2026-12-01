@@ -1,0 +1,29 @@
+# PrestaShop sync (`prestashop-sync`)
+
+Plugin de AIFEC que mantiene al día un catálogo traído de una tienda PrestaShop. Viene **desactivado**, y cada función tiene su propio interruptor, apagado de serie.
+
+## Qué hace
+
+- **Existencias**: cada uno o dos minutos copia las existencias y el estado activo o inactivo de cada producto y combinación.
+- **Productos nuevos**: cada cuatro minutos trae los productos y las combinaciones que todavía no están.
+- **Orden de lo traído**: saca la categoría portada de PrestaShop («Inicio») del menú, las direcciones y las migas, y quita los enlaces de las descripciones y el nombre de la tienda de origen de los textos para buscadores.
+- **Textos con IA**: vuelve a escribir los textos de cada producto traído y la descripción de cada categoría.
+- **Pedidos**: apunta en la tienda de origen cada pedido que se paga aquí (módulo `ecom_aifecpedidos` en esa tienda).
+
+La base de datos de origen **solo se lee**. Los pedidos viajan firmados al módulo receptor, que es quien escribe allí.
+
+## Qué no hace
+
+- No copia cambios de precio de productos que ya están.
+- No trae clientes, direcciones, pedidos, equipo, suscriptores ni valoraciones.
+- No envía reembolsos a la tienda de origen.
+
+## Documentación
+
+- [Guía de usuario](docs/guia-de-usuario.md)
+- [Documento técnico](docs/tecnico.md)
+- [Documento de desarrollo](docs/desarrollo.md)
+
+## Contrato AIFEC
+
+Un servicio externo declarado (la tienda de origen), datos personales declarados (los del pedido que se apunta: correo, nombre, teléfono y dirección), cinco tablas propias y ninguna capacidad. `php aifec contract:check prestashop-sync`.

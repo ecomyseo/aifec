@@ -108,10 +108,29 @@ final class DynamicChecks
         return ['findings' => $this->findings, 'measured' => $this->measured];
     }
 
+    private function enableRequired(Sandbox $sandbox): void
+    {
+        $requires = $this->manifest['requires']['modules'] ?? [];
+        if (!is_array($requires) || $requires === []) {
+            return;
+        }
+        $app = $sandbox->app();
+        $app->makeCurrent();
+        $app->boot();
+        $plugins = new Plugins($app);
+        foreach ($requires as $need) {
+            // Si alguno no se puede encender, la activación del plugin lo dirá.
+            $plugins->activate((string) $need);
+        }
+    }
+
     private function measure(Sandbox $sandbox): void
     {
         $i18n = $this->plugins->app()->i18n();
         $id = $this->id;
+
+        // Los módulos que el plugin exige y vienen apagados de serie se encienden antes de medir: son parte del sitio «sin el plugin».
+        $this->enableRequired($sandbox);
 
         // 1. El sitio sin el plugin.
         $app0 = $sandbox->app();
