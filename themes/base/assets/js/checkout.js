@@ -224,6 +224,7 @@
     all('[data-af-checkout-submit]').forEach(function (node) {
       node.textContent = data.button;
       node.setAttribute('data-total', String(data.total));
+      node.disabled = data.blocked === true;
     });
     var expected = form.querySelector('[data-af-expected-total]');
     if (expected) {

@@ -364,7 +364,7 @@ test('un envío desde otra web se rechaza con un 403 y no toca nada', function (
     same(303, $own->status, 'desde la propia web sí');
 });
 
-test('la ruta de actualización con JSON devuelve los tres fragmentos, el total y el texto del botón', function (): void {
+test('la ruta de actualización con JSON devuelve los fragmentos, el total y el texto del botón', function (): void {
     [$app, $web] = frontCheckoutShop();
     $post = frontForm($web, frontFill(['shipping[postcode]' => '35001']));
 
@@ -373,9 +373,10 @@ test('la ruta de actualización con JSON devuelve los tres fragmentos, el total 
     contains('no-store', $r->headers['Cache-Control']);
     $json = $web->json();
     same(true, $json['ok']);
-    same(['shipping', 'payment', 'summary'], array_keys($json['html']));
-    foreach ($json['html'] as $name => $html) {
-        check(is_string($html) && trim($html) !== '', 'el fragmento ' . $name . ' trae HTML');
+    same(['problems', 'shipping', 'payment', 'summary'], array_keys($json['html']));
+    same('', trim($json['html']['problems']), 'sin avisos, el suyo va vacío');
+    foreach (['shipping', 'payment', 'summary'] as $name) {
+        check(is_string($json['html'][$name]) && trim($json['html'][$name]) !== '', 'el fragmento ' . $name . ' trae HTML');
     }
     same(24200 + 1595, $json['total']);
     same($app->i18n()->money(24200 + 1595, 'EUR'), $json['total_formatted']);

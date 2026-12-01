@@ -177,6 +177,31 @@ test('checkout.understand solo se acepta desde la propia web, con carrito y con 
     contains(route('account.login'), $web2->json()['redirect']);
 });
 
+test('«No podemos enviar» no sale sin código postal, pide revisarlo si no hay envío y se quita cuando lo hay', function (): void {
+    [$app, $web] = ckPageShop();
+    $app->db()->delete('carrier_rates', ['zone_id' => shippingZoneId($app, 'Canary Islands')]);
+
+    $first = $web->get('/finalizar-compra')->body;
+    notContains('No podemos enviar', $first, 'sin código postal no se sabe');
+    check(!frontNode($first, '//button[@data-af-checkout-submit]')->hasAttribute('disabled'), 'y se puede seguir');
+
+    $web->postJson('/finalizar-compra/update', frontForm($web, frontFill(['shipping[postcode]' => '35001']), $first));
+    $json = $web->json();
+    contains('No podemos enviar a 35001', $json['html']['problems']);
+    contains('href="#af-co-ship-postcode"', $json['html']['problems']);
+    same(true, $json['blocked']);
+    $reload = $web->get('/finalizar-compra')->body;
+    check(frontNode($reload, '//input[@id="af-co-ship-postcode"]') !== null, 'el enlace lleva a un campo que está');
+    check(frontNode($reload, '//button[@data-af-checkout-submit]')->hasAttribute('disabled'), 'sin envío no se paga');
+
+    $web->postJson('/finalizar-compra/update', frontForm($web, frontFill(['shipping[postcode]' => '28001']), $reload));
+    $json = $web->json();
+    same('', trim($json['html']['problems']), 'con envío el aviso desaparece');
+    same(false, $json['blocked']);
+    contains('data-af-fragment="problems"', $reload);
+    contains('node.disabled = data.blocked === true', ckPageAsset('js/checkout.js'), 'el botón se vuelve a activar');
+});
+
 test('la ruta de actualización con JSON devuelve los avisos de cada campo y guarda lo bueno', function (): void {
     [$app, $web] = ckPageShop();
     $post = frontForm($web, frontFill(['email' => 'esto no es un correo', 'shipping[postcode]' => '99999']));

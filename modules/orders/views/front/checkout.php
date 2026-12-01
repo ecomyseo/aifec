@@ -44,9 +44,7 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
 <div class="af-container af-section af-co" data-af-checkout data-af-update-url="<?= e($c['urls']['update']) ?>" data-af-understand-url="<?= e($c['urls']['understand']) ?>">
     <h1 class="af-title"><?= e(t('Checkout')) ?></h1>
     <?= $this->partial('partials/messages', ['messages' => $c['messages']]) ?>
-<?php foreach ($c['problems'] as $af_problem) : ?>
-    <p class="af-alert af-alert-bad" role="alert"><?= e((string) $af_problem) ?></p>
-<?php endforeach; ?>
+    <div data-af-fragment="problems"><?= $this->partial('orders::front/checkout-problems', ['c' => $c]) ?></div>
     <?= hook('checkout.before', $c['summary']) ?>
     <details class="af-card af-show-sm af-co-mobile-summary" open data-af-summary-details>
         <summary class="af-row"><span><?= e(t('Order summary')) ?></span> <?= $af_summary_total ?></summary>

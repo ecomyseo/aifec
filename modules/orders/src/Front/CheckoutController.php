@@ -117,6 +117,7 @@ final class CheckoutController
                 'total' => (int) $c['expected_total'],
                 'total_formatted' => (string) $c['view']['total_formatted'],
                 'button' => (string) $c['button'],
+                'blocked' => (bool) $c['blocked'],
                 'errors' => $result['errors'],
             ]);
         }
@@ -359,6 +360,11 @@ final class CheckoutController
             }
         }
 
+        // Sin código postal aún no se sabe si se envía: no se avisa. Con él y sin ninguna opción, el aviso es el suyo.
+        $nowhere = t('We cannot deliver to this destination');
+        $problems = array_values(array_diff($summary['problems'], [$nowhere]));
+        $undeliverable = in_array($nowhere, $summary['problems'], true) && $delivery['postcode'] !== '';
+
         return [
             'summary' => $summary,
             'state' => $state,
@@ -378,8 +384,9 @@ final class CheckoutController
             'lines' => $engineState['lines'],
             'expected_total' => $total,
             'button' => $this->buttonLabel($total, $view['total_formatted'], $kind),
-            'blocked' => $summary['problems'] !== [],
-            'problems' => $summary['problems'],
+            'blocked' => $problems !== [] || $undeliverable,
+            'problems' => $problems,
+            'undeliverable' => $undeliverable,
             'require_vat' => $app->settings()->bool('orders.require_vat_id', false),
             'guest_allowed' => $app->settings()->bool('orders.guest_checkout', true),
             'terms_url' => $this->termsUrl(),
@@ -395,17 +402,18 @@ final class CheckoutController
     }
 
     /**
-     * Los tres trozos de la caja que cambian con el envío, la forma de pago y los precios.
+     * Los trozos de la caja que cambian con el envío, la forma de pago y los precios.
      *
      * @param array<string,mixed> $c
      *
-     * @return array{shipping:string,payment:string,summary:string}
+     * @return array{problems:string,shipping:string,payment:string,summary:string}
      */
     private function fragments(array $c): array
     {
         $view = $this->app->view();
 
         return [
+            'problems' => $view->render('orders::front/checkout-problems', ['c' => $c]),
             'shipping' => !empty($c['needs_shipping']) ? $view->render('orders::front/checkout-shipping', ['c' => $c]) : '',
             'payment' => $view->render('orders::front/checkout-payment', ['c' => $c]),
             'summary' => $view->render('orders::front/checkout-summary', ['c' => $c]),
