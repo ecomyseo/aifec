@@ -17,6 +17,8 @@ $lb_doors = array_slice($lb_all, 0, 2);
 $lb_more = array_slice($lb_all, 2, 10);
 $lb_kicker = trim((string) theme_option('opening_kicker', ''));
 $lb_kicker = $lb_kicker !== '' ? $lb_kicker : t('New collection');
+// El título puesto en Diseño → Portada → Modificar manda sobre la línea pequeña del tema.
+$lb_kicker = !empty($custom) ? (string) $title : $lb_kicker;
 $lb_texts = [trim((string) theme_option('opening_text_1', '')), trim((string) theme_option('opening_text_2', ''))];
 $lb_first = (int) theme_option('opening_first', 1) === 1;
 ?>

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Aifec\Modules\Cms\Front;
 
+use Aifec\Admin\Admin;
 use Aifec\Kernel\App;
 use Aifec\Modules\Cms\Cms;
 
@@ -52,6 +53,7 @@ final class HomeSection
             'order' => self::ORDER,
             // El nombre con el que sale en «Diseño → Portada» (lo que pinta no siempre empieza por un encabezado).
             'title' => t('Home page content'),
+            'edit' => Admin::resourceUrl($app, 'pages', (int) $id),
             'html' => '<div class="af-prose" style="max-width:none">' . $html . '</div>' . Support::formScript($app, $html),
         ];
 

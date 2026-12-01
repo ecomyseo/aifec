@@ -168,4 +168,6 @@ return [
     '{n} warning|{n} warnings' => '{n} aviso|{n} avisos',
     '{pair}: contrast {ratio}:1' => '{pair}: contraste {ratio}:1',
     '{pair}: contrast {ratio}:1, and AA asks for 4.5:1' => '{pair}: contraste {ratio}:1, y AA pide 4,5:1',
+    'Modify' => 'Modificar',
+    'With Modify you change what a section shows. Save the order here before leaving the page.' => 'Con «Modificar» cambias lo que enseña una sección. Guarda aquí el orden antes de salir de la página.',
 ];

@@ -375,16 +375,17 @@ final class Themes
      * Las secciones que entregan los módulos para la portada, en el orden que se verá, con si se ven.
      *
      * Cada una lleva su nombre para quien la ordena en el panel: el «title» que dé el módulo y, si no lo da, el primer
-     * encabezado de lo que pinta; el identificador («catalog.featured») solo si no hay ni lo uno ni lo otro.
+     * encabezado de lo que pinta; el identificador («catalog.featured») solo si no hay ni lo uno ni lo otro. La que se puede
+     * modificar trae en «edit» la dirección de su pantalla, y se lista aunque ahora no tenga nada que pintar.
      *
-     * @return array<int,array{id:string,visible:bool,title:string}>
+     * @return array<int,array{id:string,visible:bool,title:string,edit:string}>
      */
     public function homeSections(): array
     {
         $found = $this->app->hooks()->apply('home.sections', [], $this->app);
         $sections = [];
         foreach (is_array($found) ? $found : [] as $section) {
-            if (is_array($section) && isset($section['id'], $section['html']) && trim((string) $section['html']) !== '') {
+            if (is_array($section) && isset($section['id'], $section['html']) && (trim((string) $section['html']) !== '' || !empty($section['edit']))) {
                 $title = isset($section['title']) && is_string($section['title']) ? trim($section['title']) : '';
                 if ($title === '' && preg_match('#<h[1-3][^>]*>(.*?)</h[1-3]>#is', (string) $section['html'], $m) === 1) {
                     $title = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
@@ -393,6 +394,7 @@ final class Themes
                     'id' => (string) $section['id'],
                     'order' => isset($section['order']) ? (int) $section['order'] : 100,
                     'title' => $title !== '' ? mb_substr($title, 0, 80, 'UTF-8') : (string) $section['id'],
+                    'edit' => isset($section['edit']) && is_string($section['edit']) ? $section['edit'] : '',
                 ];
             }
         }
@@ -412,7 +414,7 @@ final class Themes
         });
         $out = [];
         foreach ($list as $section) {
-            $out[] = ['id' => $section['id'], 'visible' => !($order !== [] && in_array($section['id'], $hidden, true)), 'title' => $section['title']];
+            $out[] = ['id' => $section['id'], 'visible' => !($order !== [] && in_array($section['id'], $hidden, true)), 'title' => $section['title'], 'edit' => $section['edit']];
         }
 
         return $out;

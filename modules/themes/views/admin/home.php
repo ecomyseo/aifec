@@ -6,9 +6,9 @@
  * @copyright 2026 Ecom Experts
  * @license   Ver LICENSE.md
  *
- * @var array<int,array{id:string,visible:bool}> $sections
- * @var bool                                     $canEdit
- * @var string                                   $action
+ * @var array<int,array{id:string,visible:bool,title:string,edit:string}> $sections
+ * @var bool                                                              $canEdit
+ * @var string                                                            $action
  */
 
 use Aifec\Admin\Admin;
@@ -48,6 +48,9 @@ $app = app();
                                 </td>
                                 <td class="af-right af-nowrap">
                                     <?php if ($canEdit) : ?>
+                                        <?php if (!empty($section['edit'])) : ?>
+                                            <a href="<?= e($section['edit']) ?>" class="af-btn af-btn-sm"><?= e(t('Modify')) ?></a>
+                                        <?php endif; ?>
                                         <button type="submit" name="move" value="<?= e($section['id']) ?>:up" class="af-btn af-btn-sm" aria-label="<?= e(t('Move up')) ?>">↑</button>
                                         <button type="submit" name="move" value="<?= e($section['id']) ?>:down" class="af-btn af-btn-sm" aria-label="<?= e(t('Move down')) ?>">↓</button>
                                     <?php endif; ?>

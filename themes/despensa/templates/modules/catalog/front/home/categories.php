@@ -14,6 +14,8 @@
 $ds_all = isset($categories) && is_array($categories) ? array_values(array_filter($categories, 'is_array')) : [];
 $ds_heading = trim((string) theme_option('gifts_title', ''));
 $ds_heading = $ds_heading !== '' ? $ds_heading : t('Gift sets and hampers');
+// El título puesto en Diseño → Portada → Modificar manda sobre el del tema.
+$ds_heading = !empty($custom) ? (string) $title : $ds_heading;
 $ds_big = array_slice($ds_all, 0, 3);
 $ds_more = array_slice($ds_all, 3, 9);
 $ds_icons = ['gift', 'jar', 'leaf'];

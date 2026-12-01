@@ -24,6 +24,9 @@ use Aifec\Search\Tokenizer;
  */
 final class Listing
 {
+    /** Órdenes que el listado entiende pero la tienda no ofrece en su desplegable. */
+    private const HOUSE_SORTS = ['oldest', 'id_asc', 'id_desc', 'name_desc'];
+
     /** @var App */
     private $app;
 
@@ -53,7 +56,8 @@ final class Listing
         $db = $this->app->db();
 
         $sorts = $this->sorts($lang);
-        $sort = isset($sorts[$n['sort']]) ? $n['sort'] : 'relevance';
+        // Los de HOUSE_SORTS no salen en el desplegable de la tienda: los piden las secciones de la portada.
+        $sort = isset($sorts[$n['sort']]) || in_array($n['sort'], self::HOUSE_SORTS, true) ? $n['sort'] : 'relevance';
 
         $ctx = [
             'n' => $n,
@@ -487,16 +491,22 @@ final class Listing
         if ($sort === 'best') {
             return 'p.sales_count DESC, p.id ASC';
         }
+        if ($sort === 'oldest') {
+            return 'COALESCE(p.published_at, p.created_at) ASC, p.id ASC';
+        }
+        if ($sort === 'id_asc' || $sort === 'id_desc') {
+            return $sort === 'id_asc' ? 'p.id ASC' : 'p.id DESC';
+        }
         if ($sort === 'price_asc' || $sort === 'price_desc') {
             $sql = $this->edgeSql('MIN', $now, $params);
 
             return $sql . ($sort === 'price_asc' ? ' ASC' : ' DESC') . ', p.id ASC';
         }
-        if ($sort === 'name') {
+        if ($sort === 'name' || $sort === 'name_desc') {
             array_push($params, $c['n']['lang'], $this->app->defaultLang());
 
             return 'LOWER(COALESCE((SELECT i.name FROM {product_i18n} i WHERE i.product_id = p.id AND i.lang = ?),'
-                . ' (SELECT i.name FROM {product_i18n} i WHERE i.product_id = p.id AND i.lang = ?))) ASC, p.id ASC';
+                . ' (SELECT i.name FROM {product_i18n} i WHERE i.product_id = p.id AND i.lang = ?))) ' . ($sort === 'name' ? 'ASC' : 'DESC') . ', p.id ASC';
         }
         // Relevancia: la posición en la categoría (la menor de las de la rama), después la del producto.
         if (is_string($c['category_path'])) {

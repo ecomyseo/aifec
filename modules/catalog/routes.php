@@ -15,6 +15,7 @@ use Aifec\Kernel\Router;
 use Aifec\Modules\Catalog\Admin\AttributeValuesController;
 use Aifec\Modules\Catalog\Admin\CategoryController;
 use Aifec\Modules\Catalog\Admin\CategoryPickerController;
+use Aifec\Modules\Catalog\Admin\HomeSectionController;
 use Aifec\Modules\Catalog\Admin\ProductController;
 use Aifec\Modules\Catalog\Admin\ProductStockController;
 use Aifec\Modules\Catalog\Admin\VariantController;
@@ -44,5 +45,8 @@ return static function (Router $r, App $app): void {
         $r->post('/catalog/products/quickfill', [ProductController::class, 'quickfill'])->name('admin.catalog.quickfill');
         $r->get('/catalog/stock', [ProductStockController::class, 'index'])->name('admin.catalog.stock');
         $r->post('/catalog/stock', [ProductStockController::class, 'save']);
+        // «Diseño → Portada → Modificar» de las secciones que pinta el catálogo.
+        $r->get('/catalog/home/{section:[a-z]+}', [HomeSectionController::class, 'edit'])->name('admin.catalog.home_section');
+        $r->post('/catalog/home/{section:[a-z]+}', [HomeSectionController::class, 'save']);
     });
 };

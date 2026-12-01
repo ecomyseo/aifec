@@ -360,7 +360,7 @@ final class ThemesController
         ], [
             'title' => t('Home page'),
             'active' => '/admin/themes/home',
-            'help' => Admin::helpText("The sections of the home page come from the modules. Here you choose their order and hide the ones you do not want.\nA hidden section is not deleted: tick it again to show it."),
+            'help' => Admin::helpText("The sections of the home page come from the modules. Here you choose their order and hide the ones you do not want.\nA hidden section is not deleted: tick it again to show it.\nWith Modify you change what a section shows. Save the order here before leaving the page."),
         ]);
     }
 
