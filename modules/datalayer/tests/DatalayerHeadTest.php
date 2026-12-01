@@ -181,3 +181,25 @@ test('al cambiar los ajustes de medición se vacía la caché de página', funct
     $app->hooks()->fire('settings.saved', 'datalayer', ['datalayer.gtm_id'], $app);
     same(null, PageCache::serve($app->site(), $request, $app->clock()), 'cambiar la medición vacía las páginas guardadas');
 });
+
+test('el panel y el acceso a la cuenta conservan la política estricta y no cargan destinos', function (): void {
+    $app = dlApp(['settings' => dlAllDestinations(), 'modules' => ['customers']]);
+    $web = new TestClient($app);
+    $scripts = static function (string $path) use ($web): array {
+        $response = $web->get($path);
+        same(200, $response->status, $path);
+        check(preg_match('/(?:^|;)\s*script-src\s+([^;]+)/', (string) ($response->headers['Content-Security-Policy'] ?? ''), $m) === 1, $path . ' con política');
+
+        return [$m[1], $response->body];
+    };
+    [$shop, $body] = $scripts('/');
+    contains("'unsafe-inline'", $shop, 'el escaparate sigue admitiendo las etiquetas');
+    contains('googletagmanager.com', $body);
+    foreach (['/admin/login', '/admin/forgot', '/mi-cuenta/entrar', '/mi-cuenta/registro', '/mi-cuenta/recuperar'] as $path) {
+        [$policy, $page] = $scripts($path);
+        notContains("'unsafe-inline'", $policy, $path);
+        notContains(' https:', ' ' . $policy, $path);
+        notContains('googletagmanager.com', $page, $path);
+        notContains('connect.facebook.net', $page, $path);
+    }
+});

@@ -290,7 +290,7 @@ test('la tarjeta del chat pinta las fotos arriba y debajo el nombre, el precio y
     check($photos < $name && $name < $price && $price < $opts && $opts < $actions, 'en ese orden: fotos, nombre, precio, opciones y botón');
     contains('[safeUrl(data.image), safeUrl(data.image2)]', $js, 'las dos fotos pasan por el filtro de direcciones');
     contains("if (data.availability)", $js, 'se muestra la disponibilidad cuando la informa el catálogo');
-    $css = (string) file_get_contents(dirname(__DIR__) . '/assets/assistant.css');
+    $css = (string) file_get_contents(dirname(__DIR__) . '/assets/panel.css');
     contains('.af-assistant-card-photos{display:grid;grid-auto-flow:column', $css, 'las fotos, una al lado de la otra');
     check(preg_match('/\.af-assistant-card-now\{[^}]*font-size:1\.3rem[^}]*font-weight:800/', $css) === 1, 'el precio, lo más destacado del texto');
     notContains('grid-template-columns:72px', $css, 'ya no es una miniatura a la izquierda');

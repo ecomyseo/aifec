@@ -89,6 +89,7 @@ return [
                 'caps' => ['type' => 'checks', 'label' => 'Permissions', 'options' => [CoreAdmin::class, 'capabilityOptions'], 'translate' => false, 'free' => true, 'wide' => true],
             ]],
             'before_save' => [CoreAdmin::class, 'roleBeforeSave'],
+            'side' => [CoreAdmin::class, 'roleSide'],
             'before_delete' => [CoreAdmin::class, 'roleBeforeDelete'],
         ],
         'audit' => [

@@ -104,6 +104,46 @@ final class Sandbox
         return $self;
     }
 
+    public function dir(): string
+    {
+        return $this->dir;
+    }
+
+    /**
+     * Lo que necesita el proceso aparte para abrir este mismo sitio de pruebas.
+     *
+     * @return array<string,mixed>
+     */
+    public function export(): array
+    {
+        return [
+            'dir' => $this->dir,
+            'root' => $this->root,
+            'siteDir' => $this->siteDir,
+            'publicDir' => $this->publicDir,
+            'config' => $this->config,
+            'ids' => $this->ids,
+            'now' => $this->now,
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $data
+     */
+    public static function fromExport(array $data): self
+    {
+        $self = new self();
+        $self->dir = (string) $data['dir'];
+        $self->root = (string) $data['root'];
+        $self->siteDir = (string) $data['siteDir'];
+        $self->publicDir = (string) $data['publicDir'];
+        $self->config = (array) $data['config'];
+        $self->ids = array_map('strval', (array) $data['ids']);
+        $self->now = (int) $data['now'];
+
+        return $self;
+    }
+
     public function root(): string
     {
         return $this->root;

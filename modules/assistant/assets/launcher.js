@@ -22,32 +22,38 @@
     }
   } catch (e) { /* La tienda también funciona sin almacenamiento de sesión. */ }
 
-  var loading = false;
-  var style;
+  function failed() {
+    trigger.removeAttribute('aria-busy');
+    if (resume) { resume.textContent = box.getAttribute('data-t-error'); resume.hidden = false; }
+  }
+
   function load() {
-    if (loading) { return; }
-    loading = true;
+    if (trigger.hasAttribute('aria-busy')) { return; }
     trigger.setAttribute('aria-busy', 'true');
-    if (!style) {
-      style = document.createElement('link');
-      style.rel = 'stylesheet';
-      style.href = box.getAttribute('data-af-panel-style');
-      document.head.appendChild(style);
-    }
+    var style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = box.getAttribute('data-af-panel-style');
     var script = document.createElement('script');
     script.src = box.getAttribute('data-af-panel-script');
+    var preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'script';
+    preload.href = script.src;
+    style.onload = function () { document.head.appendChild(script); };
+    style.onerror = script.onerror = function () {
+      style.remove();
+      script.remove();
+      preload.remove();
+      failed();
+    };
     script.onload = function () {
+      preload.remove();
       trigger.removeAttribute('aria-busy');
       trigger.removeEventListener('click', load);
       trigger.click();
     };
-    script.onerror = function () {
-      loading = false;
-      script.remove();
-      trigger.removeAttribute('aria-busy');
-      if (resume) { resume.textContent = box.getAttribute('data-t-error'); resume.hidden = false; }
-    };
-    document.head.appendChild(script);
+    document.head.appendChild(preload);
+    document.head.appendChild(style);
   }
   trigger.addEventListener('click', load);
   var docked = false;

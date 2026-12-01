@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Aifec\Modules\Datalayer;
 
 use Aifec\Kernel\App;
+use Aifec\Kernel\Request;
 use Aifec\Kernel\VisitLog;
 use Aifec\Modules\Consent\ConsentService;
 
@@ -41,6 +42,27 @@ final class Head
     public function isStaff(): bool
     {
         return $this->app->request()->cookie($this->app->cookieName('a')) !== null;
+    }
+
+    /**
+     * El panel y las páginas donde se escribe o se recupera una contraseña: ahí no entra ningún guion de terceros y la política
+     * de contenido se queda como está.
+     */
+    public function isProtected(?Request $request = null): bool
+    {
+        $path = '/' . trim(($request ?? $this->app->request())->path, '/');
+        if ($path === '/admin' || strpos($path, '/admin/') === 0) {
+            return true;
+        }
+        $account = trim($this->app->settings()->str('urls.account', 'mi-cuenta'), '/');
+        $account = '/' . ($account !== '' ? $account : 'mi-cuenta');
+        foreach (['entrar', 'registro', 'recuperar', 'restablecer', 'verificar'] as $page) {
+            if ($path === $account . '/' . $page || strpos($path, $account . '/' . $page . '/') === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** La configuración para datalayer.js. */
@@ -91,7 +113,7 @@ final class Head
         $staff = $this->isStaff();
         $cfg = $this->settingsFor($staff);
         $html = '<script type="application/json" id="af-dl-config">' . json_html($cfg) . '</script>';
-        if (empty($cfg['off'])) {
+        if (empty($cfg['off']) && !$this->isProtected()) {
             $html .= $this->loaders();
         }
 

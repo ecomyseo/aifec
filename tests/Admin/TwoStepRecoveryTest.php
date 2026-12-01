@@ -286,7 +286,7 @@ test('quitarle el segundo paso a otra persona: lo apaga, borra sus códigos, cie
     (new RecoveryCodes($app->db(), $app->site()->secret()))->issue($beaId, $app->clock()->sql());
 
     $web->get('/admin/r/users/' . $beaId);
-    $r = $web->post('/admin/team/' . $beaId . '/two-step/remove', ['_token' => aifecToken($web)]);
+    $r = $web->post('/admin/team/' . $beaId . '/two-step/remove', ['_token' => aifecToken($web), 'confirm_password' => 'clave-larga-1234']);
     same(303, $r->status);
     contains('/admin/r/users/' . $beaId, (string) $r->headers['Location']);
     same(null, $app->db()->value('SELECT totp_secret FROM {users} WHERE id = ?', [$beaId]));

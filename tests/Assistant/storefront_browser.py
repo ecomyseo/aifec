@@ -67,6 +67,19 @@ with tempfile.TemporaryDirectory(prefix="aifec-ui-") as temp:
             panel = page.locator("#af-assistant-panel")
             opener = page.locator("[data-af-assistant-open]")
             assert not panel.is_visible()
+            panel_assets = []
+            page.on("request", lambda req: panel_assets.append(req.url.rsplit("/", 1)[-1])
+                    if req.url.endswith(("/panel.css", "/assistant.js")) else None)
+            page.reload()
+            assert panel_assets == []
+            # Una hoja que falla debe mantener cerrado el chat y permitir un segundo intento.
+            panel_style = "**/m/assistant/**/panel.css"
+            page.route(panel_style, lambda route: route.abort())
+            with page.expect_event("requestfailed", predicate=lambda req: req.url.endswith("/panel.css")):
+                opener.click()
+            page.locator("[data-af-assistant-open]:not([aria-busy])").wait_for()
+            assert not panel.is_visible()
+            page.unroute(panel_style)
             opener.click()
             field = page.locator("#af-assistant-input")
             field.wait_for()
@@ -94,6 +107,20 @@ with tempfile.TemporaryDirectory(prefix="aifec-ui-") as temp:
             field.focus()
             assert page.evaluate("document.documentElement.classList.contains('af-assistant-lock')")
             page.screenshot(path=str(evidence / "chat-movil.png"))
+            field.press("Escape")
+            survey = page.locator("[data-af-assistant-survey]:visible")
+            survey.wait_for()
+            for width in (1280, 375, 900, 390):
+                page.set_viewport_size({"width": width, "height": 844})
+                assert opener.evaluate("""button => {
+                    const survey = document.querySelector('[data-af-assistant-survey]');
+                    const rect = button.getBoundingClientRect();
+                    return survey.getBoundingClientRect().bottom <= rect.top
+                        && button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+                }""")
+            opener.click()
+            field.wait_for()
+
             lighthouse_source = os.environ.get("AIFEC_LIGHTHOUSE_GATHER")
             if lighthouse_source:
                 shutil.copyfile(lighthouse_source, site / "public" / "audit-lighthouse.js")
@@ -144,7 +171,7 @@ with tempfile.TemporaryDirectory(prefix="aifec-ui-") as temp:
             child.close()
             page.screenshot(path=str(evidence / "chat-escritorio.png"))
             assert not errors, errors
-            (evidence / "chat-navegador.json").write_text(json.dumps({"mobile": [390, 844], "desktop": [1280, 820], "php_http": True, "resume": True, "dock": True, "separate_window": True, "private_history": True, "page_errors": errors}, indent=2), encoding="utf-8")
+            (evidence / "chat-navegador.json").write_text(json.dumps({"mobile": [390, 844], "desktop": [1280, 820], "php_http": True, "lazy_css_retry": True, "survey_resize": True, "resume": True, "dock": True, "separate_window": True, "private_history": True, "page_errors": errors}, indent=2), encoding="utf-8")
             context.close()
             browser.close()
             print("CHAT_HTTP_VERIFICADO")

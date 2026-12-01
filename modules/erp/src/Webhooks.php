@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Aifec\Modules\Erp;
 
 use Aifec\Http\HttpRequest;
+use Aifec\Http\PublicDestination;
 use Aifec\Kernel\App;
 use Aifec\Kernel\Clock;
 use Aifec\Security\Random;
@@ -84,11 +85,7 @@ final class Webhooks
         if (isset($parts['user']) || isset($parts['pass'])) {
             return 'The address cannot carry a user or a password';
         }
-        $host = strtolower(trim((string) $parts['host'], '[]'));
-        if ($host === 'localhost' || substr($host, -6) === '.local' || substr($host, -9) === '.internal') {
-            return 'The address cannot point to this machine or to an internal network';
-        }
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        if (PublicDestination::forbiddenHost((string) $parts['host'], $this->app->privateHosts())) {
             return 'The address cannot point to this machine or to an internal network';
         }
 
@@ -268,7 +265,7 @@ final class Webhooks
         $code = null;
         $error = '';
         try {
-            $response = $this->app->http()->send(new HttpRequest('POST', (string) $hook['url'], $headers, $body, 10.0));
+            $response = $this->app->http()->send((new HttpRequest('POST', (string) $hook['url'], $headers, $body, 10.0))->restricted());
             $code = $response->status;
             $good = $response->ok();
             if (!$good) {

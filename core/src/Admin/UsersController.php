@@ -21,7 +21,7 @@ use Aifec\Security\RecoveryCodes;
  * La ficha de una persona del equipo: lo que no es un campo del formulario.
  *
  * Quitar la verificación en dos pasos a otra persona: para el dueño que perdió el móvil y los códigos de recuperación. Quien lo hace
- * necesita el permiso de gestionar el equipo, nadie se la quita a sí mismo por este camino (para eso está «Mi cuenta», que pide
+ * necesita el permiso de gestionar el equipo, todos los permisos de la otra persona y escribir su propia contraseña; nadie se la quita a sí mismo por este camino (para eso está «Mi cuenta», que pide
  * la contraseña), queda en el registro de actividad quién se la quitó a quién y las sesiones abiertas de esa persona se cierran.
  * Si la tienda exige el segundo paso a todo el equipo, esa persona lo tendrá que configurar de nuevo al entrar.
  */
@@ -43,14 +43,15 @@ final class UsersController
      */
     public static function side(?array $row, App $app): string
     {
+        $confirm = CoreAdmin::confirmField($app);
         if ($row === null) {
-            return '';
+            return $confirm;
         }
         $on = !empty($row['totp_secret']);
         $html = '<div class="af-card"><div class="af-card-head"><h2>' . e(t('Two-step verification')) . '</h2></div><div class="af-card-body">'
             . '<p>' . ($on ? Admin::badge(t('On'), 'ok') : Admin::badge(t('Off'), 'warn')) . '</p>';
         $isMe = (int) $row['id'] === $app->auth()->adminId();
-        if ($on && !$isMe && $app->auth()->can('team.edit')) {
+        if ($on && !$isMe && $app->auth()->can('team.edit') && CoreAdmin::canManageRole($app, (string) $row['role'])) {
             $html .= '<p class="af-muted af-small">' . e(t('If this person lost their phone and their recovery codes, you can turn it off so they can set it up again.')) . '</p>'
                 . '<button type="submit" class="af-btn af-btn-danger" formaction="' . e($app->url()->plain('/admin/team/' . (int) $row['id'] . '/two-step/remove')) . '" formnovalidate'
                 . ' data-af-confirm="' . e(t('Turn off two-step verification for this person? Their open sessions will be closed.')) . '">' . e(t('Turn off two-step verification')) . '</button>';
@@ -58,7 +59,7 @@ final class UsersController
             $html .= '<p class="af-muted af-small">' . e(t('You manage your own in My account.')) . '</p>';
         }
 
-        return $html . '</div></div>';
+        return $html . '</div></div>' . $confirm;
     }
 
     /**
@@ -70,7 +71,7 @@ final class UsersController
         $app->auth()->requireCap('team.edit');
         $admin = $app->auth()->admin();
         $id = isset($p['id']) ? (int) $p['id'] : 0;
-        $target = $app->db()->row('SELECT id, email, name, totp_secret FROM {users} WHERE id = ?', [$id]);
+        $target = $app->db()->row('SELECT id, email, name, role, totp_secret FROM {users} WHERE id = ?', [$id]);
         if ($admin === null || $target === null) {
             throw HttpError::notFound();
         }
@@ -82,6 +83,14 @@ final class UsersController
         }
         if (empty($target['totp_secret'])) {
             Admin::flash($app, 'warn', t('This person does not have two-step verification turned on.'));
+
+            return $back;
+        }
+        $problem = CoreAdmin::canManageRole($app, (string) $target['role'])
+            ? CoreAdmin::confirmPassword($app)
+            : t('You can only manage people and roles whose permissions you also have.');
+        if ($problem !== null) {
+            Admin::flash($app, 'bad', $problem);
 
             return $back;
         }

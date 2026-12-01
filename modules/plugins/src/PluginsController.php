@@ -136,7 +136,7 @@ final class PluginsController
         if ($this->plugins()->find($id) === null) {
             throw HttpError::notFound();
         }
-        $report = $this->plugins()->validate($id);
+        $report = $this->plugins()->validate($id, false, false);
         Admin::audit($this->app, 'plugins.validate', 'plugin', $id, 'Contract validated');
         Admin::flash($this->app, $report['ok'] ? 'ok' : 'bad', $report['ok']
             ? t('«{id}» passes the contract: {score} / 100', ['id' => $id, 'score' => $report['score']])

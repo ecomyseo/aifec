@@ -10,7 +10,7 @@ La pantalla tiene dos pestañas: «Módulos incluidos» y «Plugins». En cada f
 
 1. Entra en «Diseño» → «Módulos y plugins» y abre la pestaña «Plugins».
 2. En «Subir un plugin», elige el fichero ZIP y pulsa «Subir ZIP».
-3. El plugin se instala apagado. Pulsa «Validar» para pasar el contrato (más abajo) y mira el informe.
+3. El plugin se instala apagado. Pulsa «Validar» para revisar su código contra el contrato (más abajo) y mira el informe. Lo que necesita ejecutarlo se comprueba al activarlo, en un proceso aparte.
 4. Si lo pasa, pulsa «Activar».
 
 El ZIP tiene que contener una sola carpeta con el plugin dentro y su fichero `plugin.json`. Se rechaza un ZIP dañado, uno con rutas no permitidas, uno con enlaces simbólicos o uno que pese más de 20 MB descomprimido.

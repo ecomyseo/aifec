@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 use Aifec\Http\HttpResponse;
+use Aifec\Http\HttpTooLargeException;
 use Aifec\Media\ImageProcessor;
 use Aifec\Media\MediaException;
 
@@ -274,6 +275,15 @@ test('importUrl() baja con el cliente HTTP: bien, y falla con lo que no es image
     same('silla-roja.jpg', $row['filename']);
     same('Silla roja', $row['alt']);
     same('https://cdn.ejemplo.test/fotos/silla%20roja.jpg?v=2', $http->last()->url);
+    same(true, $http->last()->publicOnly, 'la dirección la escribe una persona: solo destinos públicos');
+    check($http->last()->maxBytes > 0, 'y con tope de tamaño');
+    $http->queue(new HttpTooLargeException('grande'));
+    throws(function () use ($lib): void {
+        $lib->importUrl('https://cdn.ejemplo.test/enorme.jpg');
+    }, MediaException::class);
+    same([], array_values(array_filter(mediaScan($app->site()->path('tmp')), static function (string $f): bool {
+        return strpos($f, 'import') !== false;
+    })), 'tras cortar la descarga no queda nada temporal');
 
     $http->queue(new HttpResponse(200, ['content-type' => 'text/html'], '<html><body>No soy una imagen</body></html>'));
     throws(function () use ($lib): void {

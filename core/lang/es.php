@@ -366,4 +366,9 @@ return [
     'People' => 'Personas',
     'Diagnostics' => 'Diagnóstico',
     'Public demo accounts have fixed credentials so other visitors can keep signing in.' => 'Las cuentas públicas de demostración tienen credenciales fijas para que los demás visitantes puedan seguir entrando.',
+    'You can only manage people and roles whose permissions you also have.' => 'Solo puedes gestionar personas y papeles cuyos permisos tengas tú también.',
+    'Write your password to confirm this change.' => 'Escribe tu contraseña para confirmar este cambio.',
+    'Confirm with your password' => 'Confirma con tu contraseña',
+    'Needed to add people, change permissions or access, and turn off two-step verification.' => 'Hace falta para dar de alta personas, cambiar permisos o accesos y apagar la verificación en dos pasos.',
+    'Your password' => 'Tu contraseña',
 ];

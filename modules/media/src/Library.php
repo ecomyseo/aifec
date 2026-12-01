@@ -13,6 +13,8 @@ namespace Aifec\Modules\Media;
 
 use Aifec\Http\HttpException;
 use Aifec\Http\HttpRequest;
+use Aifec\Http\HttpTooLargeException;
+use Aifec\Http\PublicDestination;
 use Aifec\Kernel\App;
 use Aifec\Media\ImageInfo;
 use Aifec\Media\ImageProcessor;
@@ -120,11 +122,13 @@ final class Library
         if (($scheme !== 'http' && $scheme !== 'https') || $host === '') {
             throw new MediaException('Only http and https addresses can be imported');
         }
-        if ($this->isInternalHost($host)) {
+        if (isset($parts['user']) || isset($parts['pass']) || PublicDestination::forbiddenHost($host, $this->app->privateHosts())) {
             throw new MediaException('That address is not allowed');
         }
         try {
-            $response = $this->app->http()->send(HttpRequest::get($url, ['Accept' => 'image/*'], 30.0));
+            $response = $this->app->http()->send(HttpRequest::get($url, ['Accept' => 'image/*'], 30.0)->restricted($this->maxBytes()));
+        } catch (HttpTooLargeException $e) {
+            throw new MediaException('The file is too large');
         } catch (HttpException $e) {
             throw new MediaException('The image could not be downloaded');
         }
@@ -847,18 +851,5 @@ final class Library
     private function json(array $data): string
     {
         return (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    }
-
-    /** Una dirección que apunta a la propia máquina o a una red interna no se descarga. */
-    private function isInternalHost(string $host): bool
-    {
-        if ($host === 'localhost' || substr($host, -10) === '.localhost' || substr($host, -6) === '.local' || substr($host, -9) === '.internal') {
-            return true;
-        }
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
-        }
-
-        return false;
     }
 }

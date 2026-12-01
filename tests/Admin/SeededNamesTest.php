@@ -70,7 +70,7 @@ test('papeles: un nombre cambiado a mano se respeta, también uno propio sin tra
     same('Jefa de almacén', inputValue($web->get('/admin/r/roles/' . $manager['id'])->body, 'f[name]'));
 
     $web->get('/admin/r/roles/new');
-    $web->post('/admin/r/roles/save', ['_token' => aifecToken($web), 'f' => ['name' => 'Almacén Ñandú', 'code' => 'almacen', 'caps' => ['dashboard.view']]]);
+    $web->post('/admin/r/roles/save', ['_token' => aifecToken($web), 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Almacén Ñandú', 'code' => 'almacen', 'caps' => ['dashboard.view']]]);
     $own = seedRole($app, 'almacen');
     same('Almacén Ñandú', inputValue($web->get('/admin/r/roles/' . $own['id'])->body, 'f[name]'), 'sin traducción, tal cual');
 });

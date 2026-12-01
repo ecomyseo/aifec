@@ -14,6 +14,7 @@ namespace Aifec\Modules\Security;
 use Aifec\Admin\Admin;
 use Aifec\Kernel\App;
 use Aifec\Kernel\HttpError;
+use Aifec\Kernel\RateLimiter;
 use Aifec\Kernel\Request;
 use Aifec\Kernel\Response;
 
@@ -29,6 +30,7 @@ final class Passkeys
     private const MAX_FAILURES_PER_IP = 10;
     private const WINDOW = 900;
     private const CHALLENGE_TTL = 300;
+    private const MAX_CHALLENGES_PER_IP = 30;
 
     /** @var App */
     private $app;
@@ -142,6 +144,11 @@ final class Passkeys
     public function loginOptions(Request $request, array $p): Response
     {
         $this->guard($request);
+        // Cada desafío abre una sesión sin que nadie haya entrado: el freno va antes de escribir nada.
+        $limiter = new RateLimiter($this->app->db(), $this->app->clock());
+        if ($this->tooManyFailures($request) || !$limiter->hit('passkey-options:' . $request->ip, self::MAX_CHALLENGES_PER_IP, self::CHALLENGE_TTL)) {
+            return Response::json(['error' => t('Too many attempts. Wait fifteen minutes and try again.')], 429);
+        }
         $challenge = WebAuthn::challenge();
         $session = $this->app->session('admin');
         $session->set('passkey_login', $challenge);
@@ -160,8 +167,7 @@ final class Passkeys
         $this->guard($request);
         $app = $this->app;
         $db = $app->db();
-        $since = $app->clock()->sql($app->clock()->now() - self::WINDOW);
-        if ((int) $db->value("SELECT COUNT(*) FROM {login_attempts} WHERE guard = 'admin' AND ip = ? AND ok = 0 AND created_at >= ?", [$request->ip, $since]) >= self::MAX_FAILURES_PER_IP) {
+        if ($this->tooManyFailures($request)) {
             return Response::json(['error' => t('Too many attempts. Wait fifteen minutes and try again.')], 429);
         }
         $session = $app->session('admin');
@@ -225,6 +231,13 @@ final class Passkeys
         if (!$request->isSameOrigin()) {
             throw HttpError::forbidden('Cross-site request refused');
         }
+    }
+
+    private function tooManyFailures(Request $request): bool
+    {
+        $since = $this->app->clock()->sql($this->app->clock()->now() - self::WINDOW);
+
+        return (int) $this->app->db()->value("SELECT COUNT(*) FROM {login_attempts} WHERE guard = 'admin' AND ip = ? AND ok = 0 AND created_at >= ?", [$request->ip, $since]) >= self::MAX_FAILURES_PER_IP;
     }
 
     /** El desafío guardado, una sola vez y solo si no ha caducado. */

@@ -12,6 +12,33 @@ Una parte de la seguridad de AIFEC la hace el sistema solo, y otra depende de c�
 - «Mi cuenta» → «Verificación en dos pasos» añade un código de teléfono a la contraseña.
 - El panel limita los intentos de entrada: 5 fallos por cuenta o 20 por dirección IP en 15 minutos, y contesta «Demasiados intentos. Espera quince minutos y vuelve a probar.» con un `429`.
 
+- La entrada con passkey admite treinta desafíos por dirección cada cinco minutos y se cierra tras diez fallos, antes de guardar nada.
+- Gestionar el equipo pide tu contraseña y no permite repartir permisos que no tienes: véase [Equipo y papeles](../01-empezar/04-equipo-y-papeles.md).
+- Las etiquetas de analítica y de Google Tag Manager no se cargan, ni amplían la política de contenido, en el panel ni en las páginas de entrar, registro, recuperar, restablecer y verificar de la cuenta.
+
+**Peticiones a direcciones escritas por terceros**
+
+Al traer una imagen por URL, importar datos, enviar un aviso al ERP o verificar a un agente, AIFEC solo se conecta a internet pública: nunca a la propia máquina, a la red local ni a los metadatos del alojamiento, y corta las respuestas demasiado grandes. Si de verdad necesitas llegar a un servidor de tu red, autoriza su nombre en el `config.php` del sitio:
+
+```php
+'http' => ['private_hosts' => ['erp.mi-red.local']],
+```
+
+**Comprobar un plugin sin ejecutarlo dentro de la tienda**
+
+«Validar» solo lee el código. La parte que lo ejecuta (al activarlo o con `contract:check`) va en otro proceso de PHP de consola, sin las variables de entorno de la tienda, sin funciones de red ni de procesos y encerrado en un sitio desechable. Son restricciones de PHP, no del sistema operativo. En el `config.php` del sitio puedes ajustar:
+
+```php
+'plugins' => [
+    // El PHP de consola, si AIFEC no lo encuentra solo.
+    'php_cli' => '/usr/bin/php8.3',
+    // Una orden que se antepone, por ejemplo para ejecutarlo con otro usuario del sistema y sin red.
+    'check_command' => ['sudo', '-n', '-u', 'aifec-pruebas', '--'],
+],
+```
+
+Si el servidor no deja abrir el proceso (`proc_open` deshabilitado o sin PHP de consola), el plugin no se ejecuta y el informe lo avisa en C10.
+
 **Un panel que no está donde lo buscan los bots**
 
 - «Ajustes» → «General» → «Seguridad» → «Dirección del panel»: escribe una ruta tuya (de seis a cuarenta letras, cifras o guiones, por ejemplo `panel-4k7x`). El panel se abre en `https://tu-tienda/panel-4k7x`, todos sus enlaces salen con esa ruta y `/admin` responde «no encontrado». Apúntala antes de guardar: si la pierdes, se recupera con `php aifec setting:set security.admin_path ""`.
@@ -89,5 +116,5 @@ Para comprobarla: abre la tienda, pulsa F12 y mira la consola. Un recurso bloque
 
 - **«Demasiados intentos. Espera quince minutos…»** Cinco fallos con esa cuenta o veinte desde esa dirección. Se desbloquea a los 15 minutos; cambiar la contraseña no lo adelanta, porque el límite se mira antes de comprobarla.
 - **«El formulario ha caducado.»** Llevaba abierto más de dos horas. Recarga y repite.
-- **Una persona perdió el teléfono del segundo paso.** Puede entrar con uno de sus códigos de recuperación. Otra persona con permiso para editar el equipo puede desactivar su segundo paso desde su ficha; la operación cierra sus sesiones, anula sus códigos y queda registrada. Si no queda acceso al panel, la consola ofrece `php aifec user:2fa-reset <correo> --site=<sitio>`; comprueba el correo y el sitio antes de ejecutarla. Después, la persona debe configurar de nuevo el segundo paso desde «Mi cuenta».
+- **Una persona perdió el teléfono del segundo paso.** Puede entrar con uno de sus códigos de recuperación. Otra persona que pueda editar el equipo y tenga todos los permisos de la afectada puede desactivar su segundo paso desde su ficha, escribiendo su propia contraseña; la operación cierra sus sesiones, anula sus códigos y queda registrada. Si no queda acceso al panel, la consola ofrece `php aifec user:2fa-reset <correo> --site=<sitio>`; comprueba el correo y el sitio antes de ejecutarla. Después, la persona debe configurar de nuevo el segundo paso desde «Mi cuenta».
 - **«La carpeta de datos está dentro de la carpeta pública y cualquiera podría descargar sus ficheros».** Muévela fuera y apunta `data-path.php` a ella.

@@ -155,9 +155,9 @@ test('el panel carga las sugerencias al abrir y usa un único POST para los mens
 });
 
 test('contrato de móvil: el botón se coloca sobre la barra inferior con la zona segura, la ventana ocupa la pantalla y los controles miden 44 píxeles', function (): void {
-    $css = assistantAsset('assistant.css');
+    $css = assistantAsset('assistant.css') . assistantAsset('panel.css');
 
-    contains('bottom:calc(var(--as-bar) + env(safe-area-inset-bottom) + .75rem + var(--af-consent-h,0px))', $css, 'por encima de la barra y del aviso de cookies mientras está a la vista, no debajo');
+    contains('calc(var(--as-bar) + env(safe-area-inset-bottom) + .75rem + var(--af-consent-h,0px) + var(--as-offset-mobile,0px))', $css, 'por encima de la barra y del aviso de cookies mientras está a la vista, no debajo');
     contains('--as-bar:var(--bar-h,3.5rem)', $css, 'la altura de la barra sale del tema');
     contains('.af-assistant-panel{position:fixed;inset:0;', $css, 'en móvil, pantalla completa');
     contains('@media (min-width:900px)', $css, 'la barra del tema acaba en 900 px: ahí pasa a esquina');

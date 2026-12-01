@@ -893,7 +893,7 @@ test('lo que llega después no empuja la página: el aviso de cookies, el asiste
     };
     contains('.af-consent{position:fixed', $css('modules/consent/assets/consent.css'), 'el aviso de cookies');
     contains('.af-assistant-fab{position:fixed', $css('modules/assistant/assets/assistant.css'), 'el botón del asistente');
-    contains('.af-assistant-panel{position:fixed', $css('modules/assistant/assets/assistant.css'), 'la ventana del asistente');
+    contains('.af-assistant-panel{position:fixed', $css('modules/assistant/assets/panel.css'), 'la ventana del asistente');
     $theme = $css('themes/base/assets/css/theme.css');
     foreach (['.af-toasts{position:fixed', '.af-drawer{position:fixed', '.af-drawer-backdrop{position:fixed', '.af-mobile-bar{display:flex;position:fixed', '.af-cart-count{position:absolute', '.af-icon-btn{position:relative'] as $rule) {
         contains($rule, $theme, $rule);

@@ -1,3 +1,21 @@
+# Sin publicar
+
+## Seguridad (auditoría del 1/12/2026)
+
+- Las peticiones a direcciones escritas por terceros (imágenes por URL, importación, avisos al ERP, verificación de agentes) solo salen a internet pública y tienen tope de tamaño. Un nombre de la red propia se autoriza en `http.private_hosts`.
+- La analítica y Google Tag Manager no se cargan en el panel ni en las páginas de acceso de la cuenta.
+- «Validar» un plugin ya no lo ejecuta; las comprobaciones que lo ejecutan van en un proceso de PHP aparte, restringido.
+- Gestionar el equipo no permite repartir permisos que no se tienen ni tocar cuentas con más permisos, y lo que da acceso pide la contraseña.
+- La entrada con passkey tiene tope de desafíos por dirección.
+
+## Publicación de recursos
+
+- Un fichero publicado vacío o a medias se rehace bajo otro identificador; si algo no se puede escribir, la publicación falla y se sigue sirviendo lo anterior.
+
+## Rendimiento
+
+- El asistente entrega sus hojas y guiones con menos peso en la primera carga.
+
 # AIFEC 1.4.2
 
 PageSpeed: las imágenes de producto salen con `srcset` y anchos intermedios (256, 720 y 860 px), que las ya subidas reciben solas por tandas; los recursos publicados quedan legibles por el servidor web; el aviso de cookies ya no fuerza el cálculo del diseño. El asistente compara dos productos explicando las diferencias que figuran en sus fichas, pide los nombres que faltan cuando la pareja es ambigua y comprueba la respuesta del carrito antes de darla por buena.

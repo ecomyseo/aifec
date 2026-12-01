@@ -12,6 +12,6 @@ declare(strict_types=1);
 namespace Aifec\Http;
 
 /** No se obtuvo respuesta: fallo de red, de DNS o tiempo agotado. Un 4xx o un 5xx NO lanza esto. */
-final class HttpException extends \RuntimeException
+class HttpException extends \RuntimeException
 {
 }

@@ -17,6 +17,10 @@ use Aifec\Security\Passwords;
 
 final class CoreAdmin
 {
+    private const CONFIRM_ATTEMPTS = 5;
+
+    private const CONFIRM_WINDOW = 900;
+
     /**
      * @param array<string,mixed>      $values
      * @param array<string,mixed>|null $current
@@ -28,6 +32,10 @@ final class CoreAdmin
         if ($current === null && (!isset($values['password']) || $values['password'] === '')) {
             return ['_errors' => ['password' => t('This field is required')]];
         }
+        // Lo que da acceso: alta, contraseña, correo, papel o encendido de la cuenta. Nombre e idioma no piden confirmación.
+        $access = $current === null || (isset($values['password']) && $values['password'] !== '')
+            || strcasecmp((string) $values['email'], (string) $current['email']) !== 0
+            || (string) $values['role'] !== (string) $current['role'] || empty($values['active']) !== empty($current['active']);
         if (isset($values['password']) && $values['password'] !== '') {
             $values['password'] = Passwords::hash((string) $values['password']);
         } else {
@@ -43,12 +51,82 @@ final class CoreAdmin
                 return t('There must be at least one active administrator.');
             }
         }
+        // Nadie toca una cuenta con más permisos que los suyos ni reparte los que no tiene.
+        if ($current !== null && (int) $current['id'] !== $app->auth()->adminId() && !self::canManageRole($app, (string) $current['role'])) {
+            return self::beyond();
+        }
+        if (!self::canManageRole($app, (string) $values['role'])) {
+            return self::beyond();
+        }
+        if ($access) {
+            $problem = self::confirmPassword($app);
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
 
         return $values;
     }
 
+    /** ¿Tiene quien ha entrado todos los permisos de este papel? */
+    public static function canManageRole(App $app, string $code): bool
+    {
+        return self::holds($app, self::capsOf($app->db()->value('SELECT caps FROM {roles} WHERE code = ?', [$code])));
+    }
+
     /**
-     * Si cambia la contraseña o se le quita el acceso, sus sesiones abiertas dejan de valer.
+     * Reautenticación: la contraseña de quien ha entrado, escrita en este mismo envío. Una sesión abierta no basta.
+     *
+     * @return string|null el motivo del rechazo, o null si es la buena
+     */
+    public static function confirmPassword(App $app): ?string
+    {
+        $given = (string) $app->request()->input('confirm_password', '');
+        $me = $app->auth()->admin();
+        if ($given === '' || $me === null) {
+            return t('Write your password to confirm this change.');
+        }
+        $db = $app->db();
+        $email = (string) $me['email'];
+        $since = $app->clock()->sql($app->clock()->now() - self::CONFIRM_WINDOW);
+        $failed = (int) $db->value("SELECT COUNT(*) FROM {login_attempts} WHERE guard = 'confirm' AND identifier = ? AND ok = 0 AND created_at >= ?", [$email, $since]);
+        if ($failed >= self::CONFIRM_ATTEMPTS) {
+            return t('Too many attempts. Wait fifteen minutes and try again.');
+        }
+        if (!Passwords::verify($given, (string) $db->value('SELECT password FROM {users} WHERE id = ?', [(int) $me['id']]))) {
+            $db->insert('login_attempts', ['guard' => 'confirm', 'identifier' => substr($email, 0, 190), 'ip' => $app->request()->ip, 'ok' => 0, 'created_at' => $app->clock()->sql()]);
+
+            return t('That is not your current password.');
+        }
+        $db->run("DELETE FROM {login_attempts} WHERE guard = 'confirm' AND identifier = ?", [$email]);
+
+        return null;
+    }
+
+    /** La casilla de la contraseña que acompaña a las fichas de personas y papeles. */
+    public static function confirmField(App $app): string
+    {
+        if (!$app->auth()->can('team.edit')) {
+            return '';
+        }
+
+        return '<div class="af-card"><div class="af-card-head"><h2>' . e(t('Confirm with your password')) . '</h2></div><div class="af-card-body">'
+            . '<p class="af-muted af-small" id="af-confirm-help">' . e(t('Needed to add people, change permissions or access, and turn off two-step verification.')) . '</p>'
+            . '<label class="af-label" for="af-confirm-password">' . e(t('Your password')) . '</label>'
+            . '<input type="password" name="confirm_password" id="af-confirm-password" class="af-input" autocomplete="current-password" aria-describedby="af-confirm-help">'
+            . '</div></div>';
+    }
+
+    /**
+     * @param array<string,mixed>|null $row
+     */
+    public static function roleSide(?array $row, App $app): string
+    {
+        return self::confirmField($app);
+    }
+
+    /**
+     * Si cambia la contraseña, el papel o se le quita el acceso, sus sesiones abiertas dejan de valer.
      *
      * @param array<string,mixed>      $values
      * @param array<string,mixed>|null $current
@@ -58,7 +136,7 @@ final class CoreAdmin
         if ($current === null || $id === $app->auth()->adminId()) {
             return;
         }
-        if (isset($values['password']) || empty($values['active'])) {
+        if (isset($values['password']) || empty($values['active']) || (string) $values['role'] !== (string) $current['role']) {
             $app->db()->delete('sessions', ['guard' => 'admin', 'user_id' => $id]);
         }
     }
@@ -73,6 +151,9 @@ final class CoreAdmin
         }
         if ((string) $row['role'] === 'admin' && self::activeAdmins($app, (int) $row['id']) === 0) {
             return t('There must be at least one active administrator.');
+        }
+        if (!self::canManageRole($app, (string) $row['role'])) {
+            return self::beyond();
         }
         $app->db()->delete('sessions', ['guard' => 'admin', 'user_id' => (int) $row['id']]);
 
@@ -111,6 +192,17 @@ final class CoreAdmin
                 return t('This value is not valid');
             }
         }
+        // Ni cambiar un papel que puede más que quien lo cambia, ni darle a uno lo que no se tiene.
+        $before = $current !== null ? self::capsOf($current['caps']) : [];
+        if (!self::holds($app, array_merge($before, $caps))) {
+            return self::beyond();
+        }
+        if ($current === null || array_diff($before, $caps) !== [] || array_diff($caps, $before) !== []) {
+            $problem = self::confirmPassword($app);
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
         $values['caps'] = $caps;
 
         return $values;
@@ -123,6 +215,9 @@ final class CoreAdmin
     {
         if (!empty($row['system'])) {
             return t('The built-in roles cannot be deleted.');
+        }
+        if (!self::holds($app, self::capsOf($row['caps']))) {
+            return self::beyond();
         }
         if ((int) $app->db()->value('SELECT COUNT(*) FROM {users} WHERE role = ?', [(string) $row['code']]) > 0) {
             return t('There are people with this role. Give them another one first.');
@@ -178,6 +273,39 @@ final class CoreAdmin
         }
 
         return $html;
+    }
+
+    /**
+     * @param mixed $json
+     *
+     * @return string[]
+     */
+    private static function capsOf($json): array
+    {
+        $caps = is_string($json) ? json_decode($json, true) : null;
+
+        return is_array($caps) ? array_values(array_filter($caps, 'is_string')) : [];
+    }
+
+    /**
+     * El «todo» solo lo reparte quien lo tiene; el comodín de un área, quien tiene el área entera.
+     *
+     * @param string[] $caps
+     */
+    private static function holds(App $app, array $caps): bool
+    {
+        foreach ($caps as $cap) {
+            if ($cap === '*' ? !in_array('*', $app->auth()->caps(), true) : !$app->auth()->can($cap)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function beyond(): string
+    {
+        return t('You can only manage people and roles whose permissions you also have.');
     }
 
     /** Administradores activos, sin contar a uno. */

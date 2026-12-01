@@ -29,6 +29,12 @@ final class HttpRequest
     /** @var float segundos */
     public $timeout;
 
+    /** @var bool la dirección la ha escrito un tercero: solo se sale a la internet pública y no se siguen redirecciones */
+    public $publicOnly = false;
+
+    /** @var int bytes de respuesta como mucho; 0 = sin límite */
+    public $maxBytes = 0;
+
     /**
      * @param array<string,string> $headers
      */
@@ -39,6 +45,16 @@ final class HttpRequest
         $this->headers = $headers;
         $this->body = $body;
         $this->timeout = $timeout;
+    }
+
+    /** La misma petición, limitada a destinos públicos y, si se dice, a un tamaño de respuesta. */
+    public function restricted(int $maxBytes = 0): self
+    {
+        $copy = clone $this;
+        $copy->publicOnly = true;
+        $copy->maxBytes = max(0, $maxBytes);
+
+        return $copy;
     }
 
     /** @param array<string,string> $headers */

@@ -139,6 +139,25 @@ test('tras diez fallos desde una dirección la entrada con passkey espera', func
     same(429, pkLogin($app, $key, 99)->last->status);
 });
 
+test('pedir desafíos tiene tope por dirección, no abre sesiones de más y se pasa solo', function (): void {
+    $app = securityApp();
+    [$key] = pkRegister($app);
+    for ($i = 0; $i < 30; ++$i) {
+        same(200, (new TestClient($app))->postJson('/admin/passkey/options')->status);
+    }
+    $sessions = (int) $app->db()->value('SELECT COUNT(*) FROM {sessions}');
+    same(429, (new TestClient($app))->postJson('/admin/passkey/options')->status);
+    same($sessions, (int) $app->db()->value('SELECT COUNT(*) FROM {sessions}'), 'lo rechazado no deja nada guardado');
+    $app->clock()->advance(301);
+    same(200, pkLogin($app, $key, 5)->last->status, 'pasada la ventana se entra');
+
+    $web = new TestClient($app);
+    $web->postJson('/admin/passkey/options');
+    $challenge = $web->json()['publicKey']['challenge'];
+    $app->clock()->advance(301);
+    same(422, $web->postJson('/admin/passkey/login', $key->assertion($challenge, 'https://tienda.test', 'tienda.test', 9))->status, 'un desafío caducado no vale');
+});
+
 test('se borra una passkey propia y no la de otra persona', function (): void {
     $app = securityApp();
     [$key, $userId, $web] = pkRegister($app);

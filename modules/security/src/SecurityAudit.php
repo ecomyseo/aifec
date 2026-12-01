@@ -211,6 +211,12 @@ final class SecurityAudit
     private function csp(): array
     {
         $mode = $this->app->settings()->str('security.csp', 'strict');
+        // Lo que cuenta es la política que sale de verdad: las etiquetas de medición abren la del escaparate.
+        if ($mode === 'strict' && $this->app->has('datalayer') && $this->app->service('datalayer')->head()->hasLoaders()) {
+            return [$this->row('csp', self::WARN, t('Content security policy'),
+                t('On the shop pages, scripts from any secure site may run because there are measurement tags. The panel and the account sign-in stay strict.'),
+                t('Keep only the measurement destinations you need.'))];
+        }
 
         return [$this->row('csp', $mode === 'strict' ? self::OK : ($mode === 'relaxed' ? self::WARN : self::BAD), t('Content security policy'),
             $mode === 'strict' ? t('Only the scripts of the shop may run.') : ($mode === 'relaxed' ? t('Scripts from any secure site may run.') : t('The policy is off: a script injected into a page would run.')),

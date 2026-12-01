@@ -12,11 +12,19 @@ En AIFEC cada persona entra con su propio correo y su propia contraseña, y lo q
 4. Elige el «Idioma del panel»: Español o English.
 5. Escribe una «Contraseña» de al menos 10 caracteres.
 6. Deja marcado «Puede entrar».
-7. Pulsa «Guardar y cerrar».
+7. Escribe **tu** contraseña en «Confirma con tu contraseña».
+8. Pulsa «Guardar y cerrar».
 
 Dale la contraseña por un canal distinto del correo y pídele que la cambie en «Mi cuenta». Para que alguien deje de entrar sin borrarlo, desmarca «Puede entrar» en su ficha: se conservan sus datos y su historial. Al editar, deja la contraseña vacía para conservar la actual.
 
 En el listado ves «Nombre», «Correo electrónico», «Papel», «Puede entrar» y «Última entrada».
+
+## Quién puede cambiar qué
+
+- Tener permiso para gestionar el equipo no permite subirse permisos: solo puedes gestionar personas y papeles cuyos permisos tengas tú también. Quien no es administrador no crea administradores ni toca sus cuentas.
+- Para dar de alta, cambiar la contraseña, el correo, el papel o el acceso de alguien, cambiar los permisos de un papel o desactivar un segundo paso, el panel pide tu contraseña. Cambiar el nombre o el idioma no la pide.
+- Con cinco contraseñas de confirmación falladas hay que esperar quince minutos.
+- Al cambiar el papel de una persona se cierran sus sesiones abiertas.
 
 ## Los papeles de serie
 

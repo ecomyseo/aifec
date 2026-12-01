@@ -136,11 +136,11 @@ test('equipo: alta con contraseña cifrada, correo único y reglas que protegen 
     $web->get('/admin/r/users/new');
     $token = aifecToken($web);
 
-    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'f' => ['name' => 'Luis', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => '', 'active' => '1']]);
+    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Luis', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => '', 'active' => '1']]);
     same(422, $r->status, 'en un alta la contraseña es obligatoria');
-    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'f' => ['name' => 'Luis', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => 'corta', 'active' => '1']]);
+    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Luis', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => 'corta', 'active' => '1']]);
     same(422, $r->status);
-    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'f' => ['name' => 'Luis', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => 'una-clave-buena', 'active' => '1']]);
+    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Luis', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => 'una-clave-buena', 'active' => '1']]);
     same(302, $r->status);
     $luis = $app->db()->row('SELECT * FROM {users} WHERE email = ?', ['luis@tienda.test']);
     check($luis !== null && $luis['password'] !== 'una-clave-buena' && Passwords::verify('una-clave-buena', (string) $luis['password']), 'la contraseña se guarda cifrada');
@@ -148,12 +148,12 @@ test('equipo: alta con contraseña cifrada, correo único y reglas que protegen 
     contains('Creado', $web->follow()->body);
     notContains((string) $luis['password'], $web->last->body, 'el resumen de la contraseña nunca vuelve a la pantalla');
 
-    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'f' => ['name' => 'Otro', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => 'una-clave-buena', 'active' => '1']]);
+    $r = $web->post('/admin/r/users/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Otro', 'email' => 'luis@tienda.test', 'role' => 'editor', 'locale' => 'es', 'password' => 'una-clave-buena', 'active' => '1']]);
     same(422, $r->status);
     contains('Este valor ya está en uso', $r->body);
 
     // Editar sin tocar la contraseña la conserva, y el mismo correo no choca consigo mismo.
-    $r = $web->post('/admin/r/users/' . $luis['id'] . '/save', ['_token' => $token, '_then' => 'list', 'f' => ['name' => 'Luis Gil', 'email' => 'luis@tienda.test', 'role' => 'support', 'locale' => 'es', 'password' => '', 'active' => '1']]);
+    $r = $web->post('/admin/r/users/' . $luis['id'] . '/save', ['_token' => $token, '_then' => 'list', 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Luis Gil', 'email' => 'luis@tienda.test', 'role' => 'support', 'locale' => 'es', 'password' => '', 'active' => '1']]);
     same(302, $r->status);
     same('/admin/r/users', $r->headers['Location']);
     $after = $app->db()->row('SELECT * FROM {users} WHERE id = ?', [(int) $luis['id']]);
@@ -165,7 +165,7 @@ test('equipo: alta con contraseña cifrada, correo único y reglas que protegen 
     notContains('password', (string) $audit['changes']);
 
     // No puedo quitarme el acceso ni borrarme, ni dejar la tienda sin administradores.
-    $r = $web->post('/admin/r/users/' . $me . '/save', ['_token' => $token, 'f' => ['name' => 'Ana Ruiz', 'email' => 'ana@tienda.test', 'role' => 'editor', 'locale' => 'es', 'active' => '1']]);
+    $r = $web->post('/admin/r/users/' . $me . '/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Ana Ruiz', 'email' => 'ana@tienda.test', 'role' => 'editor', 'locale' => 'es', 'active' => '1']]);
     same(422, $r->status);
     same('admin', $app->db()->value('SELECT role FROM {users} WHERE id = ?', [$me]));
     $r = $web->post('/admin/r/users/' . $me . '/delete', ['_token' => $token]);
@@ -211,19 +211,19 @@ test('papeles: los de serie no se borran, el de administrador no pierde el «tod
 
     $web->post('/admin/r/roles/' . $admin['id'] . '/delete', ['_token' => $token]);
     same(1, (int) $app->db()->value("SELECT COUNT(*) FROM {roles} WHERE code = 'admin'"));
-    $r = $web->post('/admin/r/roles/' . $admin['id'] . '/save', ['_token' => $token, 'f' => ['name' => 'Jefa', 'code' => 'otro', 'caps' => ['team.view']]]);
+    $r = $web->post('/admin/r/roles/' . $admin['id'] . '/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Jefa', 'code' => 'otro', 'caps' => ['team.view']]]);
     same(302, $r->status);
     $after = $app->db()->row('SELECT * FROM {roles} WHERE id = ?', [(int) $admin['id']]);
     same('admin', $after['code'], 'el código de un papel de serie no cambia');
     check(in_array('*', (array) json_decode((string) $after['caps'], true), true), 'el administrador conserva el «todo»');
 
-    $r = $web->post('/admin/r/roles/' . $manager['id'] . '/save', ['_token' => $token, 'f' => ['name' => 'Store manager', 'code' => 'manager', 'caps' => ['team.view', 'settings.edit']]]);
+    $r = $web->post('/admin/r/roles/' . $manager['id'] . '/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Store manager', 'code' => 'manager', 'caps' => ['team.view', 'settings.edit']]]);
     same(302, $r->status);
     $caps = (array) json_decode((string) $app->db()->value('SELECT caps FROM {roles} WHERE id = ?', [(int) $manager['id']]), true);
     check(in_array('team.view', $caps, true) && in_array('settings.edit', $caps, true));
     check(in_array('orders.*', $caps, true), 'los permisos de módulos que ahora no están cargados no se pierden al guardar');
 
-    $r = $web->post('/admin/r/roles/save', ['_token' => $token, 'f' => ['name' => 'Almacén', 'code' => 'almacen', 'caps' => ['dashboard.view']]]);
+    $r = $web->post('/admin/r/roles/save', ['_token' => $token, 'confirm_password' => 'clave-larga-1234', 'f' => ['name' => 'Almacén', 'code' => 'almacen', 'caps' => ['dashboard.view']]]);
     same(302, $r->status);
     $new = $app->db()->row("SELECT * FROM {roles} WHERE code = 'almacen'");
     same('["dashboard.view"]', $new['caps']);

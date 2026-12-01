@@ -139,4 +139,6 @@ return [
     'Once a day the shop asks GitHub for the latest release. Nothing is installed.' => 'Una vez al día la tienda pregunta a GitHub por la última versión. No se instala nada.',
     'The address of the admin panel is set in Settings, General, Security.' => 'La dirección del panel se pone en Ajustes, General, Seguridad.',
     'The audit and the version check run by themselves, every day.' => 'La auditoría y la búsqueda de versiones se hacen solas, cada día.',
+    'On the shop pages, scripts from any secure site may run because there are measurement tags. The panel and the account sign-in stay strict.' => 'En las páginas de la tienda pueden ejecutarse guiones de cualquier sitio seguro porque hay etiquetas de medición. El panel y el acceso a la cuenta siguen en estricto.',
+    'Keep only the measurement destinations you need.' => 'Deja solo los destinos de medición que necesites.',
 ];

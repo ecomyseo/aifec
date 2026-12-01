@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace Aifec\Modules\Plugins;
 
-use Aifec\Autoload;
 use Aifec\Commerce\Totals;
 use Aifec\Kernel\App;
 use Aifec\Kernel\Hooks;
@@ -19,7 +18,7 @@ use Aifec\Kernel\Request;
 
 /**
  * Las comprobaciones del Contrato AIFEC que ejecutan el plugin: se hacen en un sitio de pruebas desechable (Sandbox) con
- * datos mínimos y sin red, nunca en el sitio de verdad.
+ * datos mínimos y sin red, nunca en el sitio de verdad, y en un proceso aparte (Worker), nunca en el que atiende el panel.
  *
  *   C1   el total de un carrito de referencia con y sin el plugin solo difiere en líneas de ajuste con nombre
  *   C3   el peso y el tiempo de las páginas de referencia con y sin el plugin, y que siguen siendo cacheables
@@ -66,37 +65,47 @@ final class DynamicChecks
     }
 
     /**
-     * @return array{findings:array<int,array{rule:string,level:string,message:string,file:string,line:int}>,measured:array<string,mixed>,rules:string[]}
+     * @return array{findings:array<int,array<string,mixed>>,measured:array<string,mixed>|string,rules:string[],ran:bool}
      */
     public function run(): array
     {
         $app = $this->plugins->app();
-        $previous = App::hasCurrent() ? App::current() : null;
-        $prefixes = new \ReflectionProperty(Autoload::class, 'prefixes');
-        $prefixes->setAccessible(true);
-        $savedPrefixes = $prefixes->getValue();
         $sandbox = null;
         try {
             $sandbox = Sandbox::create($this->plugins, $this->root, $this->id, $app->clock()->now());
-            $this->measure($sandbox);
+            $result = Worker::run($this->plugins, $sandbox, $this->id, $this->manifest);
+            if (!$result['ran']) {
+                $this->add('C10', 'warning', $app->i18n()->t('The execution checks have not run: this server cannot open a separate process for them ({reason})', ['reason' => $result['reason']]), '', 0);
+
+                return ['findings' => $this->findings, 'measured' => 'unavailable', 'rules' => ['C10'], 'ran' => false];
+            }
+
+            return ['findings' => $result['findings'], 'measured' => $result['measured'], 'rules' => ['C7', 'C10'], 'ran' => true];
         } catch (\Throwable $e) {
             $this->add('C10', 'error', $app->i18n()->t('The dynamic checks could not run: {error}', ['error' => $e->getMessage()]), '', 0);
         } finally {
-            // El sitio de pruebas registró en el cargador de clases las carpetas de su copia: se devuelve lo que había.
-            $prefixes->setValue(null, $savedPrefixes);
-            // Primero se suelta la aplicación del sitio de pruebas (sigue guardada como «la actual»): mientras viva, su
-            // base de datos está abierta y en Windows no se podría borrar.
-            if ($previous !== null) {
-                $previous->makeCurrent();
-            } else {
-                App::clearCurrent();
-            }
             if ($sandbox !== null) {
                 $sandbox->dispose();
             }
         }
 
-        return ['findings' => $this->findings, 'measured' => $this->measured, 'rules' => ['C7', 'C10']];
+        return ['findings' => $this->findings, 'measured' => $this->measured, 'rules' => ['C7', 'C10'], 'ran' => true];
+    }
+
+    /**
+     * Lo que se hace dentro del proceso aparte, sobre un sitio de pruebas ya preparado.
+     *
+     * @return array{findings:array<int,array{rule:string,level:string,message:string,file:string,line:int}>,measured:array<string,mixed>}
+     */
+    public function measureIn(Sandbox $sandbox): array
+    {
+        try {
+            $this->measure($sandbox);
+        } catch (\Throwable $e) {
+            $this->add('C10', 'error', $this->plugins->app()->i18n()->t('The dynamic checks could not run: {error}', ['error' => $e->getMessage()]), '', 0);
+        }
+
+        return ['findings' => $this->findings, 'measured' => $this->measured];
     }
 
     private function measure(Sandbox $sandbox): void

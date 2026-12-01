@@ -57,7 +57,7 @@ final class Validator
             }
             $measured['dynamic'] = $result['measured'];
             $rules = array_merge($rules, $result['rules']);
-            $ranDynamic = true;
+            $ranDynamic = $result['ran'];
         } elseif ($dynamic) {
             $measured['dynamic'] = 'skipped';
         }

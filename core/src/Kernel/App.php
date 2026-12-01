@@ -384,10 +384,23 @@ final class App
         if (!isset($this->services['http'])) {
             $this->services['http'] = isset($this->options['http']) && $this->options['http'] instanceof HttpClient
                 ? $this->options['http']
-                : new CurlHttpClient('AIFEC/' . self::VERSION);
+                : new CurlHttpClient('AIFEC/' . self::VERSION, false, null, 'https://1.1.1.1/dns-query', null, null, $this->privateHosts());
         }
 
         return $this->services['http'];
+    }
+
+    /**
+     * Nombres de la red propia a los que la tienda deja salir las peticiones cuya dirección escribe un tercero (imágenes por
+     * URL, avisos al ERP). Se ponen en la configuración, «http.private_hosts».
+     *
+     * @return array<int,string>
+     */
+    public function privateHosts(): array
+    {
+        $hosts = $this->site()->get('http.private_hosts', []);
+
+        return is_array($hosts) ? array_values(array_filter($hosts, 'is_string')) : [];
     }
 
     /** Sesión del panel («admin») o de la tienda («customer»). No se crea en la base hasta que se escribe en ella. */

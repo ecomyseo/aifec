@@ -35,7 +35,7 @@ use Aifec\Admin\Admin;
         <div class="af-col-3"><div class="af-stat"><div class="af-stat-label"><?= e(t('Date')) ?></div><div class="af-stat-value af-small"><?= e($report['date']) ?></div></div></div>
     </div>
     <?php if (empty($report['dynamic'])) : ?>
-        <div class="af-alert af-alert-warn"><?= e(t('The checks that run the plugin were not done.')) ?></div>
+        <div class="af-alert af-alert-warn"><?= e(t('Only the code has been read: nothing of the plugin has run. The checks that run it are done in a separate process when it is activated, or with the console command contract:check.')) ?></div>
     <?php endif; ?>
     <div class="af-card">
         <div class="af-table-wrap">

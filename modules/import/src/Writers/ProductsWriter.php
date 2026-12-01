@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Aifec\Modules\Import\Writers;
 
 use Aifec\Http\HttpRequest;
+use Aifec\Http\PublicDestination;
 use Aifec\Modules\Catalog\Admin\CategoryAdmin;
 use Aifec\Modules\Catalog\Admin\TaxonomySlugs;
 use Aifec\Modules\Catalog\Admin\VariantAdmin;
@@ -783,7 +784,7 @@ final class ProductsWriter extends WriterBase
         $parts = parse_url(trim($url));
         $scheme = is_array($parts) && isset($parts['scheme']) ? strtolower((string) $parts['scheme']) : '';
         $host = is_array($parts) && isset($parts['host']) ? strtolower(trim((string) $parts['host'], '[]')) : '';
-        if (($scheme !== 'http' && $scheme !== 'https') || $host === '' || $this->internalHost($host) || !$this->app->has('files')) {
+        if (($scheme !== 'http' && $scheme !== 'https') || $host === '' || PublicDestination::forbiddenHost($host, $this->app->privateHosts()) || !$this->app->has('files')) {
             return null;
         }
         $tmp = tempnam(sys_get_temp_dir(), 'aifec');
@@ -792,7 +793,7 @@ final class ProductsWriter extends WriterBase
         }
 
         try {
-            $response = $this->app->http()->send(HttpRequest::get(trim($url), [], 60.0));
+            $response = $this->app->http()->send(HttpRequest::get(trim($url), [], 60.0)->restricted(self::MAX_FILE_BYTES));
             if (!$response->ok() || $response->body === '' || strlen($response->body) > self::MAX_FILE_BYTES || file_put_contents($tmp, $response->body) === false) {
                 return null;
             }
@@ -805,18 +806,5 @@ final class ProductsWriter extends WriterBase
                 unlink($tmp);
             }
         }
-    }
-
-    /** ¿Es una dirección de la propia máquina o de una red privada? (No se baja nada de ahí.) */
-    private function internalHost(string $host): bool
-    {
-        if ($host === 'localhost' || substr($host, -6) === '.local' || substr($host, -9) === '.internal') {
-            return true;
-        }
-        if (filter_var($host, FILTER_VALIDATE_IP) === false) {
-            return false;
-        }
-
-        return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
     }
 }

@@ -8,7 +8,7 @@ El Contrato AIFEC es la lista de reglas que un plugin cumple para poder activars
 php aifec contract:check consejos-producto
 ```
 
-También con el botón «Validar» de la fila del plugin en «Módulos y plugins». La orden sale con código 1 si hay algún fallo. **`plugin:enable` y el botón «Activar» pasan el validador antes de activar**: un plugin con un fallo no se activa. El informe de la última pasada queda guardado y se reutiliza mientras no cambien los ficheros del plugin.
+También con el botón «Validar» de la fila del plugin en «Módulos y plugins», que solo lee el código: no ejecuta nada. La orden sale con código 1 si hay algún fallo. **`plugin:enable` y el botón «Activar» pasan el validador antes de activar**: un plugin con un fallo no se activa. El informe de la última pasada queda guardado y se reutiliza mientras no cambien los ficheros del plugin.
 
 Cada línea empieza por `[ OK ]`, `[WARN]` o `[FAIL]`. Un fallo bloquea la activación; un aviso no, pero resta nota. La nota va de 0 a 100: cada regla que pasa suma uno, cada regla con solo avisos suma medio y cada regla con un fallo, nada.
 
@@ -39,7 +39,7 @@ CONTRACT consejos-producto: score 100/100, 0 errors, 0 warnings — OK
 - **Estática** (M1, P1, C1 a C6, C8 y C9 en parte): lee el código por fichas de PHP, así que una palabra prohibida dentro de un comentario o de una cadena de ayuda no salta.
 - **Dinámica** (C1, C3, C7, C9 y C10): ejecuta el plugin en un **sitio de pruebas desechable**, con datos mínimos y sin red; nunca en el tuyo. Mide un carrito de referencia, las páginas de referencia (la portada y, si existen, una ficha, un listado y el carrito) con y sin el plugin, y el ciclo de instalar y desinstalar.
 
-La parte dinámica no se ejecuta si el código ya tiene un fallo de M1 o de P1.
+La parte dinámica no se ejecuta si el código ya tiene un fallo de M1 o de P1. Va en otro proceso de PHP, sin red ni procesos; si el servidor no deja abrirlo, queda un aviso en C10 y el plugin no se ejecuta (véase [Seguridad](../08-operacion/09-seguridad.md)).
 
 ## M1. Manifiesto y declaración
 

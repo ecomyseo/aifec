@@ -102,6 +102,10 @@ final class AssetServer
      * Copia todos los recursos a la carpeta pública bajo un identificador de versión nuevo y lo apunta en
      * build.txt. Los ficheros nuevos no pisan a los que se están sirviendo: van a otra carpeta.
      *
+     * Se compara lo que hay publicado byte a byte. Si algo quedó vacío o a medias, se publica entero bajo otro
+     * identificador (el navegador pudo guardar el malo para un año). build.txt solo cambia con todo escrito;
+     * si algo falla se lanza la excepción y se sigue sirviendo lo anterior.
+     *
      * Las opciones «js» y «css» (las dos activadas por defecto) dicen si los guiones y las hojas se publican minificados o tal como
      * están. Entran en la huella: cambiar una publica de nuevo todo bajo un identificador nuevo.
      *
@@ -140,35 +144,70 @@ final class AssetServer
             }
         }
         $build = substr(md5($stamp . '|minify-js:' . ($minJs ? '1' : '0') . '|minify-css:' . ($minCss ? '1' : '0')), 0, 10);
+        $base = $build;
+        for ($try = 1; self::damaged($publicDir, $build, $files, $minJs, $minCss); ++$try) {
+            if ($try > 20) {
+                throw new \RuntimeException('The published static files are damaged: delete the folder public/assets and publish again.');
+            }
+            $build = substr(md5($base . '|' . $try), 0, 10);
+        }
         foreach ($files as $f) {
             $target = $publicDir . '/assets/' . $f[0] . '/' . $f[1] . '/' . $build . '/' . $f[2];
-            if (is_file($target)) {
-                self::readable($publicDir, $target);
-                continue;
-            }
-            if (!is_dir(dirname($target))) {
-                mkdir(dirname($target), 0775, true);
-            }
-            $ext = strtolower(pathinfo($f[3], PATHINFO_EXTENSION));
-            if ($ext === 'js' && $minJs) {
-                // Los guiones se publican sin comentarios ni espacios de más (PageSpeed: «minifica los recursos JavaScript»).
-                file_put_contents($target, self::minifyJs((string) file_get_contents($f[3])));
-            } elseif ($ext === 'css' && $minCss) {
-                file_put_contents($target, CssMinifier::minify((string) file_get_contents($f[3])));
-            } else {
-                copy($f[3], $target);
+            if (!is_file($target)) {
+                self::write($target, self::published($f[3], $minJs, $minCss));
             }
             self::readable($publicDir, $target);
         }
-        if (!is_dir($publicDir . '/assets')) {
-            mkdir($publicDir . '/assets', 0775, true);
-        }
-        $tmp = $publicDir . '/assets/build.txt.' . bin2hex(random_bytes(3));
-        file_put_contents($tmp, $build);
-        rename($tmp, $publicDir . '/assets/build.txt');
+        self::write($publicDir . '/assets/build.txt', $build);
         self::readable($publicDir, $publicDir . '/assets/build.txt');
 
         return ['build' => $build, 'files' => count($files)];
+    }
+
+    /** Lo que tiene que quedar publicado de un fichero. */
+    private static function published(string $source, bool $minJs, bool $minCss): string
+    {
+        $content = @file_get_contents($source);
+        if ($content === false) {
+            throw new \RuntimeException('Cannot read ' . $source);
+        }
+        $ext = strtolower(pathinfo($source, PATHINFO_EXTENSION));
+        if ($ext === 'js' && $minJs) {
+            // Los guiones se publican sin comentarios ni espacios de más (PageSpeed: «minifica los recursos JavaScript»).
+            return self::minifyJs($content);
+        }
+
+        return $ext === 'css' && $minCss ? CssMinifier::minify($content) : $content;
+    }
+
+    /**
+     * ¿Hay bajo este identificador algún fichero ya escrito que no es el que toca?
+     *
+     * @param array<int,array{0:string,1:string,2:string,3:string}> $files
+     */
+    private static function damaged(string $publicDir, string $build, array $files, bool $minJs, bool $minCss): bool
+    {
+        foreach ($files as $f) {
+            $target = $publicDir . '/assets/' . $f[0] . '/' . $f[1] . '/' . $build . '/' . $f[2];
+            if (is_file($target) && @file_get_contents($target) !== self::published($f[3], $minJs, $minCss)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Escritura entera o nada: a un temporal al lado y, con todos los bytes dentro, se pone en su sitio. */
+    private static function write(string $target, string $content): void
+    {
+        if (!is_dir(dirname($target)) && !@mkdir(dirname($target), 0775, true) && !is_dir(dirname($target))) {
+            throw new \RuntimeException('Cannot create the folder ' . dirname($target));
+        }
+        $tmp = $target . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (@file_put_contents($tmp, $content) !== strlen($content) || !@rename($tmp, $target)) {
+            @unlink($tmp);
+            throw new \RuntimeException('Cannot write ' . $target);
+        }
     }
 
     /**

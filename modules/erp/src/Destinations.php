@@ -105,7 +105,7 @@ final class Destinations
                 if ($token !== '') {
                     $headers['Authorization'] = 'Bearer ' . $token;
                 }
-                $response = $this->app->http()->send(new HttpRequest('POST', $url, $headers, $contents, 30.0));
+                $response = $this->app->http()->send((new HttpRequest('POST', $url, $headers, $contents, 30.0))->restricted());
                 if (!$response->ok()) {
                     throw new \RuntimeException('The server answered ' . $response->status);
                 }
@@ -171,7 +171,7 @@ final class Destinations
                 if ($problem !== null) {
                     throw new \RuntimeException($problem);
                 }
-                $response = $this->app->http()->send(HttpRequest::get($url, [], 30.0));
+                $response = $this->app->http()->send(HttpRequest::get($url, [], 30.0)->restricted());
                 if (!$response->ok()) {
                     throw new \RuntimeException('The server answered ' . $response->status);
                 }

@@ -30,6 +30,18 @@ final class Fs
         return $dir;
     }
 
+    /** Deja leer y escribir en una carpeta a cualquier usuario del sistema. Solo para sitios de pruebas desechables. */
+    public static function openUp(string $dir): void
+    {
+        @chmod($dir, 0777);
+        $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::SELF_FIRST);
+        foreach ($items as $item) {
+            if (!$item->isLink()) {
+                @chmod($item->getPathname(), $item->isDir() ? 0777 : 0666);
+            }
+        }
+    }
+
     /** Borra una carpeta entera (sin seguir enlaces). Si no existe, no hace nada. */
     public static function rmTree(string $dir): void
     {

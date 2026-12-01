@@ -38,6 +38,9 @@ final class WebBotAuth
 
     /** Cuánto se guarda el directorio de claves de un agente (y cuánto se espera para reintentar si falló). */
     private const DIRECTORY_TTL = 3600;
+
+    /** Un directorio de claves es un JSON pequeño: no se lee más que esto. */
+    private const DIRECTORY_BYTES = 262144;
     private const DIRECTORY_RETRY = 300;
 
     /** Nombres de los agentes conocidos, por su origen. */
@@ -382,7 +385,7 @@ final class WebBotAuth
         }
         $keys = [];
         try {
-            $response = $this->app->http()->send(HttpRequest::get($agent . '/.well-known/http-message-signatures-directory', ['Accept' => 'application/http-message-signatures-directory+json, application/json'], 4.0));
+            $response = $this->app->http()->send(HttpRequest::get($agent . '/.well-known/http-message-signatures-directory', ['Accept' => 'application/http-message-signatures-directory+json, application/json'], 4.0)->restricted(self::DIRECTORY_BYTES));
             $data = $response->ok() ? $response->json() : null;
             if (is_array($data) && isset($data['keys']) && is_array($data['keys'])) {
                 $keys = array_values(array_slice($data['keys'], 0, 20));

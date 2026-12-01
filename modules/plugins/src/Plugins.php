@@ -368,11 +368,12 @@ final class Plugins
 
     /**
      * Pasa el validador del contrato a un plugin instalado y guarda el informe. Con $useStored, si ya hay un informe
-     * completo de estos mismos ficheros se devuelve ese.
+     * completo de estos mismos ficheros se devuelve ese. Con $execute a false solo se lee el código: nada del plugin se
+     * ejecuta (así revisa el panel).
      *
      * @return array<string,mixed> ok, score, checks, measured, dynamic, id, version, date, fingerprint
      */
-    public function validate(string $id, bool $useStored = false): array
+    public function validate(string $id, bool $useStored = false, bool $execute = true): array
     {
         $dir = $this->app->root() . '/plugins/' . $id;
         $mm = $this->manager();
@@ -389,7 +390,7 @@ final class Plugins
         }
         $raw = json_decode(is_file($dir . '/plugin.json') ? (string) file_get_contents($dir . '/plugin.json') : '', true);
         $manifest = is_array($raw) ? $raw : [];
-        $report = Validator::run($this, $this->app->root(), $id, $manifest, true);
+        $report = Validator::run($this, $this->app->root(), $id, $manifest, $execute);
         $report['id'] = $id;
         $report['version'] = isset($manifest['version']) && is_string($manifest['version']) ? $manifest['version'] : '';
         $report['date'] = $this->app->clock()->sql();
