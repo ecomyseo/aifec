@@ -1141,6 +1141,31 @@ final class Mapper
     // ------------------------------------------------------------------ contenidos, equipo, suscritos, opiniones, pagos, redirecciones
 
     /**
+     * PrestaShop solo apunta cuál es la página de condiciones; las demás hojas legales se reconocen por el nombre.
+     * El orden importa: «condiciones de envío» es la hoja de envíos y «envíos y devoluciones», la de devoluciones.
+     */
+    private static function legalKind(string $names): ?string
+    {
+        $plain = strtr(mb_strtolower($names, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'è' => 'e', 'à' => 'a', 'ç' => 'c', 'ã' => 'a', 'õ' => 'o']);
+        $plain = '-' . trim((string) preg_replace('/[^a-z0-9]+/', '-', $plain), '-') . '-';
+        $kinds = [
+            'privacy' => '/privacidad|privacy|privacidade|confidentialite|proteccion-de-datos/',
+            'cookies' => '/cookie/',
+            'legal' => '/aviso-legal|legal-notice|mentions-legales|aviso-legal/',
+            'returns' => '/devolucion|desistimiento|reembolso|-returns?-/',
+            'shipping' => '/-envios?-|shipping|-delivery-|-entregas?-|livraison/',
+            'terms' => '/condiciones|terminos|-terms-|conditions/',
+        ];
+        foreach ($kinds as $kind => $pattern) {
+            if (preg_match($pattern, $plain) === 1) {
+                return $kind;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param array<string,mixed> $r id, id_cms_category, active, meta_title, head_seo_title, meta_description, content, link_rewrite
      *
      * @return array<string,mixed>
@@ -1165,8 +1190,14 @@ final class Mapper
             'meta_description' => $env->text(self::langs(isset($r['meta_description']) ? $r['meta_description'] : [])),
             'old_paths' => Routes::paths($env, 'cms_rule', ['id' => (string) $id, 'rewrite' => self::langs(isset($r['link_rewrite']) ? $r['link_rewrite'] : [])]),
         ];
-        if ($id === $env->cfgInt('PS_CONDITIONS_CMS_ID')) {
+        $conditions = $env->cfgInt('PS_CONDITIONS_CMS_ID');
+        if ($id === $conditions) {
             $record['legal'] = 'terms';
+        } elseif ($record['status'] === 'published') {
+            $kind = self::legalKind(implode(' ', $record['slug']) . ' ' . implode(' ', $title));
+            if ($kind !== null && ($kind !== 'terms' || $conditions === 0)) {
+                $record['legal'] = $kind;
+            }
         }
         $extra = [];
         if (self::i(isset($r['id_cms_category']) ? $r['id_cms_category'] : 0) > 0) {

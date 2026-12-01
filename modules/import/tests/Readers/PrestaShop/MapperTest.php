@@ -363,3 +363,27 @@ test('configuración: zona horaria, unidades raras, correo sin servidor y numera
     same(77, Mapper::settings($env, [])['invoice_number_next'], 'el siguiente número real gana al de arranque');
     same([], Neutral::check('settings', $settings));
 });
+
+test('páginas: las hojas legales se reconocen por su dirección o su título, no solo las condiciones', function (): void {
+    $env = psEnv(['PS_CONDITIONS_CMS_ID' => '3']);
+    $legal = static function (string $slug, bool $active = true, int $id = 9, ?Env $with = null) use ($env): ?string {
+        $page = Mapper::page(['id' => $id, 'active' => $active ? 1 : 0, 'meta_title' => [1 => ucfirst(str_replace('-', ' ', $slug))], 'link_rewrite' => [1 => $slug], 'content' => [1 => '<p>x</p>'], 'meta_description' => [1 => '']], $with ?? $env);
+
+        return $page['legal'] ?? null;
+    };
+    same('privacy', $legal('politica-de-privacidad'));
+    same('privacy', $legal('proteccion-de-datos'));
+    same('cookies', $legal('politica-de-cookies'));
+    same('legal', $legal('aviso-legal'));
+    same('returns', $legal('envios-y-devoluciones'), 'devoluciones gana a envíos: las dos caen en la misma hoja');
+    same('returns', $legal('derecho-de-desistimiento'));
+    same('shipping', $legal('condiciones-de-envio'), 'las condiciones de envío no son las condiciones de venta');
+    same('shipping', $legal('entrega'));
+    same(null, $legal('sobre-nosotros'));
+    same(null, $legal('pago-seguro'));
+    same(null, $legal('guia-de-tallas'));
+    same(null, $legal('politica-de-privacidad', false), 'un borrador no ocupa el hueco de la hoja publicada');
+    same('terms', $legal('condiciones-generales', true, 3), 'la página que la tienda tiene puesta como condiciones');
+    same(null, $legal('condiciones-del-club', true, 9), 'con las condiciones ya puestas, otra «condiciones» no lo es');
+    same('terms', $legal('terminos-y-condiciones', true, 9, psEnv()), 'sin página puesta en la configuración, por el nombre');
+});

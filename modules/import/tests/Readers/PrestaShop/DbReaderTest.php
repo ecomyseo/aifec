@@ -470,7 +470,8 @@ test('PrestaShop (copia): páginas, equipo, opiniones, suscritos y formas de pag
     $pages = PsTestKit::drain($reader, 'pages')['records'];
     same(['1', '2', '3'], array_column($pages, 'id'));
     same('terms', PsTestKit::byId($pages, '3')['legal']);
-    same(false, isset(PsTestKit::byId($pages, '1')['legal']));
+    same('shipping', PsTestKit::byId($pages, '1')['legal'], 'la de envíos se reconoce por el nombre');
+    same('legal', PsTestKit::byId($pages, '2')['legal'], 'el aviso legal, aunque la tienda no lo indexe');
     same(['/es/content/3-terminos-y-condiciones', '/en/content/3-terms-and-conditions'], PsTestKit::byId($pages, '3')['old_paths']);
     same('Envíos | Ñandú', PsTestKit::byId($pages, '1')['meta_title']['es']);
     same(['cms_category' => '1', 'noindex' => true], PsTestKit::byId($pages, '2')['extra']);
