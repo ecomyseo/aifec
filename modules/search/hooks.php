@@ -61,11 +61,32 @@ return static function (App $app): void {
         }
     });
 
-    // El guion de las sugerencias: se engancha a cualquier <input type="search" name="q"> del tema. Las cadenas que enseña
-    // llegan como atributos de datos, ya traducidas.
+    // Los guiones del buscador: se enganchan a cualquier <input type="search" name="q"> del tema. Las cadenas que enseñan
+    // llegan como atributos de datos, ya traducidas. Con «search.popup», el buscador abre una ventana (popup.js) y suggest.js
+    // deja de desplegar su lista (sigue para el botón de preguntar al asistente).
     $app->hooks()->slot('body.end', static function () use ($app): string {
-        return '<script src="' . e($app->url()->asset('m', 'search', 'suggest.js')) . '" defer'
+        $popup = $app->settings()->bool('search.popup', true);
+        $html = '<script src="' . e($app->url()->asset('m', 'search', 'suggest.js')) . '" defer'
             . ' data-af-suggest-url="' . e($app->url()->route('search.suggest')) . '"'
-            . ' data-af-suggest-label="' . e(t('Suggestions')) . '"></script>';
+            . ' data-af-suggest-label="' . e(t('Suggestions')) . '"' . ($popup ? ' data-af-suggest-off="1"' : '') . '></script>';
+        if (!$popup) {
+            return $html;
+        }
+        $texts = [
+            'title' => t('Search'), 'close' => t('Close'), 'placeholder' => t('What are you looking for?'),
+            'loading' => t('Searching…'), 'error' => t('The search is not available right now.'),
+            'history' => t('Your recent searches'), 'remember' => t('Save my searches on this device'), 'clear' => t('Delete history'),
+            'popular' => t('Most searched'), 'categories' => t('Categories'), 'products' => t('Products'),
+            'filters' => t('Filters'), 'clear_filters' => t('Remove filters'), 'sort' => t('Sort by'), 'price' => t('Price'),
+            'min' => t('Minimum price'), 'max' => t('Maximum price'), 'apply' => t('Apply'), 'brand' => t('Brand'),
+            'add' => t('Add'), 'choose' => t('Choose options'), 'from' => t('From'), 'all' => t('View all results'),
+            'nothing' => t('No products found'), 'found' => t('{n} products'), 'one' => t('1 product'), 'read' => t('Read more'),
+        ];
+
+        return $html . '<script src="' . e($app->url()->asset('m', 'search', 'popup.js')) . '" defer'
+            . ' data-af-popup-url="' . e($app->url()->route('search.popup')) . '"'
+            . ' data-af-popup-css="' . e($app->url()->asset('m', 'search', 'popup.css')) . '"'
+            . ' data-af-popup-cart="' . e($app->router()->has('cart.add') ? $app->url()->route('cart.add') : '') . '"'
+            . ' data-af-popup-text="' . e((string) json_encode($texts, JSON_UNESCAPED_UNICODE)) . '"></script>';
     });
 };

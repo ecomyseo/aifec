@@ -40,6 +40,10 @@ return [
             'search.default_synonyms' => ['type' => 'toggle', 'label' => 'Common shop synonyms', 'default' => true,
                 'hint' => 'Words that mean the same in any shop («colonia» and «perfume», «nevera» and «frigorífico»), on top of yours.'],
         ]],
+        'srpopup' => ['label' => 'Search window', 'fields' => [
+            'search.popup' => ['type' => 'toggle', 'label' => 'Open the search in a window', 'default' => true,
+                'hint' => 'Clicking the search box opens a window with products, filters, categories and add to cart, without leaving the page. Off: a short list of suggestions under the box.'],
+        ]],
         'srai' => ['label' => 'AI help', 'fields' => [
             'search.ai_understand' => ['type' => 'toggle', 'label' => 'Ask the AI to understand long phrases', 'default' => true,
                 'hint' => 'Needs the AI module. Only when the rules do not understand a phrase of five words or more, or when nothing is found. It also proposes shop words when nothing matches.'],

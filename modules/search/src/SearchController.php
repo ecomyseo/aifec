@@ -44,6 +44,12 @@ final class SearchController
 
     public const MEANING_PER_HOUR = 60;
 
+    /** Productos que enseña la ventana del buscador. */
+    private const POPUP_ITEMS = 12;
+
+    /** Búsquedas de la ventana que se apuntan por visitante y minuto. */
+    public const POPUP_LOG_PER_MINUTE = 30;
+
     /** @var App */
     private $app;
 
@@ -155,9 +161,11 @@ final class SearchController
      * La búsqueda entera: lo entendido, lo encontrado y si la IA aún podría ayudar («pending»: se habría llamado y, como solo
      * valía lo guardado, no se llamó).
      *
+     * @param array<string,mixed> $extra lo que se impone a la consulta del catálogo (la ventana pide menos por página)
+     *
      * @return array<string,mixed> q, lang, query (ListingQuery), allow_ai, shop, run, pending
      */
-    private function state(Request $request, string $q, bool $live): array
+    private function state(Request $request, string $q, bool $live, array $extra = []): array
     {
         $lang = $this->app->lang();
         $ask = $this->search()->asker();
@@ -170,7 +178,7 @@ final class SearchController
         $plan = $ask->plan($q, $lang, $useAi, $live);
         $query = ListingQuery::fromRequest($request);
         $query->q = $q;
-        $run = $ask->run($plan, $query->toCatalog(), $useAi, $live);
+        $run = $ask->run($plan, array_merge($query->toCatalog(), $extra), $useAi, $live);
 
         return [
             'q' => $q, 'lang' => $lang, 'query' => $query, 'allow_ai' => $allowAi, 'shop' => $shop, 'run' => $run,
@@ -565,6 +573,178 @@ final class SearchController
         $items = $this->search()->suggest($q, $this->app->lang());
 
         return Response::json(['q' => $q, 'items' => $items])->cacheable(60, ['search', 'catalog']);
+    }
+
+    /**
+     * GET /buscar/ventana.json?q=… (con los filtros y el orden de la página de resultados): lo que pinta la ventana del
+     * buscador. Sin frase, lo más buscado y las categorías; con ella, los primeros productos, los filtros y a dónde seguir. No
+     * llama nunca a la IA. Escribir no cuenta como buscar: la ventana avisa con «commit=1» cuando el visitante usa lo
+     * encontrado (o se queda ante un «sin resultado»), y solo entonces se apunta en el registro.
+     *
+     * @param array<string,string> $params
+     */
+    public function popup(Request $request, array $params): Response
+    {
+        $q = $this->phrase($request);
+        $lang = $this->app->lang();
+        if ($request->str('commit') === '1') {
+            return $this->popupCommit($request, $q);
+        }
+        if (mb_strlen($q, 'UTF-8') < 2) {
+            return Response::json(['state' => 'start', 'popular' => $this->popular($lang), 'categories' => $this->topCategories($lang)])
+                ->header('X-Robots-Tag', 'noindex')->cacheable(60, ['search', 'catalog']);
+        }
+
+        return Response::json($this->popupData($this->state($request, $q, false, ['per_page' => self::POPUP_ITEMS])))
+            ->header('X-Robots-Tag', 'noindex')->cacheable(60, ['search', 'catalog']);
+    }
+
+    private function popupCommit(Request $request, string $q): Response
+    {
+        if (!self::sameSite($request)) {
+            return self::meaningJson(['ok' => false, 'error' => 'forbidden'], 403)->header('Cache-Control', 'no-store');
+        }
+        $limiter = new RateLimiter($this->app->db(), $this->app->clock());
+        if (!$limiter->hit('search-popup:' . $request->ip, self::POPUP_LOG_PER_MINUTE, 60)) {
+            return self::meaningJson(['ok' => false, 'error' => 'too_many'], 429)->header('Retry-After', '60')->header('Cache-Control', 'no-store');
+        }
+        if (mb_strlen($q, 'UTF-8') >= 2) {
+            $state = $this->state($request, $q, false, ['per_page' => self::POPUP_ITEMS]);
+            if ($this->counts($state)) {
+                $sum = $this->summary($state);
+                $log = $this->search()->log();
+                $log->record($q, $state['lang'], $sum['total'], $sum['missed'], $sum['outcome']);
+                $log->recordFilters($state['lang'], $this->search()->asker()->kinds($state['run']['plan']));
+            }
+        }
+
+        return self::meaningJson(['ok' => true])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * @param array<string,mixed> $state
+     *
+     * @return array<string,mixed>
+     */
+    private function popupData(array $state): array
+    {
+        $ask = $this->search()->asker();
+        $q = (string) $state['q'];
+        $lang = (string) $state['lang'];
+        $run = $state['run'];
+        /** @var ListingQuery $query */
+        $query = $state['query'];
+        $listing = $run['listing'];
+        $corrected = $run['text'] !== null && $run['text']['corrected'] !== null ? (string) $run['text']['corrected'] : '';
+        $shown = $corrected !== '' ? $corrected : $q;
+        $labels = [];
+        foreach ($this->chips($run['plan'], $lang) as $chip) {
+            $labels[] = $chip['label'];
+        }
+        $data = [
+            'state' => $run['found'] ? 'results' : 'nothing',
+            'q' => $q,
+            'corrected' => $corrected !== '' ? t('Showing results for {q}', ['q' => $corrected]) : '',
+            'understood' => $labels !== [] ? t('We understood: {list}', ['list' => implode(', ', $labels)]) : '',
+            'shop' => $state['shop'] !== null ? ['text' => (string) $state['shop']['text'], 'url' => (string) $state['shop']['url']] : null,
+            'categories' => $this->search()->categoriesFor($shown, $lang),
+            'all_url' => $query->url($this->app->url()->route('search'), 1),
+        ];
+
+        if (!$run['found']) {
+            $relaxed = $run['relaxed'];
+            $data['items'] = $this->popupItems($run['related'] !== null ? $run['related']['items'] : []);
+            $data['related_title'] = $run['related'] !== null ? $ask->answers()->related($lang) : '';
+            $data['relaxed'] = $relaxed !== null ? $this->popupItems((array) $relaxed['items']) : [];
+            $data['relaxed_label'] = $relaxed !== null ? (string) $relaxed['label'] : '';
+            $data['relaxed_url'] = $relaxed !== null ? $this->searchUrl((string) $relaxed['remove_query'], false) : '';
+            $data['popular'] = $this->popular($lang);
+            $data['top_categories'] = $this->topCategories($lang);
+
+            return $data;
+        }
+
+        $range = isset($listing['price_range']) && is_array($listing['price_range']) ? array_values($listing['price_range']) : [];
+        $data['total'] = (int) $listing['total'];
+        $data['items'] = $this->popupItems((array) $listing['items']);
+        $data['facets'] = $this->popupFacets((array) $listing['facets']);
+        $data['price'] = count($range) === 2 && (int) $range[1] > (int) $range[0]
+            ? ['min' => Support::formatCents((int) $range[0]), 'max' => Support::formatCents((int) $range[1])]
+            : null;
+        $sorts = [];
+        foreach ((array) $listing['sorts'] as $code => $label) {
+            $sorts[] = ['code' => (string) $code, 'label' => (string) $label];
+        }
+        $data['sorts'] = $sorts;
+        $data['sort'] = (string) $listing['sort'];
+
+        return $data;
+    }
+
+    /**
+     * @param array<int,array<string,mixed>> $facets
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function popupFacets(array $facets): array
+    {
+        $out = [];
+        foreach ($facets as $facet) {
+            $values = [];
+            foreach ((array) $facet['values'] as $value) {
+                $values[] = [
+                    'code' => (string) $value['code'],
+                    'label' => (string) $value['label'],
+                    'count' => (int) $value['count'],
+                    'selected' => !empty($value['selected']),
+                ];
+            }
+            if ($values !== []) {
+                $out[] = ['code' => (string) $facet['code'], 'name' => (string) $facet['name'], 'values' => $values];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Las tarjetas del catálogo, reducidas a lo que pinta la ventana. «buy» solo lleva el producto cuando se puede añadir al
+     * carrito sin elegir nada (la misma regla que la tarjeta del listado); si hay que elegir, «choose» manda a la ficha.
+     *
+     * @param array<int,array<string,mixed>> $cards
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function popupItems(array $cards): array
+    {
+        $out = [];
+        foreach (array_slice(array_values($cards), 0, self::POPUP_ITEMS) as $card) {
+            $image = isset($card['image']) && is_array($card['image']) ? $card['image'] : null;
+            $price = isset($card['price']) && is_array($card['price']) ? $card['price'] : [];
+            $availability = isset($card['availability']) && is_array($card['availability']) ? $card['availability'] : [];
+            $buy = isset($card['buy']) && is_array($card['buy']) ? $card['buy'] : null;
+            $visible = isset($price['amount']) && empty($price['hidden']);
+            $currency = isset($price['currency']) ? (string) $price['currency'] : null;
+            $sellable = !empty($availability['purchasable']) && (!isset($availability['status']) || $availability['status'] !== 'out_of_stock');
+            $choose = ($buy !== null && (!empty($buy['too_many']) || !empty($buy['variants']) || !empty($buy['options'])))
+                || ($buy === null && !empty($card['has_variants']) && $sellable);
+            $out[] = [
+                'id' => (int) $card['id'],
+                'name' => (string) $card['name'],
+                'url' => (string) $card['url'],
+                'image' => $image !== null ? (string) ($image['card'] !== '' ? $image['card'] : $image['url']) : '',
+                'alt' => $image !== null ? (string) $image['alt'] : '',
+                'brand' => isset($card['brand']) ? (string) $card['brand'] : '',
+                'price' => $visible ? money((int) $price['amount'], $currency) : '',
+                'compare' => $visible && !empty($price['compare']) && (int) $price['compare'] > (int) $price['amount'] ? money((int) $price['compare'], $currency) : '',
+                'from' => $visible && !empty($price['from']),
+                'buy' => $buy !== null && !$choose ? (int) $buy['product_id'] : 0,
+                'choose' => $choose,
+                'status' => !$sellable && isset($availability['label']) ? (string) $availability['label'] : '',
+            ];
+        }
+
+        return $out;
     }
 
     /**

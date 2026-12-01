@@ -23,6 +23,8 @@
     var script = document.currentScript || document.querySelector('script[data-af-suggest-url]');
     var url = script ? script.getAttribute('data-af-suggest-url') : '';
     var label = script ? script.getAttribute('data-af-suggest-label') : '';
+    // Con la ventana del buscador activada no se despliega la lista: la atiende popup.js.
+    var off = script ? script.getAttribute('data-af-suggest-off') === '1' : false;
     if (!url) {
         return;
     }
@@ -180,7 +182,7 @@
 
     document.addEventListener('input', function (event) {
         var input = event.target;
-        if (!input || !input.matches || !input.matches(SELECTOR)) {
+        if (off || !input || !input.matches || !input.matches(SELECTOR)) {
             return;
         }
         attach(input);

@@ -76,6 +76,25 @@ final class Suggester
     }
 
     /**
+     * Las categorías cuyo nombre encaja con lo buscado, para la ventana del buscador.
+     *
+     * @return array<int,array{name:string,url:string}>
+     */
+    public function matchingCategories(string $q, string $lang, int $max = 6): array
+    {
+        $normal = $this->search->analyzer($lang)->normalize(mb_substr(Analyzer::clean($q), 0, 60, 'UTF-8'));
+        if (mb_strlen($normal, 'UTF-8') < self::MIN_CHARS) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->categories($lang, array_slice(explode(' ', $normal), 0, self::MAX_WORDS), $max) as $item) {
+            $out[] = ['name' => (string) $item['label'], 'url' => (string) $item['url']];
+        }
+
+        return $out;
+    }
+
+    /**
      * Las consultas frecuentes con resultado que empiezan por lo escrito (y no son lo escrito).
      *
      * @return array<int,array<string,mixed>>
@@ -106,16 +125,16 @@ final class Suggester
      *
      * @return array<int,array<string,mixed>>
      */
-    private function categories(string $lang, array $words): array
+    private function categories(string $lang, array $words, int $max = 2): array
     {
         if (!$this->app->has('catalog')) {
             return [];
         }
         $analyzer = $this->search->analyzer($lang);
         $out = [];
-        $walk = function (array $nodes) use (&$walk, &$out, $analyzer, $words): void {
+        $walk = function (array $nodes) use (&$walk, &$out, $analyzer, $words, $max): void {
             foreach ($nodes as $node) {
-                if (count($out) >= 2) {
+                if (count($out) >= $max) {
                     return;
                 }
                 $name = isset($node['name']) ? (string) $node['name'] : '';

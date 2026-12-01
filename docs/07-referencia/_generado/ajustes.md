@@ -287,6 +287,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | search.default_synonyms | search | Understanding | toggle | true | Common shop synonyms |
 | search.meaning_threshold | search | AI help | number | 0.6 | Similarity needed to offer a product by meaning |
 | search.min_score | search | Ranking | number | 0.35 | Minimum score |
+| search.popup | search | Search window | toggle | true | Open the search in a window |
 | search.synonyms | search | Understanding | textarea | "" | Words that mean the same |
 | search.vectors | search | AI help | toggle | false | Rank also by meaning |
 | search.w_attrs | search | Ranking | number | 2 | Attributes and key facts |

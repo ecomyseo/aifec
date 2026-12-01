@@ -260,6 +260,16 @@ final class Search
         return $this->suggester->suggest($q, $this->lang($lang));
     }
 
+    /**
+     * Las categorías cuyo nombre encaja con lo buscado.
+     *
+     * @return array<int,array{name:string,url:string}>
+     */
+    public function categoriesFor(string $q, ?string $lang = null): array
+    {
+        return $this->suggester->matchingCategories($q, $this->lang($lang));
+    }
+
     // ------------------------------------------------------------------ entender la frase
 
     /** El que entiende frases («silla negra por menos de 200 €»): reglas, IA opcional y respuesta. */

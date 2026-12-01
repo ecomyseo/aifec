@@ -1,0 +1,353 @@
+/**
+ * AIFEC — la ventana del buscador (popup.js la carga la primera vez que se abre). Usa las variables del tema.
+ *
+ * @author    Ecom Experts <ecomyseo@gmail.com>
+ * @copyright 2026 Ecom Experts
+ * @license   Ver LICENSE.md
+ */
+
+.af-sw {
+    position: fixed;
+    inset: 0;
+    z-index: 75;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    /* Abajo queda libre el sitio del aviso de cookies, que va por encima: consent.js apunta su alto. */
+    --af-sw-free: var(--af-consent-h, 0px);
+    padding: 3vh 1rem calc(3vh + var(--af-sw-free));
+    background: var(--overlay, rgba(0, 0, 0, .5));
+}
+
+.af-sw[hidden] {
+    display: none;
+}
+
+.af-sw *,
+.af-sw *::before,
+.af-sw *::after {
+    box-sizing: border-box;
+}
+
+.af-sw [hidden] {
+    display: none !important;
+}
+
+.af-sw-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 72rem;
+    max-height: 100%;
+    overflow: hidden;
+    background: var(--bg, #fff);
+    color: var(--ink, #111);
+    border: 1px solid var(--line, #ddd);
+    border-radius: var(--radius, 8px);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .3);
+}
+
+.af-sw-head {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    padding: .75rem;
+    border-bottom: 1px solid var(--line, #ddd);
+    background: var(--surface, #fff);
+}
+
+.af-sw-head input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: .5rem .75rem;
+    font: inherit;
+    font-size: 1.05rem;
+    color: inherit;
+    background: var(--bg, #fff);
+    border: 1px solid var(--line, #ccc);
+    border-radius: var(--radius, 6px);
+}
+
+.af-sw-close {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    font: inherit;
+    font-size: 1.4rem;
+    line-height: 1;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.af-sw-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 1rem;
+    overscroll-behavior: contain;
+}
+
+.af-sw-title {
+    margin: 0 0 .5rem;
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted, #666);
+}
+
+.af-sw-block {
+    margin: 0 0 1.25rem;
+}
+
+.af-sw-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.af-sw-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: .3rem .8rem;
+    font: inherit;
+    color: inherit;
+    text-decoration: none;
+    background: var(--surface, #fff);
+    border: 1px solid var(--line, #ccc);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.af-sw-chip:hover {
+    border-color: var(--accent, #333);
+}
+
+.af-sw-remember {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    margin-top: .6rem;
+    font-size: .9rem;
+}
+
+.af-sw-note {
+    margin: 0 0 .75rem;
+    color: var(--muted, #666);
+}
+
+.af-sw-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: .75rem;
+}
+
+.af-sw-bar select {
+    min-height: 36px;
+    font: inherit;
+    color: inherit;
+    background: var(--surface, #fff);
+    border: 1px solid var(--line, #ccc);
+    border-radius: var(--radius, 6px);
+}
+
+.af-sw-layout {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.af-sw-layout.af-sw-nofilters {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.af-sw-filters summary {
+    min-height: 36px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.af-sw-filters fieldset {
+    margin: 0 0 1rem;
+    padding: 0;
+    border: 0;
+}
+
+.af-sw-filters label {
+    display: flex;
+    gap: .45rem;
+    align-items: center;
+    min-height: 32px;
+    font-size: .93rem;
+    cursor: pointer;
+}
+
+.af-sw-values {
+    max-height: 12rem;
+    overflow: auto;
+}
+
+.af-sw-count {
+    margin-left: auto;
+    color: var(--muted, #666);
+    font-size: .85em;
+}
+
+.af-sw-price {
+    display: flex;
+    gap: .4rem;
+}
+
+.af-sw-price input {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: .3rem .5rem;
+    font: inherit;
+    color: inherit;
+    background: var(--surface, #fff);
+    border: 1px solid var(--line, #ccc);
+    border-radius: var(--radius, 6px);
+}
+
+.af-sw-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.af-sw-card {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    padding: .6rem;
+    background: var(--surface, #fff);
+    border: 1px solid var(--line, #ddd);
+    border-radius: var(--radius, 8px);
+}
+
+.af-sw-card a.af-sw-link {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.af-sw-card img,
+.af-sw-noimage {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+}
+
+.af-sw-noimage {
+    background: var(--line, #eee);
+    opacity: .4;
+}
+
+.af-sw-brand {
+    font-size: .8rem;
+    color: var(--muted, #666);
+}
+
+.af-sw-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.35;
+}
+
+.af-sw-prices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    align-items: baseline;
+    font-weight: 700;
+}
+
+.af-sw-prices del {
+    font-weight: 400;
+    color: var(--muted, #666);
+}
+
+.af-sw-prices small {
+    font-weight: 400;
+}
+
+.af-sw-card form,
+.af-sw-card > .af-btn,
+.af-sw-card > .af-sw-status {
+    margin: auto 0 0;
+}
+
+.af-sw-card .af-btn {
+    justify-content: center;
+    width: 100%;
+    text-align: center;
+}
+
+.af-sw-status {
+    font-size: .9rem;
+    color: var(--muted, #666);
+}
+
+.af-sw-foot {
+    margin-top: 1rem;
+    text-align: center;
+}
+
+.af-sw-busy .af-sw-results {
+    opacity: .55;
+}
+
+html.af-sw-open {
+    overflow: hidden;
+}
+
+/* Con barra inferior el aviso se sienta encima de ella (consent.css): se reserva también su alto, solo mientras haya aviso. */
+@media (max-width: 899px) {
+    .af-has-bar .af-sw {
+        --af-sw-free: calc(var(--af-consent-h, 0px) + min(var(--bar-h, 3.5rem) + env(safe-area-inset-bottom), var(--af-consent-h, 0px) * 10));
+    }
+}
+
+@media (max-width: 720px) {
+    .af-sw {
+        padding: 0 0 var(--af-sw-free);
+    }
+
+    .af-sw-panel {
+        max-width: none;
+        height: 100%;
+        max-height: 100%;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .af-sw-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+
+    .af-sw-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem;
+    }
+}

@@ -361,6 +361,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | front | GET | /buscar/significado.json | search.meaning |  |
 | front | GET | /buscar/sugerencias.json | search.suggest.old |  |
 | front | GET | /buscar/sugerir.json | search.suggest |  |
+| front | GET | /buscar/ventana.json | search.popup |  |
 | front | GET | /buy-with-links | api.links.guide | api.gate |
 | front | GET | /buy-with-links/{step:[a-z-]{3,20}} | api.links.step | api.gate |
 | front | GET | /buy-with-links/{step:[a-z-]{3,20}}/{cart:[a-f0-9]{48}} | api.links.path1 | api.gate |

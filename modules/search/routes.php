@@ -22,6 +22,8 @@ return static function (Router $r, App $app): void {
     $r->get($base . '.json', [SearchController::class, 'machineJson'])->name('search.json');
     $r->get($base . '.md', [SearchController::class, 'machineMarkdown'])->name('search.md');
     $r->get($base . '/sugerir.json', [SearchController::class, 'suggestions'])->name('search.suggest');
+    // Lo que pinta la ventana del buscador (popup.js).
+    $r->get($base . '/ventana.json', [SearchController::class, 'popup'])->name('search.popup');
     // La ayuda de la IA que la página de resultados no espera: la pide el guion del hueco (more.js), solo desde la tienda.
     $r->get($base . '/significado.json', [SearchController::class, 'meaning'])->name('search.meaning');
     // La dirección de antes sigue contestando lo mismo.
