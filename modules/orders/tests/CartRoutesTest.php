@@ -172,7 +172,7 @@ test('POST destination: el país, el código postal y el transportista cambian l
     $s = aifecCartRun($web, static function ($cart): array {
         return $cart->summary();
     });
-    same(['country' => 'ES', 'region' => '', 'postcode' => '35001', 'city' => 'Las Palmas'], $s['destination']);
+    same(['country' => 'ES', 'region' => '35', 'postcode' => '35001', 'city' => 'Las Palmas'], $s['destination'], 'la provincia sale del código postal');
     same(700, $s['lines'][array_keys($s['lines'])[0]]['tax_rate'], 'IGIC en Canarias');
     same(1070 + 495, $s['totals']['total']);
 
@@ -181,7 +181,7 @@ test('POST destination: el país, el código postal y el transportista cambian l
     $again = aifecCartRun($web, static function ($cart): array {
         return $cart->summary();
     });
-    same(['country' => 'ES', 'region' => '', 'postcode' => '28001', 'city' => 'Las Palmas'], $again['destination']);
+    same(['country' => 'ES', 'region' => '28', 'postcode' => '28001', 'city' => 'Las Palmas'], $again['destination']);
     $web->post('/carrito/destination', ['country' => 'ESPAÑA']);
     same('ES', aifecCartRun($web, static function ($cart): string {
         return $cart->summary()['destination']['country'];

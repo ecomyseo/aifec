@@ -68,7 +68,6 @@ test('la validación rechaza país, código postal, teléfono, NIF y campos que 
         'código postal corto' => ['postcode' => '3500'],
         'código postal con letras' => ['postcode' => '35A01'],
         'provincia que no existe' => ['postcode' => '99999'],
-        'código postal de Portugal mal escrito' => ['country' => 'PT', 'postcode' => '1000'],
         'teléfono con letras' => ['phone' => 'abc'],
         'NIF con la letra mal' => ['vat_id' => '12345678A'],
         'sin nombre' => ['first_name' => '  '],

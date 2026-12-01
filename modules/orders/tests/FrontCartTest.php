@@ -109,11 +109,37 @@ test('calcular el envío con país y código postal enseña las opciones con su 
     contains($app->i18n()->money(1595, 'EUR'), $html, 'el envío a Canarias');
     notContains('Se calcula en el siguiente paso', $html);
     same(24200 + 1595, frontTotal($html));
-    contains('value="35001"', $html, 'el código postal queda escrito');
+    check(preg_match('/<option value="35" selected>/', $html) === 1, 'la provincia queda elegida');
 
     $web->post('/carrito/destination', ['country' => 'ES', 'postcode' => '28001', 'region' => '']);
     $peninsula = $web->follow()->body;
     same(24200 + 495, frontTotal($peninsula));
+});
+
+test('el envío del carrito va por país y provincia: sin elegirla no bloquea y no hay casilla de código postal', function (): void {
+    $app = frontShop();
+    // Zonas por provincia, como las que trae una tienda importada.
+    $app->db()->update('zone_locations', ['region' => '28', 'postcodes' => ''], ['zone_id' => shippingZoneId($app, 'Peninsula')]);
+    $web = new TestClient($app);
+    frontAdd($web, frontProduct($app), 2);
+
+    $web->post('/carrito/destination', ['country' => 'ES', 'postcode' => '', 'region' => '']);
+    $html = $web->follow()->body;
+    notContains('No podemos enviar', $html, 'sin provincia no se puede decir que no se llega');
+    notContains('af-cart-blocked', $html);
+    notContains('id="af-cart-postcode"', $html);
+    contains('id="af-cart-region"', $html);
+    contains('Elige tu provincia', $html);
+
+    $web->post('/carrito/destination', ['country' => 'ES', 'postcode' => '', 'region' => '28']);
+    $madrid = $web->follow()->body;
+    contains('data-af-shipping-options', $madrid);
+    same(24200 + 495, frontTotal($madrid));
+
+    $web->post('/carrito/destination', ['country' => 'ES', 'postcode' => '', 'region' => '29']);
+    $malaga = $web->follow()->body;
+    contains('No podemos enviar a Málaga.', $malaga);
+    contains('af-cart-blocked', $malaga);
 });
 
 test('un país sin zona de envío no ofrece opciones y lo dice', function (): void {

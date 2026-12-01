@@ -83,7 +83,8 @@ test('gana la localización más concreta: códigos postales, región, país, re
     same($range, $shipping->zoneFor(shippingDest('ES', '28001', '28')), 'el rango de códigos postales gana a la región');
     same($region, $shipping->zoneFor(shippingDest('ES', '28500', '28')), 'fuera del rango, la región gana al país');
     same($pen, $shipping->zoneFor(shippingDest('ES', '28500', '29')), 'otra región: el país');
-    same($pen, $shipping->zoneFor(shippingDest('ES', '28500')), 'sin región en el destino la zona de región no casa');
+    same($region, $shipping->zoneFor(shippingDest('ES', '28500')), 'sin región en el destino se toma la provincia del código postal');
+    same($pen, $shipping->zoneFor(shippingDest('ES', '')), 'sin región ni código postal la zona de región no casa');
     same($range, $shipping->zoneFor(shippingDest('ES', '28099')), 'el extremo del rango entra');
     same($region, $shipping->zoneFor(shippingDest('ES', '28100', '28')), 'justo después del rango, no');
     same($range, $shipping->zoneFor(shippingDest('ES', '28050', 'cualquiera')), 'con códigos postales la región ni se mira');

@@ -224,8 +224,10 @@ test('faltan datos: lista de campos propia, con NIF y teléfono', function (): v
 
 test('faltan datos: el código postal se valida según el país', function (): void {
     same([], CustomerData::missing(['country' => 'PT', 'postcode' => '1000-001'], ['postcode']));
-    same(['postcode'], CustomerData::missing(['country' => 'PT', 'postcode' => '28001'], ['postcode']));
-    same(['postcode'], CustomerData::missing(['country' => 'FR', 'postcode' => '99'], ['postcode']));
+    // Sin la tabla de prefijos del país no se rechaza ningún formato.
+    same([], CustomerData::missing(['country' => 'PT', 'postcode' => '28001'], ['postcode']));
+    same([], CustomerData::missing(['country' => 'FR', 'postcode' => '99'], ['postcode']));
+    same(['postcode'], CustomerData::missing(['country' => 'ES', 'postcode' => '99999'], ['postcode']));
 });
 
 test('limpiar: mayúsculas de nombre propio, y se respeta lo que ya las trae', function (): void {
@@ -277,7 +279,7 @@ test('limpiar: en otro país no se deduce provincia ni se exige el NIF español'
     same('FR12345678901', $c['tax_id']);
     same('Île-de-France', $c['province']);
     same('Île-de-France', $c['province_name']);
-    same('', CustomerData::clean(['country' => 'FR', 'postcode' => '7500'])['postcode']);
+    same('7500', CustomerData::clean(['country' => 'FR', 'postcode' => '7500'])['postcode']);
 });
 
 test('fusionar: lo nuevo solo pisa lo conocido si trae valor', function (): void {
