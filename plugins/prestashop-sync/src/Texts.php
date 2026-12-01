@@ -204,9 +204,47 @@ final class Texts
             'temperature' => 0.5,
             'timeout' => 60,
         ], 'economy');
-        $texts = $this->checkCategory($app, is_array($result->json) ? $result->json : []);
-        Maintenance::categoryTexts($app, $categoryId, $lang, $texts);
-        $this->done($app, 'category', $categoryId, $texts + ['model' => $result->model]);
+        $this->publishCategory($app, $categoryId, $this->checkCategory($app, is_array($result->json) ? $result->json : []), $result->model);
+    }
+
+    /**
+     * Publica textos escritos fuera (sin gastar la IA de la tienda), con las mismas comprobaciones que los de la IA.
+     *
+     * @param array<string,mixed> $texts description es una lista de párrafos; un producto lleva además name y summary
+     */
+    public function load(App $app, string $entity, int $id, array $texts): void
+    {
+        $lang = $app->defaultLang();
+        if ($entity === 'category') {
+            if ($app->db()->value('SELECT category_id FROM {category_i18n} WHERE category_id = ? AND lang = ?', [$id, $lang]) === null) {
+                throw new \RuntimeException('The category has no text in the main language');
+            }
+            $checked = $this->checkCategory($app, $texts);
+            $this->queue($app, $id, 'category');
+            $this->publishCategory($app, $id, $checked, 'manual');
+
+            return;
+        }
+        $original = $entity === 'product' ? $this->original($app, $id, $lang) : null;
+        if ($original === null) {
+            throw new \RuntimeException('The product has no text in the main language');
+        }
+        $checked = $this->check($app, $texts, (string) $original['name']);
+        $this->queue($app, $id);
+        $this->done($app, 'product', $id, $checked + ['model' => 'manual']);
+        if (!$this->reapply($app, $id)) {
+            throw new \RuntimeException('The AI module is not active: the text could not be published');
+        }
+        $app->invalidate(['catalog']);
+    }
+
+    /**
+     * @param array{description:string,meta_title:string,meta_description:string} $texts
+     */
+    private function publishCategory(App $app, int $categoryId, array $texts, string $model): void
+    {
+        Maintenance::categoryTexts($app, $categoryId, $app->defaultLang(), $texts);
+        $this->done($app, 'category', $categoryId, $texts + ['model' => $model]);
         $app->invalidate(['catalog']);
         $app->hooks()->fire('admin.resource.saved', 'categories', $categoryId, [], null);
     }

@@ -8,6 +8,7 @@
  *   php aifec prestashop:products               trae lo nuevo ahora
  *   php aifec prestashop:texts [--seconds=50]   reescribe textos ahora
  *   php aifec prestashop:queue-texts            apunta los productos y categorías importados para reescribir
+ *   php aifec prestashop:load-texts --file=F    publica textos ya escritos (JSON), sin usar la IA de la tienda
  *   php aifec prestashop:tidy [--all]           quita la categoría portada, los enlaces y el nombre del origen
  *   php aifec prestashop:orders                 envía ahora los pedidos pendientes
  *
@@ -110,6 +111,32 @@ return [
         $io->line('queued: ' . $total);
 
         return 0;
+    }],
+    'prestashop:load-texts' => ['help' => 'Publishes texts written elsewhere: prestashop:load-texts --file=texts.json', 'run' => static function (App $app, array $args, Console $io): int {
+        $file = isset($args['file']) && is_string($args['file']) ? $args['file'] : '';
+        $rows = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        if (!is_array($rows)) {
+            $io->error('Give a readable JSON file with --file=');
+
+            return 1;
+        }
+        $texts = new Texts();
+        $loaded = $failed = 0;
+        foreach ($rows as $row) {
+            $row = is_array($row) ? $row : [];
+            $entity = (string) ($row['entity'] ?? '');
+            $id = (int) ($row['id'] ?? 0);
+            try {
+                $texts->load($app, $entity, $id, $row);
+                ++$loaded;
+            } catch (\Throwable $exception) {
+                ++$failed;
+                $io->error($entity . ' ' . $id . ': ' . $exception->getMessage());
+            }
+        }
+        $io->line('loaded: ' . $loaded . ', failed: ' . $failed);
+
+        return $failed === 0 ? 0 : 1;
     }],
     'prestashop:orders' => ['help' => 'Sends the pending orders to the source shop now', 'run' => static function (App $app, array $args, Console $io): int {
         $io->line((new Orders())->push($app, true));

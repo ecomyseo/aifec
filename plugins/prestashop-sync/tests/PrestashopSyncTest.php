@@ -488,6 +488,37 @@ test('Una combinación que no se puede traer cuenta como fallo y el producto des
     same('Nothing new', (new NewProducts())->run($app), 'descansa un día: no se reescribe sin parar');
 });
 
+test('Los textos escritos fuera se publican sin llamar a la IA y con las mismas comprobaciones', function (): void {
+    [$app] = pssApp();
+    pssConnect($app, pssSourcePdo());
+    $app->settings()->set('prestashop_sync.base_url', 'https://www.todo-deporte.com');
+    $category = aifecCategory($app, 'Auriculares', null, ['description' => '<p>Texto copiado.</p>']);
+    $product = aifecProduct($app, ['name' => 'Raqueta Pro X200', 'price' => 4000, 'stock' => 5, 'status' => 'published']);
+    $meta = ['meta_title' => 'Título', 'meta_description' => 'Descripción para buscadores.'];
+    $texts = new Texts();
+
+    $texts->load($app, 'category', $category, ['description' => ['Primero.', 'Segundo.']] + $meta);
+    same('<p>Primero.</p><p>Segundo.</p>', $app->db()->value('SELECT description FROM {category_i18n} WHERE category_id = ?', [$category]), 'categoría publicada');
+
+    $texts->load($app, 'product', $product, ['name' => 'Raqueta de pádel Pro X200', 'summary' => 'Ligera.', 'description' => ['Uno.']] + $meta);
+    $row = $app->db()->row('SELECT name, description FROM {product_i18n} WHERE product_id = ? AND lang = ?', [$product, 'es']);
+    same('Raqueta de pádel Pro X200', $row['name'], 'nombre publicado');
+    same('<p>Uno.</p>', $row['description'], 'descripción publicada');
+    same(2, (int) $app->db()->value("SELECT COUNT(*) FROM {prestashop_sync_texts} WHERE status = 'done'"), 'quedan hechos');
+
+    foreach ([['category', $category, ['description' => ['Mira www.otra-tienda.com']] + $meta], ['product', $product, ['name' => 'Raqueta', 'summary' => 'x', 'description' => ['y']] + $meta]] as [$entity, $id, $bad]) {
+        $message = '';
+        try {
+            $texts->load($app, $entity, $id, $bad);
+        } catch (RuntimeException $exception) {
+            $message = $exception->getMessage();
+        }
+        check($message !== '', 'se rechaza: ' . $entity);
+    }
+    same('<p>Primero.</p><p>Segundo.</p>', $app->db()->value('SELECT description FROM {category_i18n} WHERE category_id = ?', [$category]), 'lo rechazado no pisa');
+    same('Raqueta de pádel Pro X200', $app->db()->value('SELECT name FROM {product_i18n} WHERE product_id = ? AND lang = ?', [$product, 'es']), 'ni en el producto');
+});
+
 test('el plugin pasa el contrato de AIFEC y no le faltan traducciones', function (): void {
     [$app] = pssApp();
     $report = $app->service('plugins')->validate('prestashop-sync');

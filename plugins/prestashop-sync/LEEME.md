@@ -12,6 +12,8 @@ Plugin de AIFEC que mantiene al día un catálogo traído de una tienda PrestaSh
 
 La base de datos de origen **solo se lee**. Los pedidos viajan firmados al módulo receptor, que es quien escribe allí.
 
+- **Textos escritos fuera**: `php aifec prestashop:load-texts --file=textos.json` publica textos ya redactados sin llamar a la IA de la tienda. El fichero es una lista de filas `{"entity": "category", "id": 11, "meta_title": "…", "meta_description": "…", "description": ["párrafo", "párrafo"]}`; las de producto (`"entity": "product"`) llevan además `name` y `summary`. Pasan las mismas comprobaciones que los de la IA y la fila rechazada no pisa nada.
+
 ## Qué no hace
 
 - No copia cambios de precio de productos que ya están.
