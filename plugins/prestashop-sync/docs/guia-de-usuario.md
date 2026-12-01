@@ -16,7 +16,7 @@
 
 | Interruptor | Qué hace al encenderlo |
 |---|---|
-| Existencias | Las existencias y el estado de cada producto pasan a mandarlos la tienda de origen. Lo que cambies aquí a mano se sobrescribe. |
+| Existencias | Las existencias y el estado de cada producto pasan a mandarlos la tienda de origen. Lo que cambies aquí a mano se sobrescribe. Cada noche se retiran los productos y se desactivan las combinaciones borrados allí. |
 | Productos nuevos | Los productos y las combinaciones que aparezcan allí se crean aquí. |
 | Orden de lo traído | «Inicio» deja de salir en el menú y las migas; las descripciones pierden los enlaces (el texto se queda). Lo que corrijas después en el panel no se vuelve a tocar. |
 | Textos con IA | Reescribe nombre, resumen, descripción, textos para buscadores y texto de las fotos de cada producto, y la descripción y los textos para buscadores de cada categoría. Las direcciones no cambian. |

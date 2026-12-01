@@ -5,6 +5,7 @@ Plugin de AIFEC que mantiene al día un catálogo traído de una tienda PrestaSh
 ## Qué hace
 
 - **Existencias**: cada uno o dos minutos copia las existencias y el estado activo o inactivo de cada producto y combinación.
+- **Borrados**: cada noche (entre las 3 y las 7) retira los productos y desactiva las combinaciones que ya no existen en la tienda de origen. Nada se borra aquí. Va con el interruptor de existencias; a mano, `php aifec prestashop:deleted`.
 - **Productos nuevos**: cada cuatro minutos trae los productos y las combinaciones que todavía no están.
 - **Orden de lo traído**: saca la categoría portada de PrestaShop («Inicio») del menú, las direcciones y las migas, y quita los enlaces de las descripciones y el nombre de la tienda de origen de los textos para buscadores.
 - **Textos con IA**: vuelve a escribir los textos de cada producto traído y la descripción de cada categoría.

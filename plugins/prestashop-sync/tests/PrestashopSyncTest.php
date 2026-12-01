@@ -18,6 +18,7 @@ use Aifec\Http\FakeHttpClient;
 use Aifec\Http\HttpRequest;
 use Aifec\Http\HttpResponse;
 use Aifec\Kernel\App;
+use Plugins\PrestashopSync\Deleted;
 use Plugins\PrestashopSync\Lock;
 use Plugins\PrestashopSync\NewProducts;
 use Plugins\PrestashopSync\Orders;
@@ -517,6 +518,71 @@ test('Los textos escritos fuera se publican sin llamar a la IA y con las mismas 
     }
     same('<p>Primero.</p><p>Segundo.</p>', $app->db()->value('SELECT description FROM {category_i18n} WHERE category_id = ?', [$category]), 'lo rechazado no pisa');
     same('Raqueta de pádel Pro X200', $app->db()->value('SELECT name FROM {product_i18n} WHERE product_id = ? AND lang = ?', [$product, 'es']), 'ni en el producto');
+});
+
+test('La revisión nocturna retira los productos borrados en el origen y desactiva las combinaciones borradas', function (): void {
+    [$app] = pssApp(['prestashop_sync.stock' => true]);
+    $pdo = pssSourcePdo();
+    $pdo->exec('CREATE TABLE ps_product_attribute (id_product_attribute INTEGER, id_product INTEGER)');
+    $pdo->exec('CREATE TABLE ps_product_attribute_shop (id_product_attribute INTEGER, id_shop INTEGER)');
+    pssConnect($app, $pdo);
+    $ball = aifecProduct($app, ['name' => 'Balón', 'price' => 1000, 'stock' => 5, 'status' => 'published']);
+    $shirt = aifecProduct($app, ['name' => 'Camiseta', 'price' => 2000, 'status' => 'published', 'variants' => [['sku' => 'CAM-M', 'stock' => 4], ['sku' => 'CAM-L', 'stock' => 6]]]);
+    $socks = aifecProduct($app, ['name' => 'Medias', 'price' => 500, 'status' => 'published', 'variants' => [['sku' => 'MED-1', 'stock' => 2]]]);
+    $ids = static function (int $product) use ($app): array {
+        return array_map('intval', $app->db()->column('SELECT id FROM {variants} WHERE product_id = ? ORDER BY id', [$product]));
+    };
+    [$medium, $large] = $ids($shirt);
+    [$old] = $ids($socks);
+    pssMap($app, 'products', 10, $ball);
+    pssMap($app, 'products', 11, $shirt);
+    pssMap($app, 'products', 12, $socks);
+    pssMap($app, 'variants', 101, $medium);
+    pssMap($app, 'variants', 102, $large);
+    pssMap($app, 'variants', 103, $old);
+    // El balón y la talla L ya no existen; las medias cambiaron su combinación por otra que aún no ha llegado.
+    $pdo->exec('INSERT INTO ps_product_shop VALUES (11, 1, 1), (12, 1, 1)');
+    $pdo->exec('INSERT INTO ps_product_attribute VALUES (101, 11), (104, 12)');
+    $pdo->exec('INSERT INTO ps_product_attribute_shop VALUES (101, 1), (104, 1)');
+    $pdo->exec('INSERT INTO ps_stock_available VALUES (11, 0, 0, 1, 4), (11, 101, 0, 1, 4), (12, 0, 0, 1, 9), (12, 104, 0, 1, 9)');
+
+    same('1 deleted products withdrawn, 2 deleted combinations switched off', (new Deleted())->run($app), 'primera noche');
+    $value = static function (string $sql, int $id) use ($app) {
+        return $app->db()->value($sql, [$id]);
+    };
+    same('draft', $value('SELECT status FROM {products} WHERE id = ?', $ball), 'el borrado se retira');
+    same('published', $value('SELECT status FROM {products} WHERE id = ?', $shirt), 'el que sigue no se toca');
+    same(1, (int) $value('SELECT active FROM {variants} WHERE id = ?', $medium), 'la talla que sigue');
+    same(0, (int) $value('SELECT active FROM {variants} WHERE id = ?', $large), 'la talla borrada se desactiva');
+    same(0, (int) $value('SELECT active FROM {variants} WHERE id = ?', $old), 'la combinación sustituida se desactiva');
+    same(1, (int) $value('SELECT has_variants FROM {products} WHERE id = ?', $socks), 'sin las nuevas no pasa a venderse sin elegir');
+    same('0 deleted products withdrawn, 0 deleted combinations switched off', (new Deleted())->run($app), 'repetir no cambia nada');
+
+    $pdo->exec('DELETE FROM ps_product_shop');
+    try {
+        (new Deleted())->run($app);
+        check(false, 'un origen vacío es un error');
+    } catch (RuntimeException $e) {
+        check(strpos($e->getMessage(), 'no products') !== false, 'lo dice: ' . $e->getMessage());
+    }
+    same('published', $value('SELECT status FROM {products} WHERE id = ?', $shirt), 'y no retira nada');
+});
+
+test('La revisión de borrados trabaja una vez por noche y reintenta si el catálogo está ocupado', function (): void {
+    [$app] = pssApp(['prestashop_sync.stock' => true]);
+    pssConnect($app, pssSourcePdo());
+    // Las 12:00 en la tienda (Europe/Madrid, horario de invierno).
+    $app->clock()->set((int) strtotime('2026-12-02 11:00:00 UTC'));
+    same(null, Deleted::task($app), 'de día no trabaja');
+    $app->clock()->set((int) strtotime('2026-12-02 02:10:00 UTC'));
+    $app->db()->insert('prestashop_sync_locks', ['name' => 'catalog', 'until_at' => '2026-12-02 02:20:00']);
+    same('Another pass is still running', Deleted::task($app), 'ocupado');
+    $app->clock()->advance(900);
+    same('Waiting for the first import', Deleted::task($app), 'al quedar libre lo hace');
+    $app->clock()->advance(600);
+    same(null, Deleted::task($app), 'y no repite esa noche');
+    $app->clock()->advance(86400);
+    same('Waiting for the first import', Deleted::task($app), 'la noche siguiente sí');
 });
 
 test('el plugin pasa el contrato de AIFEC y no le faltan traducciones', function (): void {

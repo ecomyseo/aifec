@@ -17,7 +17,7 @@ return [
     'help' => "The source shop rules the stock and the on or off state of each product. Price changes of existing products are not copied.\nOrders are changed here, not in the source shop. An order cancelled or refunded in full here is cancelled there too; partial refunds are not sent.\nThe source database is only read.",
     'tabs' => [
         'pssyncwhat' => ['label' => 'What it does', 'fields' => [
-            'prestashop_sync.stock' => ['type' => 'toggle', 'label' => 'Keep the stock up to date', 'default' => false, 'hint' => 'Every minute the stock and the on or off state of the products are copied from the source shop.'],
+            'prestashop_sync.stock' => ['type' => 'toggle', 'label' => 'Keep the stock up to date', 'default' => false, 'hint' => 'Every minute the stock and the on or off state of the products are copied from the source shop. Every night, the products and combinations deleted there are switched off here.'],
             'prestashop_sync.new_products' => ['type' => 'toggle', 'label' => 'Bring new products and combinations', 'default' => false, 'hint' => 'About every four minutes. It needs a first import.'],
             'prestashop_sync.tidy' => ['type' => 'toggle', 'label' => 'Tidy what comes from the source shop', 'default' => false, 'hint' => 'The home category of the source shop is taken out of the menu and the breadcrumbs, and the links and the shop name are taken out of the imported texts.'],
             'prestashop_sync.rewrite' => ['type' => 'toggle', 'label' => 'Rewrite the texts with AI', 'default' => false, 'hint' => 'Name, summary, description, search engine texts and photo texts of every imported product, and the description of every category. It uses the AI of the shop and its daily limits.'],

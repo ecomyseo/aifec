@@ -11,6 +11,7 @@
 
 declare(strict_types=1);
 
+use Plugins\PrestashopSync\Deleted;
 use Plugins\PrestashopSync\NewProducts;
 use Plugins\PrestashopSync\Orders;
 use Plugins\PrestashopSync\StockSync;
@@ -22,5 +23,6 @@ return ['cron' => [
     'prestashop_sync.orders' => ['every' => 60, 'run' => [Orders::class, 'task'], 'description' => 'Registers the paid orders in the PrestaShop source shop'],
     'prestashop_sync.stock' => ['every' => 60, 'run' => [StockSync::class, 'task'], 'description' => 'Brings stock changes from the PrestaShop source shop'],
     'prestashop_sync.products' => ['every' => 240, 'run' => [NewProducts::class, 'task'], 'description' => 'Brings new products and combinations from the PrestaShop source shop'],
+    'prestashop_sync.deleted' => ['every' => 600, 'run' => [Deleted::class, 'task'], 'description' => 'Withdraws what has been deleted in the PrestaShop source shop'],
     'prestashop_sync.texts' => ['every' => 60, 'run' => [Texts::class, 'task'], 'description' => 'Rewrites the texts of imported products with AI'],
 ]];

@@ -21,6 +21,7 @@ declare(strict_types=1);
 
 use Aifec\Cli\Console;
 use Aifec\Kernel\App;
+use Plugins\PrestashopSync\Deleted;
 use Plugins\PrestashopSync\NewProducts;
 use Plugins\PrestashopSync\Orders;
 use Plugins\PrestashopSync\Source;
@@ -87,6 +88,11 @@ return [
     ],
     'prestashop:stock' => ['help' => 'Brings the stock from the source shop now', 'run' => static function (App $app, array $args, Console $io): int {
         $io->line((new StockSync())->run($app, true));
+
+        return 0;
+    }],
+    'prestashop:deleted' => ['help' => 'Withdraws now what has been deleted in the source shop', 'run' => static function (App $app, array $args, Console $io): int {
+        $io->line((new Deleted())->run($app, true));
 
         return 0;
     }],

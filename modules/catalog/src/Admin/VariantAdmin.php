@@ -244,6 +244,14 @@ final class VariantAdmin
     }
 
     /**
+     * Deja de vender una variante sin borrarla. Quien la llame decide después qué pasa con el producto (refresh).
+     */
+    public static function deactivate(App $app, int $variantId): void
+    {
+        $app->db()->update('variants', ['active' => 0, 'updated_at' => $app->clock()->sql()], ['id' => $variantId]);
+    }
+
+    /**
      * Pone «has_variants» según haya variantes activas y vacía la caché del producto.
      */
     public static function refresh(App $app, int $productId): void

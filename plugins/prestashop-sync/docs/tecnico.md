@@ -24,6 +24,7 @@ El cerrojo caduca solo a los 900 segundos.
 php aifec prestashop:status
 php aifec prestashop:configure [--db-host= --db-port= --db-name= --db-user= --prefix= --shop= --base-url=]
 php aifec prestashop:stock
+php aifec prestashop:deleted
 php aifec prestashop:products
 php aifec prestashop:tidy [--all]
 php aifec prestashop:texts [--seconds=50]
@@ -49,6 +50,7 @@ La contraseña de la base de datos y la clave de pedidos se pasan a `prestashop:
 - A la cantidad del origen se le restan las unidades vendidas aquí que el origen todavía no ha descontado (pedidos de los últimos 60 días no enviados).
 - Los productos solo se publican o se retiran cuando el estado cambia en el origen.
 - Un producto importado que desaparece del origen se retira. Si desaparecen más de 100 de golpe no se toca ninguno: se trata como un error de lectura.
+- La tarea `prestashop_sync.deleted` (`Deleted`, cada 10 minutos; trabaja una vez por noche entre las 3 y las 7, hora de la tienda, con cerrojo `catalog`) compara lo importado con `product_shop` y `product_attribute_shop` del origen: retira los productos y desactiva las combinaciones borradas. Solo aborta si falta más de la mitad y más de 100.
 - Una respuesta sin ninguna fila es un error, no un catálogo a cero.
 
 ## Envío de pedidos
