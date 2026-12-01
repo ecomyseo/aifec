@@ -272,8 +272,9 @@ final class Mapper
             if (!$country['active'] || $country['iso'] === '') {
                 continue;
             }
+            // Sin selector de provincia en la dirección, PrestaShop cobra la zona del país aunque tenga provincias dadas de alta.
             $own = [];
-            foreach ($env->states as $state) {
+            foreach ($country['states'] ? $env->states : [] as $state) {
                 if ($state['country'] === $countryId && $state['active']) {
                     $own[] = $state;
                 }

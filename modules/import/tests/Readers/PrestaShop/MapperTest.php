@@ -206,6 +206,9 @@ test('zonas: país entero, sus provincias o nada', function (): void {
     same([['country' => 'ES', 'region' => 'M', 'postcodes' => '']], Mapper::zoneLocations($env, 2));
     same([['country' => 'ES', 'region' => 'GC', 'postcodes' => ''], ['country' => 'ES', 'region' => 'TF', 'postcodes' => '']], Mapper::zoneLocations($env, 3));
     same([], Mapper::zoneLocations($env, 9));
+    $env->states[4] = ['iso' => 'PT-11', 'country' => 2, 'zone' => 9, 'active' => true];
+    same([['country' => 'PT', 'region' => '', 'postcodes' => '']], Mapper::zoneLocations($env, 1), 'país sin selector de provincia: manda su zona');
+    same([], Mapper::zoneLocations($env, 9));
     $env->states[1]['zone'] = 3;
     same([['country' => 'ES', 'region' => '', 'postcodes' => '']], Mapper::zoneLocations($env, 3), 'todas sus provincias en la zona: el país entero');
     same([], Mapper::zoneLocations($env, 2));
