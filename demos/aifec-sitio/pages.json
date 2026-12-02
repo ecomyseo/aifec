@@ -301,14 +301,23 @@
     {
         "code": "precio-y-licencia",
         "title": "Precio y licencia",
-        "excerpt": "AIFEC aún no está a la venta: el precio y la licencia están pendientes de decidir.",
+        "excerpt": "AIFEC es software libre: 0 € de programa y 0 % de comisión. Licencia y requisitos del alojamiento.",
         "meta_title": "Precio y licencia de AIFEC",
-        "meta_description": "AIFEC aún no está a la venta: el precio y la licencia de uso están pendientes. Escríbenos si quieres usarlo en tu tienda.",
+        "meta_description": "AIFEC es software libre con licencia GNU AGPL v3 y términos adicionales: sin cuota ni comisión. Condiciones y requisitos mínimos.",
         "blocks": [
-            {"type": "paragraph", "attrs": {"html": "AIFEC todavía no está a la venta: el precio y la licencia de uso están pendientes de decidir por su autor, Ecom Experts. Hasta entonces el código no se publica ni se cede."}},
-            {"type": "paragraph", "attrs": {"html": "Mientras tanto puedes ver cómo funciona en las demos de este sitio y leer la documentación técnica."}},
-            {"type": "paragraph", "attrs": {"html": "Si quieres usarlo en tu tienda, traer tu catálogo desde PrestaShop o WooCommerce o que te avisemos cuando salga, escríbenos y te contestamos."}},
-            {"type": "buttons", "attrs": {"items": [{"text": "Escribirnos", "href": "/contacto", "variant": "fill"}, {"text": "Ver las demos", "href": "/demos", "variant": "outline"}]}}
+            {"type": "paragraph", "attrs": {"html": "<strong>AIFEC es software libre y gratuito.</strong> Se distribuye con la licencia GNU AGPL v3 con términos adicionales. Puedes usarlo en tu tienda, estudiarlo, cambiarlo y compartirlo. No cobramos cuota ni comisión por tus ventas."}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Cuánto cuesta", "anchor": "precio"}},
+            {"type": "table", "attrs": {"head": [["Concepto", "Precio"]], "rows": [["Programa AIFEC", "0 €"], ["Cuota de AIFEC", "0 €"], ["Comisión de AIFEC por venta", "0 %"], ["Alojamiento y dominio", "Busca tu empresa de hospedaje"], ["Instalación y puesta en marcha", "La haces tú o un técnico, según sus horas"]]}},
+            {"type": "paragraph", "attrs": {"html": "Con un técnico, una tienda nueva suele llevar entre 11 y 21 horas de trabajo (orientativo). Cada forma de pago (tarjeta, PayPal y las demás) cobra sus propias comisiones."}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Mínimo de recursos del alojamiento", "anchor": "requisitos"}},
+            {"type": "table", "attrs": {"head": [["Recurso", "Mínimo"]], "rows": [["PHP", "7.4 o posterior (recomendado 8.2 u 8.3)"], ["Base de datos", "SQLite, sin nada que configurar, o MySQL/MariaDB"], ["Extensiones de PHP obligatorias", "pdo_sqlite o pdo_mysql, mbstring, json, ctype, dom y openssl o sodium"], ["Extensiones recomendadas", "gd o imagick, intl, curl, fileinfo y zip"], ["Memoria de PHP", "memory_limit de 128 MB"], ["Subida de ficheros", "upload_max_filesize de 8 MB, y post_max_size igual o mayor"], ["Disco", "1 GB libre para empezar; crece con el catálogo, las fotos y las copias"], ["Dominio", "Con certificado HTTPS y la raíz web apuntando a la carpeta public/"], ["Tarea programada", "Una cada minuto (por consola o llamando a una dirección web)"]]}},
+            {"type": "paragraph", "attrs": {"html": "No hacen falta Composer, Node, Redis ni otros servicios aparte. Como referencia de servidor propio: aifec.dev, con sus demos, funciona en uno de 2 núcleos y 2 GB de memoria."}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Qué tienes que respetar", "anchor": "condiciones"}},
+            {"type": "list", "attrs": {"ordered": false, "items": [{"html": "La línea «Created with AIFEC», con su enlace a https://aifec.dev, visible en la tienda."}, {"html": "La línea del panel con el nombre y la versión de AIFEC, el autor (Ecom Experts) y la licencia."}, {"html": "Los avisos de copyright y de licencia, y la marca del generador."}, {"html": "Si ofreces por red una versión modificada, tienes que ofrecer su código fuente a quienes la usan."}, {"html": "Una versión modificada no puede llamarse AIFEC ni Ecom Experts; sí puede decir que está basada en AIFEC."}]}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Licencia comercial", "anchor": "licencia-comercial"}},
+            {"type": "paragraph", "attrs": {"html": "Si necesitas quitar esos avisos o no publicar tus cambios, escríbenos y te proponemos una licencia comercial por escrito."}},
+            {"type": "paragraph", "attrs": {"html": "Las versiones publicadas hasta la 1.2.6 se distribuyeron con Apache 2.0. El texto que manda es el de la licencia que acompaña a cada versión."}},
+            {"type": "buttons", "attrs": {"items": [{"text": "Descargar AIFEC", "href": "https://github.com/ecomyseo/aifec/releases/latest", "variant": "fill"}, {"text": "Leer la licencia", "href": "https://github.com/ecomyseo/aifec/blob/main/LICENSE.md", "variant": "outline"}, {"text": "Escribirnos", "href": "/contacto", "variant": "outline"}]}}
         ]
     },
     {
