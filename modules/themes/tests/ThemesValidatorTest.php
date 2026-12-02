@@ -121,6 +121,14 @@ themesTest('una dirección ajena en una plantilla o en un recurso, un @import o 
     same([], array_diff(themesFailed($clean), []), json_encode(themesFailed($clean)));
 });
 
+themesTest('un theme.js en el límite sigue pasando si llega con finales de línea CRLF', function (): void {
+    $root = themesRoot();
+    // 1000 líneas de 25 bytes con LF: 25000 justos; con CRLF el fichero ocupa 26000.
+    themesChild($root, 'windows', ['assets/js/theme.js' => str_repeat('//' . str_repeat('y', 22) . "\r\n", 1000)]);
+    same(26000, filesize($root . '/themes/windows/assets/js/theme.js'));
+    same(true, themesCheck(themesReport($root, 'windows'), 'js-size')['ok']);
+});
+
 themesTest('theme.css de 60 KB y theme.js de 30 KB dan error de peso; en el límite justo pasan', function (): void {
     $root = themesRoot();
     themesChild($root, 'pesado', [

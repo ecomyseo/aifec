@@ -2,6 +2,7 @@
 
 ## Demostraciones
 
+- Dos demostraciones no se rehacían en servidores con los ficheros en CRLF: el tema se daba por demasiado pesado. El peso de `theme.css` y `theme.js` se mide ahora sin los retornos de carro.
 - La página pública de demostraciones enseña el manual del administrador en PDF, para leerlo o descargarlo, cuando el sitio maestro lo tiene en `manuals/manual-admin.pdf` de su carpeta de datos.
 - El reinicio nocturno de las demostraciones fallaba en servidores MariaDB que cortan pronto las conexiones sin consultas («MySQL server has gone away»): cada conexión pide ahora al menos 600 s de espera.
 

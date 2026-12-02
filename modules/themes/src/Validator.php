@@ -264,7 +264,8 @@ final class Validator
             if (!is_file($file)) {
                 continue;
             }
-            $size = (int) filesize($file);
+            // Se mide con finales de línea LF: una copia con CRLF (Windows, FTP en modo texto) es el mismo tema.
+            $size = strlen(str_replace("\r\n", "\n", (string) file_get_contents($file)));
             $vars = ['file' => $relative, 'size' => number_format($size / 1000, 1, '.', ''), 'max' => number_format($rule[1] / 1000, 1, '.', '')];
             $this->add($rule[0], 'error', $size <= $rule[1], $size <= $rule[1]
                 ? t('{file} weighs {size} KB (the limit is {max} KB)', $vars) : t('{file} weighs {size} KB and the limit is {max} KB', $vars), $relative);
