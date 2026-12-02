@@ -26,6 +26,9 @@ final class IndexNow
     /** Lo más que admite el protocolo en un envío. */
     public const MAX_URLS = 10000;
 
+    /** El aviso diario nunca mira más atrás, aunque la tarea se haya saltado días o haya fallado. */
+    public const RECENT_SECONDS = 86400;
+
     /** La clave de la tienda, o '' si no hay; con $create, se crea y se guarda si falta. */
     public static function key(App $app, bool $create = false): string
     {
@@ -68,6 +71,70 @@ final class IndexNow
         }
 
         return array_slice(array_values(array_unique($urls)), 0, self::MAX_URLS);
+    }
+
+    /**
+     * Las direcciones de las fichas que han cambiado en las últimas 24 horas, las más recientes primero.
+     *
+     * @return string[]
+     */
+    public static function recentUrls(App $app): array
+    {
+        $since = $app->clock()->sql($app->clock()->now() - self::RECENT_SECONDS);
+
+        return (new Sitemap($app))->productUrlsSince($since, self::MAX_URLS);
+    }
+
+    /** Si los buscadores no deben recibir ni las fichas: demostración, o tienda oculta sin las fichas abiertas. */
+    public static function productsClosed(App $app): bool
+    {
+        if ($app->site()->isDemo()) {
+            return true;
+        }
+        $settings = $app->settings();
+
+        return $settings->bool('seo.noindex_site', false) && !$settings->bool('seo.index_products', false);
+    }
+
+    /** La tarea diaria «seo.indexnow»: solo con el ajuste «seo.indexnow_daily» encendido. */
+    public static function task(App $app): ?string
+    {
+        return $app->settings()->bool('seo.indexnow_daily', false)
+            ? self::sendRecent($app)
+            : 'IndexNow: the daily notice is off, nothing sent.';
+    }
+
+    /**
+     * Avisa de las fichas cambiadas en las últimas 24 horas y deja la respuesta en el registro. Si el buscador no la da por
+     * recibida, lanza: la tarea queda como fallida con el código y no se reintenta.
+     *
+     * @throws \RuntimeException
+     */
+    public static function sendRecent(App $app): string
+    {
+        if (self::productsClosed($app)) {
+            return 'IndexNow: the product pages are closed to search engines, nothing sent.';
+        }
+        $urls = self::recentUrls($app);
+        if ($urls === []) {
+            return 'IndexNow: no product pages changed in the last 24 hours, nothing sent.';
+        }
+        $result = self::submit($app, $urls);
+        $received = self::received($result['status']);
+        $line = 'IndexNow: ' . $result['count'] . ' addresses changed in the last 24 hours sent, answer ' . $result['status']
+            . ($received ? ' (received)' : ' (not received)');
+        $app->log()->info($line, ['sent' => $result['count'], 'status' => $result['status']]);
+        if (!$received) {
+            throw new \RuntimeException($line);
+        }
+
+        return $line;
+    }
+
+    /** Si el código de respuesta quiere decir «recibido». */
+    public static function received(int $status): bool
+    {
+        return $status === 200 || $status === 202;
     }
 
     /**

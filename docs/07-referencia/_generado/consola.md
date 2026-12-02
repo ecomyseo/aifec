@@ -56,6 +56,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | plugin:install | Installs a plugin from a ZIP (it is not turned on): plugin:install &lt;file.zip&gt; | plugins |
 | plugin:uninstall | Uninstalls a turned-off plugin: plugin:uninstall &lt;id&gt; [--keep-data] | plugins |
 | search:reindex | Rebuilds the search index: search:reindex [product\|page\|post] [--queue] | search |
+| seo:indexnow | Tells Bing and the other IndexNow search engines about the product pages: seo:indexnow [--recent] [--dry-run] (--recent: only the ones changed in the last 24 hours) | seo |
 | setting:get | Shows a setting: setting:get &lt;key&gt; | core |
 | setting:set | Changes a setting: setting:set &lt;key&gt; &lt;value&gt; (true, false, numbers and JSON are understood; --text keeps it as text) | core |
 | shipping:rate | Gives a carrier a rate for a zone: shipping:rate &lt;carrier code&gt; "&lt;zone name&gt;" &lt;price in cents&gt; [--min=0] [--max=40000] [--basis=weight\|price] | shipping |

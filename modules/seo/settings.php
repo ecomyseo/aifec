@@ -31,6 +31,8 @@ return [
                 'hint' => 'Only the product pages and their sitemap (not the images): the rest stays hidden. Never in a demo site.'],
             'seo.indexnow_key' => ['type' => 'text', 'label' => 'IndexNow key', 'default' => '', 'rules' => ['nullable', 'max:128', 'regex:/^[A-Za-z0-9-]*$/'],
                 'hint' => 'Published at /indexnow.txt. With it, the console command seo:indexnow tells Bing and the other IndexNow search engines about the product pages. Empty = it is created the first time.'],
+            'seo.indexnow_daily' => ['type' => 'toggle', 'label' => 'Tell IndexNow every day about new and changed products', 'default' => false,
+                'hint' => 'A daily task sends the product pages changed in the last 24 hours, never the whole catalog. Nothing is sent from a demo site, or with the site hidden and the product pages closed.'],
             'seo.demo_notice' => ['type' => 'toggle', 'label' => 'Mark the shop as a demo', 'default' => false,
                 'hint' => 'A band on every page and «demo» in the titles and descriptions, so that nobody (and no search engine) takes it for a real shop.'],
             'seo.max_indexed_page' => ['type' => 'number', 'label' => 'Last page of a listing that can be indexed', 'hint' => 'The following pages are marked «noindex». 0 = no limit.', 'default' => 0, 'rules' => 'between:0,1000', 'width' => 'sm'],

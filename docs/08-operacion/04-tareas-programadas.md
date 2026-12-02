@@ -24,6 +24,7 @@ Algunas tareas de serie y su horario (las horas son **las del sitio**, según su
 | `tools.logs` | cada día a las 03:25 | Borra los ficheros del registro demasiado antiguos |
 | `jobs.purge` | cada día a las 03:40 | Borra trabajos terminados, sesiones caducadas e intentos de acceso viejos |
 | `sites.reset_demos` | cada día a las 04:30 | Restablece las demostraciones (si el módulo de sitios está activo) |
+| `seo.indexnow` | cada día a las 05:20 | Avisa a IndexNow de las fichas de producto cambiadas en las últimas 24 horas, nunca del catálogo completo (solo con el ajuste `seo.indexnow_daily` encendido; a mano: `seo:indexnow --recent [--dry-run]`) |
 
 La lista completa y la última vez que corrió cada una están en «Sistema» → «Tareas programadas».
 

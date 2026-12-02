@@ -326,6 +326,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | seo.description.page | seo | Titles | text | "" | Description of a page |
 | seo.description.post | seo | Titles | text | "" | Description of a post |
 | seo.description.product | seo | Titles | text | "" | Description of a product |
+| seo.indexnow_daily | seo | General | toggle | false | Tell IndexNow every day about new and changed products |
 | seo.max_indexed_page | seo | General | number | 0 | Last page of a listing that can be indexed |
 | seo.noindex_site | seo | General | toggle | false | Hide the whole site from search engines |
 | seo.robots_extra | seo | Robots | textarea | "" | Extra lines for robots.txt |

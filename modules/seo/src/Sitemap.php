@@ -89,6 +89,42 @@ final class Sitemap
         return $xml . "</urlset>\n";
     }
 
+    // ------------------------------------------------------------------ lo que ha cambiado
+
+    /**
+     * Las direcciones del mapa de productos cuyas fichas han cambiado desde $since (UTC), en todos los idiomas y las más
+     * recientes primero. Mismos criterios que el mapa: publicada, no oculta y fuera de lo que robots.txt cierra.
+     *
+     * @return string[]
+     */
+    public function productUrlsSince(string $since, int $limit): array
+    {
+        if ($limit < 1 || !$this->app->has('catalog')) {
+            return [];
+        }
+        $rows = $this->app->db()->select(
+            "SELECT id, updated_at FROM {products} WHERE status = 'published' AND visibility <> 'hidden' AND updated_at >= ?"
+            . ' ORDER BY updated_at DESC, id DESC LIMIT ?',
+            [$since, $limit]
+        );
+        $this->preload('product', $rows);
+        $urls = [];
+        foreach ($rows as $row) {
+            $versions = $this->versions('product', (int) $row['id']);
+            if ($this->isPrivate($versions)) {
+                continue;
+            }
+            foreach ($versions as $href) {
+                $urls[$href] = true;
+            }
+            if (count($urls) >= $limit) {
+                break;
+            }
+        }
+
+        return array_slice(array_map('strval', array_keys($urls)), 0, $limit);
+    }
+
     // ------------------------------------------------------------------ cuántos hay
 
     /** Número de ficheros de un tipo. */

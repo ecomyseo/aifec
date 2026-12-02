@@ -4,6 +4,7 @@
 
 - Las categorías y las marcas sin ningún producto que enseñar salen del mapa del sitio y su página lleva «noindex, follow»; vuelven solas en cuanto tienen productos.
 - El `robots.txt` deja de anunciar `sitemap-md.xml`: sus direcciones son «noindex» y gastaban rastreo. Los asistentes de IA lo siguen encontrando en `llms.txt`.
+- Aviso diario por IndexNow de las fichas de producto nuevas o modificadas (ajuste `seo.indexnow_daily`, apagado de serie; tarea `seo.indexnow` a las 05:20). Solo envía lo cambiado en las últimas 24 horas, nunca el catálogo completo ni lo atrasado, y nada desde una demostración o una tienda oculta con las fichas cerradas. Una respuesta distinta de 200 o 202 deja la tarea como fallida, sin reintentos. A mano: `seo:indexnow --recent [--dry-run]`.
 
 ## Demostraciones
 
