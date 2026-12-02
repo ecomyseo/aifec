@@ -7,6 +7,7 @@
             {"type": "page", "ref": "que-es-aifec", "label": "Qué es AIFEC"},
             {"type": "url", "url": "#tienda", "label": "Tienda"},
             {"type": "url", "url": "/demos", "label": "Demos"},
+            {"type": "page", "ref": "precio-y-licencia", "label": "Precios"},
             {"type": "url", "url": "/docs", "label": "Documentación"},
             {"type": "page", "ref": "para-desarrolladores", "label": "Desarrolladores"},
             {"type": "page", "ref": "contacto", "label": "Contacto"}
