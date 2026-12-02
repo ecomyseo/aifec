@@ -32,6 +32,10 @@ function aifecTestDb(): Db
     return $db;
 }
 
+test('la conexión MySQL pide aguantar al menos 600 s sin consultas, para que una tarea larga no la pierda', function (): void {
+    contains('wait_timeout = GREATEST(@@wait_timeout, 600)', Db::MYSQL_SESSION);
+});
+
 test('crear tabla, insertar, leer y tipos', function (): void {
     $db = aifecTestDb();
     $id = $db->insert('things', ['code' => 'A', 'name' => 'Año & «ñ»', 'price' => 4999, 'data' => null]);

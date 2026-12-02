@@ -27,6 +27,12 @@ final class Db
     /** @var \PDO */
     private $pdo;
 
+    /**
+     * Ajustes de cada conexión MySQL/MariaDB. Hay servidores que cortan a los 10 s una conexión sin consultas, y una tarea
+     * larga (rehacer las demostraciones, una llamada a un tercero) volvía a una conexión muerta: se piden 600 s como mínimo.
+     */
+    public const MYSQL_SESSION = "SET time_zone = '+00:00', sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION', wait_timeout = GREATEST(@@wait_timeout, 600)";
+
     /** @var string sqlite o mysql */
     private $driver;
 
@@ -84,7 +90,7 @@ final class Db
                 . ';dbname=' . (string) $config['name'] . ';charset=utf8mb4';
             $options[\PDO::ATTR_EMULATE_PREPARES] = false;
             $pdo = new \PDO($dsn, (string) $config['user'], (string) $config['password'], $options);
-            $pdo->exec("SET time_zone = '+00:00', sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'");
+            $pdo->exec(self::MYSQL_SESSION);
 
             return new self($pdo, 'mysql', $prefix);
         }
