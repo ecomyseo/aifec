@@ -76,10 +76,13 @@ test('dictado: con la IA disponible la caja trae el botón escondido, sus avisos
     same('ai', $box->getAttribute('data-af-voice'));
     same('/finalizar-compra/transcribe', $box->getAttribute('data-af-voice-url'));
     same('60', $box->getAttribute('data-af-voice-max'));
-    foreach (['data-af-voice-listening', 'data-af-voice-writing', 'data-af-voice-denied', 'data-af-voice-nothing', 'data-af-voice-failed'] as $attr) {
+    foreach (['data-af-voice-wait', 'data-af-voice-listening', 'data-af-voice-quiet', 'data-af-voice-cleared', 'data-af-voice-writing', 'data-af-voice-denied', 'data-af-voice-nothing', 'data-af-voice-failed'] as $attr) {
         check($box->getAttribute($attr) !== '', 'el aviso ' . $attr . ' viene de la página');
     }
     check(frontNode($page->body, '//button[@type="button"][@data-af-voice-run][@hidden]') !== null, 'el botón lo enseña el guion');
+    check(frontNode($page->body, '//button[@type="button"][@data-af-voice-clear][@hidden]') !== null, 'hay «Limpiar», escondido hasta que hay algo que borrar');
+    check(frontNode($page->body, '//div[@data-af-voice-meter][@hidden]//span[@data-af-voice-level]') !== null, 'hay medidor de volumen');
+    contains('>Limpiar<', $page->body);
     contains('>Dictar<', $page->body);
     contains('data-af-voice-stop="Parar"', $page->body);
     check(frontNode($page->body, '//p[@data-af-voice-note="browser"][@hidden]') !== null);
@@ -120,9 +123,9 @@ test('dictado: su guion va aparte, con defer, detrás del de la caja y solo con 
     notContains('checkout-voice.js', $off->get('/finalizar-compra')->body);
 });
 
-test('checkout-voice.js pesa como mucho 14 KB, no usa nada que un navegador viejo no entienda y no lleva ningún texto visible', function (): void {
+test('checkout-voice.js pesa como mucho 18 KB, no usa nada que un navegador viejo no entienda y no lleva ningún texto visible', function (): void {
     $js = (string) file_get_contents(dirname(__DIR__, 3) . '/themes/base/assets/js/checkout-voice.js');
-    check($js !== '' && strlen($js) <= 14 * 1024, 'checkout-voice.js pesa ' . strlen($js) . ' bytes');
+    check($js !== '' && strlen($js) <= 18 * 1024, 'checkout-voice.js pesa ' . strlen($js) . ' bytes');
     $code = (string) preg_replace('#/\*.*?\*/#s', '', $js);
     $code = (string) preg_replace('#^\s*//.*$#m', '', $code);
     foreach (['=>', 'let ', 'const ', '`', 'alert(', 'confirm(', 'prompt(', 'eval(', 'innerHTML', 'document.write'] as $banned) {
@@ -311,6 +314,18 @@ test('la caja dice qué dictar, y el ejemplo que pone se entiende entero', funct
 
     $f = TextReader::read('Ana Ruiz, Calle de Ejemplo 5, 2º B, 28013 Madrid, 999 000 001', [], true)['fields'];
     same(['Ana', 'Ruiz', 'Calle de Ejemplo 5', '2º B', '28013', 'Madrid', '999000001'], [$f['first_name'], $f['last_name'], $f['line1'], $f['line2'], $f['postcode'], $f['city'], $f['phone']]);
+});
+
+test('dictado: el piso dicho como una cifra suelta entre el número y el código postal no se pierde', function (): void {
+    foreach (['Ana Ruiz, calle de Ejemplo número 5, 4, 46800, Xàtiva' => '4', 'Ana Ruiz, conde de Ejemplo número 5, 4, 2, 46800, Xàtiva' => '4, 2'] as $text => $floor) {
+        $f = TextReader::read($text, [], true)['fields'];
+        same([$floor, '46800', 'Ana', 'Ruiz'], [$f['line2'] ?? '', $f['postcode'], $f['first_name'], $f['last_name']]);
+        contains('Ejemplo', $f['line1']);
+        contains('5', $f['line1']);
+        notContains('4', $f['line1']);
+    }
+    $plain = TextReader::read('Ana Ruiz, calle de Ejemplo 5, 46800, Xàtiva', [], true)['fields'];
+    same('', $plain['line2'] ?? '');
 });
 
 test('solo se pasa a cifras lo que es claramente un número', function (): void {

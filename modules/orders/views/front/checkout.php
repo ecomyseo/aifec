@@ -85,7 +85,10 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                      data-af-voice-url="<?= e($c['urls']['transcribe']) ?>"
                      data-af-voice-lang="<?= e(app()->lang()) ?>"
                      data-af-voice-max="<?= e(\Aifec\Modules\Orders\Checkout\Dictation::MAX_SECONDS) ?>"
-                     data-af-voice-listening="<?= e(t('Listening… speak now.')) ?>"
+                     data-af-voice-wait="<?= e(t('Getting the microphone ready… wait a moment.')) ?>"
+                     data-af-voice-listening="<?= e(t('We are listening: speak now. Press “Stop” when you finish.')) ?>"
+                     data-af-voice-quiet="<?= e(t('We cannot hear you. Move closer to the microphone or speak louder.')) ?>"
+                     data-af-voice-cleared="<?= e(t('Cleared. You can dictate again.')) ?>"
                      data-af-voice-writing="<?= e(t('Writing down what you said…')) ?>"
                      data-af-voice-denied="<?= e(t('We could not use the microphone. Allow it in your browser or type your details.')) ?>"
                      data-af-voice-nothing="<?= e(t('We did not hear anything. Try again.')) ?>"
@@ -105,6 +108,10 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                         <button type="button" class="af-btn" data-af-understand-run><?= e(t('Fill in')) ?></button>
                     </div>
                     <p class="af-small af-muted" role="status" data-af-understand-status></p>
+<?php if ($c['voice'] !== 'off') : ?>
+                    <div class="af-co-meter" data-af-voice-meter aria-hidden="true" hidden><span class="af-co-level"><span data-af-voice-level></span></span><span data-af-voice-time></span></div>
+                    <button type="button" class="af-btn af-btn-ghost af-btn-sm af-co-clear" data-af-voice-clear hidden><?= e(t('Clear')) ?></button>
+<?php endif; ?>
 <?php if ($c['voice'] === 'ai' && $c['voice_ai']) : ?>
                     <p class="af-small af-muted af-co-voice-note" data-af-voice-note="first" hidden><?= e(t('To dictate, the recording is sent to an artificial intelligence service that writes it down. If it is not available, your browser does it. We do not keep it.')) ?></p>
 <?php elseif ($c['voice'] !== 'off') : ?>

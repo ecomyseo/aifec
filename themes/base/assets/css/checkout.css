@@ -14,7 +14,17 @@
 .af-co-understand [role="status"]{margin:.6rem 0 0}
 .af-co-understand [role="status"]:empty{display:none}
 .af-co-voice{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border-color:var(--line);background:var(--bg)}
-.af-co-voice.is-listening,.af-co-voice.is-listening:hover{border-color:var(--bad);color:var(--bad)}
+.af-co-voice.is-listening,.af-co-voice.is-listening:hover{border-color:var(--bad);background:var(--bad);color:var(--bg)}
+.af-co-understand[data-af-voice-state] [role="status"]{display:flex;align-items:center;gap:.7rem;padding:.7rem .9rem;border:2px solid var(--af-co-state,var(--bad));border-radius:var(--radius);background:var(--bg);color:var(--ink);font-size:1rem;font-weight:700}
+.af-co-understand[data-af-voice-state] [role="status"]::before{content:"";flex:none;width:1rem;height:1rem;border-radius:50%;background:var(--af-co-state,var(--bad));animation:af-co-voice 1s ease-in-out infinite}
+.af-co-understand[data-af-voice-state="wait"],.af-co-understand[data-af-voice-state="quiet"]{--af-co-state:var(--warn)}
+.af-co-understand[data-af-voice-state="writing"]{--af-co-state:var(--accent)}
+.af-co-meter{display:flex;align-items:center;gap:.7rem;margin-top:.5rem;font-variant-numeric:tabular-nums}
+.af-co-meter[hidden]{display:none}
+.af-co-level{flex:1;height:.8rem;overflow:hidden;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.af-co-level>span{display:block;width:0;height:100%;background:var(--ok);transition:width .12s linear}
+.af-co-clear{margin-top:.6rem;background:var(--bg)}
+.af-co-clear[hidden]{display:none}
 .af-co-voice.is-listening svg{animation:af-co-voice 1.2s ease-in-out infinite}
 @keyframes af-co-voice{50%{opacity:.25}}
 .af-co-voice-note{margin:.4rem 0 0;font-size:.8rem}
@@ -58,5 +68,6 @@
 }
 @media (prefers-reduced-motion:reduce){
   .af-co [data-af-fragment]{transition:none}
-  .af-co-voice.is-listening svg{animation:none}
+  .af-co-voice.is-listening svg,.af-co-understand[data-af-voice-state] [role="status"]::before{animation:none}
+  .af-co-level>span{transition:none}
 }

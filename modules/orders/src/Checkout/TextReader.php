@@ -618,16 +618,26 @@ final class TextReader
         for ($i = 2; $i < count($parts); $i += 2) {
             $segment = trim($parts[$i]);
             $before = trim($parts[$i - 2]);
-            if ($segment === '' || preg_match('/^' . self::FLOOR_UNIT . '(?:\s+' . self::FLOOR_UNIT . ')*$/iu', $segment) !== 1) {
+            if ($segment === '' || preg_match('/\b\d{1,4}[A-Za-z]?$/u', $before) !== 1 || preg_match('/^\d{5}$/D', $before) === 1) {
                 continue;
             }
-            if (preg_match('/\b\d{1,4}[A-Za-z]?$/u', $before) !== 1 || preg_match('/^\d{5}$/D', $before) === 1) {
-                continue;
-            }
-            $floor = trim($segment, " ,.\t");
-            array_splice($parts, $i - 1, 2);
+            if (preg_match('/^' . self::FLOOR_UNIT . '(?:\s+' . self::FLOOR_UNIT . ')*$/iu', $segment) === 1) {
+                $floor = trim($segment, " ,.\t");
+                array_splice($parts, $i - 1, 2);
 
-            return implode('', $parts);
+                return implode('', $parts);
+            }
+            // «…número 5, 4, 46800…»: al dictar, una o dos cifras sueltas entre el número de la calle y el código postal son el piso y la puerta.
+            $loose = [];
+            for ($j = $i; $j < count($parts) && count($loose) < 2 && preg_match('/^\d{1,2}$/D', trim($parts[$j])) === 1; $j += 2) {
+                $loose[] = trim($parts[$j]);
+            }
+            if ($loose !== [] && isset($parts[$j]) && preg_match('/\p{L}/u', $before) === 1 && preg_match('/^\s*\d{5}(?!\d)/', $parts[$j]) === 1) {
+                $floor = implode(', ', $loose);
+                array_splice($parts, $i - 1, 2 * count($loose));
+
+                return implode('', $parts);
+            }
         }
 
         return $text;

@@ -74,7 +74,7 @@ El correo del estado se repite con «Volver a mandar el correo del estado». Par
 
 ## Dictar los datos en la caja
 
-En «Rellénalo de una vez», el botón «Dictar» deja que el cliente diga sus datos en voz alta; al terminar, la caja rellena los campos y él los revisa. La escucha se para sola tras unos segundos de silencio, y como mucho dura un minuto. Hace falta que la tienda funcione con HTTPS y que el cliente permita el micrófono.
+En «Rellénalo de una vez», el botón «Dictar» deja que el cliente diga sus datos en voz alta; al terminar, la caja rellena los campos y él los revisa. La escucha se para sola tras unos segundos de silencio, y como mucho dura un minuto. Mientras tanto la caja lo enseña: primero «Preparando el micrófono…», después «Te escuchamos: habla ahora» con un punto que parpadea y, cuando la grabación la escribe la IA, una barra que se mueve con la voz y el tiempo; si no oye nada, lo avisa. Una o dos cifras sueltas entre el número de la calle y el código postal se toman como piso y puerta. «Limpiar» borra el texto y deja los campos rellenados como estaban antes, sin tocar lo que el cliente haya corregido a mano. Hace falta que la tienda funcione con HTTPS y que el cliente permita el micrófono.
 
 Se gobierna en los ajustes de «Ventas», pestaña «General»:
 
