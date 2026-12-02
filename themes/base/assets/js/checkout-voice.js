@@ -61,6 +61,13 @@
       tidy();
     }
 
+    // Al cancelar se quita el aviso de escucha; si «Limpiar» ya ha puesto el suyo, se queda.
+    function idle() {
+      if (box.getAttribute('data-af-voice-state')) {
+        say('');
+      }
+    }
+
     // El volumen que entra por el micrófono y el tiempo que lleva escuchando.
     function measure(volume, elapsed) {
       var seconds = Math.floor(elapsed / 1000);
@@ -180,7 +187,7 @@
         current = null;
         listening(false);
         if (cancelled) {
-          say('');
+          idle();
         } else if (heard) {
           say('');
           fill();
@@ -382,7 +389,7 @@
           current = null;
           listening(false);
           if (cancelled) {
-            say('');
+            idle();
             context.close();
           } else {
             write(context, new Blob(chunks, { type: recorder.mimeType }));

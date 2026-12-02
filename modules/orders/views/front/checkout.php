@@ -95,8 +95,15 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                      data-af-voice-failed="<?= e(t('The recording could not be turned into text. Try again or type your details.')) ?>"<?php endif; ?>>
                     <label for="af-co-understand-text"><?= e(t('Fill it in at once')) ?></label>
                     <p class="af-hint"><?= e(t('Optional: write or dictate your details in one sentence and we will fill in the fields for you.')) ?></p>
+<?php if ($af_needs) : ?>
                     <p class="af-hint af-co-say"><?= e($af_customer === null ? t('What to say: name and surname, street and number, floor and door, postcode, town, phone and e-mail.') : t('What to say: name and surname, street and number, floor and door, postcode, town and phone.')) ?><br>
                         <?= e(t('For example: “Ana Ruiz, Calle de Ejemplo 5, 2º B, 28013 Madrid, 999 000 001”.')) ?></p>
+<?php elseif ($af_customer === null) : ?>
+                    <p class="af-hint af-co-say"><?= e(t('What to say: name and surname and e-mail.')) ?><br>
+                        <?= e(t('For example: “Ana Ruiz, ana@cliente.test”.')) ?></p>
+<?php else : ?>
+                    <p class="af-hint af-co-say"><?= e(t('What to say: name and surname.')) ?></p>
+<?php endif; ?>
                     <div class="af-co-understand-row">
                         <textarea id="af-co-understand-text" class="af-textarea" rows="2" maxlength="2000" autocomplete="off" data-af-understand-text></textarea>
 <?php if ($c['voice'] !== 'off') : ?>

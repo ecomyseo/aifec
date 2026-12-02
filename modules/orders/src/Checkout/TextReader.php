@@ -267,6 +267,11 @@ final class TextReader
         if (strpos($text, '+') !== false && preg_match('/\s/u', $text) !== 1) {
             $text = str_replace('+', ' ', $text);
         }
+        // Quien dicta la puntuación («Ana Ruiz coma calle de Ejemplo 5 coma 28013»): dos «coma» o más son comas; uno solo puede ser
+        // un apellido, y detrás de «calle» o «plaza» es su nombre.
+        if (preg_match_all('/\scoma\s/iu', $text) >= 2) {
+            $text = (string) preg_replace('/(?<!calle|plaza|paseo|avenida)\s+coma(?=\s)/iu', ',', $text);
+        }
         $text = self::spokenEmail($text);
         // «cuarenta y seis ochocientos», «nueve nueve nueve…»: los números dictados, en cifras.
         $text = SpokenNumbers::toDigits($text);
@@ -412,6 +417,10 @@ final class TextReader
         // El nombre con etiqueta: «Name: Hanna Berg», «nombre: Ana Ruiz», «my name is …».
         $text = $replace('/' . $start . '(?:(?:my|mi)\s+)?(?:full\s+)?(?:name|nombre(?:\s+completo)?|nombre\s+y\s+apellidos?)\s*(?::|-|\b(?:is|es)\b)?\s*(?<v>\p{L}[\p{L}\'\- ]{1,80}?)(?=\s*(?:[,;\n]|\.(?:\s|$)|\d|@|$))/iu', static function (array $m) use (&$labeled): string {
             return self::takeName((string) $m['v'], $labeled, 1) ? "\n" : $m[0];
+        }, $text);
+        // «me llamo Ana Ruiz calle…», dictado sin comas: el nombre acaba donde empieza lo siguiente.
+        $text = $replace('/(?<![\p{L}])me\s+llamo\s+(?<v>\p{L}[\p{L}\'\-]*(?:\s+\p{L}[\p{L}\'\-]*){1,5}?)(?=\s+(?:(?:y\s+)?(?:vivo|mi)|direcci[oó]n|c[oó]digo|tel[eé]fono|m[oó]vil|correo|' . self::STREET_WORDS . ')(?![\p{L}]))/iu', static function (array $m) use (&$labeled): string {
+            return self::takeName((string) $m['v'], $labeled, 2) ? "\n" : $m[0];
         }, $text);
         // «entregar a Lucía Navarro Sanz porfa», «deliver to Hanna Berg».
         $text = $replace(self::RE_DELIVER_TO, static function (array $m) use (&$labeled): string {
@@ -610,6 +619,15 @@ final class TextReader
     private static function takeFloor(string $text, string &$floor): string
     {
         $floor = '';
+        // «calle de Ejemplo 5 4 28013», dictado sin comas: una o dos cifras sueltas detrás del número son el piso y la puerta. En
+        // carreteras, caminos y polígonos no, que ahí otra cifra puede ser el kilómetro o la parcela.
+        $bare = '/(?<![\p{L}])(?:calle|c\/|carrer|cl\.|avda\.?|avenida|avinguda|plaza|pla[cç]a|paseo|passeig|ronda|traves[ií]a|pasaje|glorieta|rambla)(?![\p{L}])'
+            . '[^,;\n\d]{1,60}?(?<=\s)\d{1,4}[A-Za-z]?(?P<floor>(?:\s+\d{1,2}){1,2})(?=\s+\d{5}(?!\d))/iu';
+        if (preg_match($bare, $text, $m, PREG_OFFSET_CAPTURE) === 1) {
+            $floor = implode(', ', preg_split('/\s+/', trim($m['floor'][0])) ?: []);
+
+            return substr($text, 0, $m['floor'][1]) . substr($text, $m['floor'][1] + strlen($m['floor'][0]));
+        }
         // Los trozos van entre comas, puntos y comas, saltos de línea o un punto de fin de frase («…9, 2n 1a. Postcode 08001»).
         $parts = preg_split('/(\s*[,;\n]\s*|(?<!\besc)(?<!\bc)(?<!\bav)(?<!\bavda)(?<!\bpza)(?<!\bctra)\.\s+(?=\p{Lu}))/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
         if (!is_array($parts) || count($parts) < 3) {

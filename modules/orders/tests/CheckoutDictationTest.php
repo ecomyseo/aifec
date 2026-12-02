@@ -316,6 +316,36 @@ test('la caja dice qué dictar, y el ejemplo que pone se entiende entero', funct
     same(['Ana', 'Ruiz', 'Calle de Ejemplo 5', '2º B', '28013', 'Madrid', '999000001'], [$f['first_name'], $f['last_name'], $f['line1'], $f['line2'], $f['postcode'], $f['city'], $f['phone']]);
 });
 
+test('dictado sin comas, como lo escribe el navegador: piso suelto, «me llamo» y las comas dichas', function (): void {
+    $read = static function (string $text): array {
+        return TextReader::read($text, [], true)['fields'];
+    };
+    foreach (['Ana Ruiz calle de ejemplo número 5 4 28013 Madrid 999 000 001' => '4', 'Ana Ruiz calle de ejemplo número 5 4 2 28013 Madrid' => '4, 2'] as $text => $floor) {
+        $f = $read($text);
+        same(['Calle de ejemplo 5', $floor, '28013', 'Ana', 'Ruiz'], [$f['line1'], $f['line2'] ?? '', $f['postcode'], $f['first_name'], $f['last_name']]);
+    }
+    $road = $read('Ana Ruiz, carretera de Ejemplo 5 4 28013 Madrid');
+    same('', $road['line2'] ?? '', 'en una carretera la otra cifra no es un piso');
+
+    $named = $read('me llamo Ana Ruiz vivo en la calle de Ejemplo 5 código postal 28013 Madrid teléfono 999000001');
+    same(['Ana', 'Ruiz', 'Calle de Ejemplo 5', '28013', 'Madrid', '999000001'], [$named['first_name'] ?? '', $named['last_name'] ?? '', $named['line1'], $named['postcode'], $named['city'], $named['phone']]);
+
+    $said = $read('Ana Ruiz coma calle de Ejemplo 5 coma 28013 coma Madrid coma 999000001');
+    same(['Ana', 'Ruiz', 'Calle de Ejemplo 5', '28013', 'Madrid', '999000001'], [$said['first_name'], $said['last_name'], $said['line1'], $said['postcode'], $said['city'], $said['phone']]);
+    $surname = $read('Ana Coma, calle Coma 5, 28013 Madrid');
+    same(['Coma', 'Calle Coma 5'], [$surname['last_name'], $surname['line1']]);
+});
+
+test('dictado: con el carrito entero digital la caja solo pide dictar nombre y correo', function (): void {
+    $app = frontShop(['modules' => [], 'settings' => []]);
+    $web = new TestClient($app);
+    frontAdd($web, frontProduct($app, ['kind' => 'digital']), 1);
+    $page = $web->get('/finalizar-compra')->body;
+    contains('Qué dictar: nombre y apellidos y correo.', $page);
+    contains('ana@cliente.test', $page);
+    notContains('código postal, población', $page);
+});
+
 test('dictado: el piso dicho como una cifra suelta entre el número y el código postal no se pierde', function (): void {
     foreach (['Ana Ruiz, calle de Ejemplo número 5, 4, 46800, Xàtiva' => '4', 'Ana Ruiz, conde de Ejemplo número 5, 4, 2, 46800, Xàtiva' => '4, 2'] as $text => $floor) {
         $f = TextReader::read($text, [], true)['fields'];
