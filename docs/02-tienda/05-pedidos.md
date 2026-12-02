@@ -89,6 +89,8 @@ Debajo de «Rellénalo de una vez» la caja dice qué dictar (nombre y apellidos
 
 Los números dichos en palabras se pasan a cifras antes de rellenar: número de la calle, piso y puerta («segundo cuarta»), código postal («cuarenta y seis ochocientos») y teléfono (cifra a cifra o por parejas).
 
+Para saber cuántos lo usan, con el módulo «Medición» encendido la caja mete en la capa de datos `dictation_start` (`method`: `browser` o `ai`) al pulsar «Dictar» y `quick_fill` (`method`: `voice` o `text`) cuando rellena campos. No llevan ningún dato del cliente. Con Google Tag Manager hay que volver a importar el contenedor que trae el módulo; la transcripción del teclado del teléfono cuenta como `text`.
+
 ## Si algo no sale
 
 - **No llegó el correo de un cambio de estado.** Mira si el correo está retenido (aparece en el «Registro de correo» como «Retenido»).

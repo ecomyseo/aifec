@@ -9,7 +9,7 @@
 | Variable | «AIFEC - ID de medición de GA4» (constante): pon tu `G-XXXXXXXXXX`. |
 | Etiqueta Google | «Google tag - GA4 (AIFEC)»: se lanza al inicializar en todas las páginas (`page_view` incluido). |
 | Eventos de comercio | `view_item_list`, `select_item`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase`. Leen `ecommerce` de la capa de datos tal cual (artículos, valor, moneda, número de pedido). |
-| Otros eventos | `search` (`search_term`), `login` y `sign_up` (`method`), `assistant_open` y `assistant_order` (`transaction_id`, `value`, `currency`). |
+| Otros eventos | `search` (`search_term`), `login` y `sign_up` (`method`), `assistant_open` y `assistant_order` (`transaction_id`, `value`, `currency`). Dictado en la caja: `dictation_start` (`method`: `browser` o `ai`, al pulsar «Dictar») y `quick_fill` (`method`: `voice` o `text`, cuando la caja rellena campos); nunca llevan lo dicho ni lo escrito. La transcripción del teclado del teléfono cuenta como `text`. |
 | Consentimiento | Todas las etiquetas exigen `analytics_storage`. La tienda ya manda el Consent Mode v2 (`default` y `update`) con su aviso de cookies, y el propio Tag Manager solo se carga con el consentimiento de su categoría. |
 
 Los reembolsos (`refund`) los manda el servidor de AIFEC por el protocolo de medición; no van en el navegador.

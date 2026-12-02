@@ -38,6 +38,14 @@
     var writing = false;
     var before = null; // los campos de la caja justo antes de rellenar
     var changed = []; // los que se han rellenado, con lo que tenían
+    var spoken = false;
+
+    // Para saber cuántos lo usan (módulo «Medición»); nunca lleva lo dicho ni lo escrito.
+    function track(data) {
+      if (window.AifecDataEvent) {
+        window.AifecDataEvent(data);
+      }
+    }
 
     function listening(on) {
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -96,6 +104,7 @@
       if (!before || status.textContent !== box.getAttribute('data-af-done')) {
         return;
       }
+      track({ event: 'quick_fill', method: spoken ? 'voice' : 'text' });
       before.forEach(function (item) {
         if (item.field.type !== 'hidden' && item.field.value !== item.was) {
           item.set = item.field.value;
@@ -112,6 +121,7 @@
         current.cancel();
       }
       area.value = '';
+      spoken = false;
       changed.reverse().forEach(function (item) {
         if (item.field.value === item.set) {
           item.field.value = item.was;
@@ -189,6 +199,7 @@
         if (cancelled) {
           idle();
         } else if (heard) {
+          spoken = true;
           say('');
           fill();
         } else if (canRecord && /^(network|service-not-allowed|language-not-supported)$/.test(failure)) {
@@ -309,6 +320,7 @@
           window.location.href = data.redirect;
         } else if (data && data.ok && data.text) {
           area.value = join(area.value.trim(), data.text);
+          spoken = true;
           say('');
           writing = false;
           fill();
@@ -460,7 +472,10 @@
       }
       if (current) {
         current.stop();
-      } else if (engine === 'browser') {
+        return;
+      }
+      track({ event: 'dictation_start', method: engine });
+      if (engine === 'browser') {
         listen();
       } else {
         record();
