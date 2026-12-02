@@ -192,6 +192,12 @@ final class OpenAiCompatProvider implements AiProvider
                 ];
                 continue;
             }
+            if (isset($m->audio['data'])) {
+                $parts = $m->content !== '' ? [['type' => 'text', 'text' => $m->content]] : [];
+                $parts[] = ['type' => 'input_audio', 'input_audio' => ['data' => $m->audio['data'], 'format' => 'wav']];
+                $out[] = ['role' => 'user', 'content' => $parts];
+                continue;
+            }
             $out[] = ['role' => 'user', 'content' => $m->content];
         }
 

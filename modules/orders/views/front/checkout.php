@@ -30,6 +30,9 @@ declare(strict_types=1);
 $this->layout('layout', ['page' => $page]);
 $this->push('styles', '<link rel="stylesheet" href="' . e(app()->url()->asset('t', 'base', 'css/checkout.css')) . '">');
 $this->push('scripts', '<script src="' . e(app()->url()->asset('t', 'base', 'js/checkout.js')) . '" defer></script>');
+if ($c['voice'] !== 'off') {
+    $this->push('scripts', '<script src="' . e(app()->url()->asset('t', 'base', 'js/checkout-voice.js')) . '" defer></script>');
+}
 
 $af_state = $c['state'];
 $af_errors = $c['errors'];
@@ -76,14 +79,36 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                      data-af-none="<?= e(t('We could not find any details in that text. Write them in the fields below.')) ?>"
                      data-af-doubt-guessed="<?= e(t('We are not sure about this one. Please check it.')) ?>"
                      data-af-doubt-invalid="<?= e(t('This does not look right. Please check it.')) ?>"
-                     data-af-doubt-ambiguous="<?= e(t('We found more than one. We used the first; check it.')) ?>">
+                     data-af-doubt-ambiguous="<?= e(t('We found more than one. We used the first; check it.')) ?>"<?php if ($c['voice'] !== 'off') : ?>
+
+                     data-af-voice="<?= e($c['voice_ai'] ? 'ai' : 'browser') ?>"
+                     data-af-voice-url="<?= e($c['urls']['transcribe']) ?>"
+                     data-af-voice-lang="<?= e(app()->lang()) ?>"
+                     data-af-voice-max="<?= e(\Aifec\Modules\Orders\Checkout\Dictation::MAX_SECONDS) ?>"
+                     data-af-voice-listening="<?= e(t('Listening… speak now.')) ?>"
+                     data-af-voice-writing="<?= e(t('Writing down what you said…')) ?>"
+                     data-af-voice-denied="<?= e(t('We could not use the microphone. Allow it in your browser or type your details.')) ?>"
+                     data-af-voice-nothing="<?= e(t('We did not hear anything. Try again.')) ?>"
+                     data-af-voice-failed="<?= e(t('The recording could not be turned into text. Try again or type your details.')) ?>"<?php endif; ?>>
                     <label for="af-co-understand-text"><?= e(t('Fill it in at once')) ?></label>
                     <p class="af-hint"><?= e(t('Optional: write or dictate your details in one sentence and we will fill in the fields for you.')) ?></p>
                     <div class="af-co-understand-row">
                         <textarea id="af-co-understand-text" class="af-textarea" rows="2" maxlength="2000" autocomplete="off" data-af-understand-text></textarea>
+<?php if ($c['voice'] !== 'off') : ?>
+                        <button type="button" class="af-btn af-btn-ghost af-co-voice" aria-pressed="false" data-af-voice-run hidden>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>
+                            <span data-af-voice-label data-af-voice-start="<?= e(t('Dictate')) ?>" data-af-voice-stop="<?= e(t('Stop')) ?>"><?= e(t('Dictate')) ?></span>
+                        </button>
+<?php endif; ?>
                         <button type="button" class="af-btn" data-af-understand-run><?= e(t('Fill in')) ?></button>
                     </div>
                     <p class="af-small af-muted" role="status" data-af-understand-status></p>
+<?php if ($c['voice'] !== 'off') : ?>
+                    <p class="af-small af-muted af-co-voice-note" data-af-voice-note="browser" hidden><?= e(t('To dictate, your browser turns your voice into text; some browsers send the audio to their maker.')) ?></p>
+<?php if ($c['voice_ai']) : ?>
+                    <p class="af-small af-muted af-co-voice-note" data-af-voice-note="ai" hidden><?= e(t('If your browser cannot write it down, the recording is sent to an artificial intelligence service that does. We do not keep it.')) ?></p>
+<?php endif; ?>
+<?php endif; ?>
                 </div>
 <?php if ($af_needs) : ?>
 <?php if ($c['addresses'] !== []) : ?>

@@ -32,6 +32,9 @@ final class AiMessage
     /** @var string identificador de la llamada a la que responde (opcional; si falta se casa por nombre) */
     public string $toolCallId;
 
+    /** @var array<string,string> sonido que acompaña a un mensaje del usuario: ['mime' => 'audio/wav', 'data' => base64]; vacío si no hay */
+    public array $audio = [];
+
     /**
      * @param AiToolCall[] $toolCalls
      * @param array<mixed> $toolResult
@@ -58,6 +61,15 @@ final class AiMessage
     public static function user(string $text): self
     {
         return new self('user', $text);
+    }
+
+    /** Un mensaje del usuario con una grabación (WAV en base64) para que el modelo la escuche. */
+    public static function withAudio(string $text, string $wavBase64): self
+    {
+        $message = new self('user', $text);
+        $message->audio = ['mime' => 'audio/wav', 'data' => $wavBase64];
+
+        return $message;
     }
 
     /**

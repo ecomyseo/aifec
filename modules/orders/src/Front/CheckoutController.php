@@ -16,10 +16,12 @@ use Aifec\Kernel\Request;
 use Aifec\Kernel\Response;
 use Aifec\Modules\Orders\Cart;
 use Aifec\Modules\Orders\Checkout\CheckoutSession;
+use Aifec\Modules\Orders\Checkout\Dictation;
 
 /**
  * La caja: una sola página con contacto, entrega, envío y pago (GET /finalizar-compra), su actualización con y sin
- * JavaScript (POST …/update), «rellénalo de una vez» (POST …/understand) y la creación del pedido (POST …/place).
+ * JavaScript (POST …/update), «rellénalo de una vez» (POST …/understand, y …/transcribe para dictarlo) y la creación
+ * del pedido (POST …/place).
  *
  * La página no decide nada: guarda lo escrito y hace el pedido con el motor único (CheckoutSession, servicio «checkout»),
  * el mismo que usan el asistente y la API. Aquí solo se lee el formulario y se pinta.
@@ -148,6 +150,28 @@ final class CheckoutController
         $read = $this->engine()->understand($text);
 
         return Response::json(['ok' => true, 'fields' => (object) $read['fields'], 'doubts' => (object) $read['doubts'], 'missing' => $read['missing']]);
+    }
+
+    // ------------------------------------------------------------------ POST: dictado
+
+    /**
+     * Escribe lo dictado cuando el navegador no sabe hacerlo: recibe la grabación (campo «audio», WAV en base64) y
+     * devuelve el texto. No guarda nada; entenderlo es cosa de understand().
+     *
+     * @param array<string,string> $params
+     */
+    public function transcribe(Request $request, array $params): Response
+    {
+        $gate = $this->gate(true);
+        if ($gate !== null) {
+            return $gate;
+        }
+        $heard = (new Dictation($this->app))->transcribe($request->str('audio'), (string) $request->ip);
+        if ($heard['status'] !== 200) {
+            return Response::json(['ok' => false, 'error' => $heard['error']], $heard['status']);
+        }
+
+        return Response::json(['ok' => true, 'text' => $heard['text']]);
     }
 
     // ------------------------------------------------------------------ POST: hacer el pedido
@@ -318,6 +342,10 @@ final class CheckoutController
         $page = ['title' => t('Checkout'), 'type' => 'checkout'];
         $response = $this->app->render('orders::front/checkout', ['page' => $page, 'c' => $c], $status);
         $response->headers['Cache-Control'] = 'no-store, private';
+        if ($c['voice'] !== 'off') {
+            // En el resto de la tienda el micrófono está cerrado (App); la caja con dictado lo abre solo para ella misma.
+            $response->headers['Permissions-Policy'] = 'camera=(), microphone=(self), geolocation=()';
+        }
 
         return $response;
     }
@@ -364,8 +392,11 @@ final class CheckoutController
         $nowhere = t('We cannot deliver to this destination');
         $problems = array_values(array_diff($summary['problems'], [$nowhere]));
         $undeliverable = in_array($nowhere, $summary['problems'], true) && $delivery['postcode'] !== '';
+        $dictation = new Dictation($app);
 
         return [
+            'voice' => $dictation->mode(),
+            'voice_ai' => $dictation->aiAvailable(),
             'summary' => $summary,
             'state' => $state,
             'errors' => $errors,
@@ -394,6 +425,7 @@ final class CheckoutController
                 'place' => route('checkout.place'),
                 'update' => route('checkout.update'),
                 'understand' => route('checkout.understand'),
+                'transcribe' => route('checkout.transcribe'),
                 'cart' => route('cart'),
                 'login' => route('account.login', ['next' => route('checkout')]),
                 'logout' => route('account.logout'),

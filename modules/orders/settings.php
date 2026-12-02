@@ -16,6 +16,10 @@ $general = [
         'hint' => 'For example {year}-{number:6} gives 2026-000123.'],
     'orders.guest_checkout' => ['type' => 'toggle', 'label' => 'Allow buying without an account', 'default' => true],
     'orders.require_vat_id' => ['type' => 'toggle', 'label' => 'Ask for the tax ID in the invoice details', 'default' => false],
+    'orders.dictation' => ['type' => 'select', 'label' => 'Voice dictation in the checkout', 'default' => 'auto', 'rules' => 'required|in:off,browser,auto',
+        'options' => ['auto' => 'Browser, and AI where the browser cannot', 'browser' => 'Browser only', 'off' => 'Off'],
+        'hint' => 'The browser is free. Where it cannot dictate, the recording is sent to the economy AI tier, which has a cost. It needs HTTPS.'],
+    'orders.dictation_daily' => ['type' => 'number', 'label' => 'Dictations with AI per day', 'default' => 100, 'rules' => 'required|min:0|max:100000', 'width' => 'sm', 'hint' => '0 = none.'],
     'orders.pending_minutes' => ['type' => 'number', 'label' => 'Minutes before an unpaid order is cancelled', 'default' => 120, 'rules' => 'required|min:10', 'width' => 'sm',
         'hint' => 'Only orders paid through a gateway. Their stock is released when they are cancelled.'],
 ];

@@ -232,8 +232,12 @@ final class GeminiProvider implements AiProvider
                 }
                 continue;
             }
-            if ($m->content !== '') {
-                $contents[] = ['role' => 'user', 'parts' => [['text' => $m->content]]];
+            $parts = $m->content !== '' ? [['text' => $m->content]] : [];
+            if (isset($m->audio['mime'], $m->audio['data'])) {
+                $parts[] = ['inlineData' => ['mimeType' => $m->audio['mime'], 'data' => $m->audio['data']]];
+            }
+            if ($parts !== []) {
+                $contents[] = ['role' => 'user', 'parts' => $parts];
             }
         }
 

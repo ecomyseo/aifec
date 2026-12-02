@@ -1,0 +1,414 @@
+/*!
+ * AIFEC — el dictado por voz de «rellénalo de una vez» (tema base). Sin dependencias.
+ *
+ * @author    Ecom Experts <ecomyseo@gmail.com>
+ * @copyright 2026 Ecom Experts
+ * @license   Ver LICENSE.md
+ *
+ * Solo se carga en la caja y con el dictado encendido. El navegador escribe lo que oye (SpeechRecognition); donde no sabe
+ * (Firefox) o su servicio falla, y la tienda lo permite, se graba y lo escribe la IA de la tienda: la grabación se prepara
+ * aquí como WAV mono de 16 kHz. Los campos los rellena checkout.js. Ningún texto visible vive aquí: viene de la página.
+ */
+(function () {
+  'use strict';
+
+  function dictation(box) {
+    var button = box.querySelector('[data-af-voice-run]');
+    var label = box.querySelector('[data-af-voice-label]');
+    var area = box.querySelector('[data-af-understand-text]');
+    var status = box.querySelector('[data-af-understand-status]');
+    var url = box.getAttribute('data-af-voice-url');
+    var max = (parseInt(box.getAttribute('data-af-voice-max'), 10) || 60) * 1000;
+    var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    var canRecord = box.getAttribute('data-af-voice') === 'ai' && !!(navigator.mediaDevices
+      && navigator.mediaDevices.getUserMedia && window.MediaRecorder && AudioCtx && window.btoa);
+    if (!button || !label || !area || (!Recognition && !canRecord)) {
+      return;
+    }
+    var engine = Recognition ? 'browser' : 'ai';
+    var current = null; // lo que está escuchando ahora: { stop, cancel }
+    var writing = false;
+
+    function listening(on) {
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      button.classList.toggle('is-listening', on);
+      label.textContent = label.getAttribute(on ? 'data-af-voice-stop' : 'data-af-voice-start');
+    }
+
+    function say(key) {
+      if (status) {
+        status.textContent = key ? box.getAttribute('data-af-voice-' + key) || '' : '';
+      }
+    }
+
+    function join(before, heard) {
+      return ((before ? before + ' ' : '') + heard).slice(0, area.maxLength > 0 ? area.maxLength : 2000);
+    }
+
+    // La lengua de la página, con la variante del navegador si es la misma («es-MX» en una tienda en español).
+    function language() {
+      var page = box.getAttribute('data-af-voice-lang') || 'es';
+      var own = navigator.language || '';
+      var short = page.toLowerCase().split('-')[0];
+      if (own.indexOf('-') > 0 && own.toLowerCase().split('-')[0] === short) {
+        return own;
+      }
+      return { es: 'es-ES', en: 'en-GB', ca: 'ca-ES', eu: 'eu-ES', gl: 'gl-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', pt: 'pt-PT' }[page] || page;
+    }
+
+    function listen() {
+      var recognition = new Recognition();
+      var before = area.value.trim();
+      var heard = '';
+      var failure = '';
+      var cancelled = false;
+      var quiet = 0;
+      var limit = 0;
+
+      function stop() {
+        recognition.stop();
+      }
+
+      function rest(ms) {
+        window.clearTimeout(quiet);
+        quiet = window.setTimeout(stop, ms);
+      }
+
+      recognition.lang = language();
+      recognition.interimResults = true;
+      // En Android la escucha seguida repite las palabras: allí se para en la primera pausa.
+      recognition.continuous = !/android/i.test(navigator.userAgent);
+      recognition.onresult = function (event) {
+        var text = '';
+        for (var i = 0; i < event.results.length; i += 1) {
+          text += event.results[i][0].transcript + ' ';
+        }
+        heard = text.replace(/\s+/g, ' ').trim();
+        area.value = join(before, heard);
+        rest(4000);
+      };
+      recognition.onerror = function (event) {
+        failure = event.error || 'failed';
+      };
+      recognition.onend = function () {
+        window.clearTimeout(quiet);
+        window.clearTimeout(limit);
+        current = null;
+        listening(false);
+        if (cancelled) {
+          say('');
+        } else if (heard) {
+          say('');
+          fill();
+        } else if (canRecord && /^(network|service-not-allowed|language-not-supported)$/.test(failure)) {
+          engine = 'ai';
+          record();
+        } else if (/^(not-allowed|service-not-allowed|audio-capture)$/.test(failure)) {
+          say('denied');
+        } else {
+          say(failure && failure !== 'no-speech' && failure !== 'aborted' ? 'failed' : 'nothing');
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (error) {
+        if (canRecord) {
+          engine = 'ai';
+          record();
+        } else {
+          say('failed');
+        }
+        return;
+      }
+      current = {
+        stop: stop,
+        cancel: function () {
+          cancelled = true;
+          recognition.abort();
+        }
+      };
+      listening(true);
+      say('listening');
+      rest(10000);
+      limit = window.setTimeout(stop, max);
+    }
+
+    // Un WAV mono de 16 kHz y 16 bits en base64, o '' si en la grabación no suena nada.
+    function wav(audio) {
+      var rate = 16000;
+      var ratio = audio.sampleRate / rate;
+      var length = Math.min(Math.floor(audio.length / ratio), Math.floor(max / 1000) * rate);
+      var channels = [];
+      var c;
+      for (c = 0; c < audio.numberOfChannels; c += 1) {
+        channels.push(audio.getChannelData(c));
+      }
+      var view = new DataView(new ArrayBuffer(44 + length * 2));
+      var peak = 0;
+      function ascii(offset, text) {
+        for (var i = 0; i < text.length; i += 1) {
+          view.setUint8(offset + i, text.charCodeAt(i));
+        }
+      }
+      ascii(0, 'RIFF');
+      view.setUint32(4, 36 + length * 2, true);
+      ascii(8, 'WAVEfmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, rate, true);
+      view.setUint32(28, rate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      ascii(36, 'data');
+      view.setUint32(40, length * 2, true);
+      for (var i = 0; i < length; i += 1) {
+        var from = Math.floor(i * ratio);
+        var to = Math.min(audio.length, Math.max(from + 1, Math.floor((i + 1) * ratio)));
+        var sum = 0;
+        for (var j = from; j < to; j += 1) {
+          for (c = 0; c < channels.length; c += 1) {
+            sum += channels[c][j];
+          }
+        }
+        var sample = Math.max(-1, Math.min(1, sum / ((to - from) * channels.length)));
+        peak = Math.max(peak, Math.abs(sample));
+        view.setInt16(44 + i * 2, Math.round(sample * 32767), true);
+      }
+      if (length < rate * 0.3 || peak < 0.02) {
+        return '';
+      }
+      var bytes = new Uint8Array(view.buffer);
+      var binary = '';
+      for (var k = 0; k < bytes.length; k += 32768) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(k, k + 32768));
+      }
+      return window.btoa(binary);
+    }
+
+    function write(context, blob) {
+      writing = true;
+      button.disabled = true;
+      say('writing');
+      new Response(blob).arrayBuffer().then(function (buffer) {
+        return new Promise(function (resolve, reject) {
+          var decoding = context.decodeAudioData(buffer, resolve, reject);
+          if (decoding && decoding.catch) {
+            decoding.catch(reject);
+          }
+        });
+      }).then(function (audio) {
+        var data = wav(audio);
+        if (!data) {
+          return { ok: true, text: '' };
+        }
+        var body = new FormData();
+        body.append('audio', data);
+        return send(body);
+      }).then(function (data) {
+        if (data && data.redirect) {
+          window.location.href = data.redirect;
+        } else if (data && data.ok && data.text) {
+          area.value = join(area.value.trim(), data.text);
+          say('');
+          writing = false;
+          fill();
+        } else if (data && data.ok) {
+          say('nothing');
+        } else if (data && data.error && status) {
+          status.textContent = data.error;
+        } else {
+          say('failed');
+        }
+      }).catch(function () {
+        say('failed');
+      }).then(function () {
+        writing = false;
+        button.disabled = false;
+        if (context.close) {
+          context.close();
+        }
+      });
+    }
+
+    function record() {
+      var cancelled = false;
+      var finish = function () {
+        cancelled = true;
+        current = null;
+        listening(false);
+        say('');
+      };
+      // El contexto de audio se crea con la pulsación todavía reciente (Safari no lo arranca después).
+      var context = new AudioCtx();
+      current = { stop: finish, cancel: finish };
+      listening(true);
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        function release() {
+          stream.getTracks().forEach(function (track) {
+            track.stop();
+          });
+        }
+        if (cancelled) {
+          release();
+          context.close();
+          return;
+        }
+        var recorder = new window.MediaRecorder(stream);
+        var chunks = [];
+        var analyser = context.createAnalyser();
+        analyser.fftSize = 2048;
+        context.createMediaStreamSource(stream).connect(analyser);
+        if (context.resume) {
+          context.resume();
+        }
+        var samples = new Uint8Array(analyser.fftSize);
+        var started = Date.now();
+        var heardAt = 0;
+        var watch = 0;
+
+        function stop() {
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          }
+        }
+
+        recorder.ondataavailable = function (event) {
+          if (event.data && event.data.size) {
+            chunks.push(event.data);
+          }
+        };
+        recorder.onstop = function () {
+          window.clearInterval(watch);
+          release();
+          current = null;
+          listening(false);
+          if (cancelled) {
+            say('');
+            context.close();
+          } else {
+            write(context, new Blob(chunks, { type: recorder.mimeType }));
+          }
+        };
+        recorder.start();
+        current = {
+          stop: stop,
+          cancel: function () {
+            cancelled = true;
+            stop();
+          }
+        };
+        say('listening');
+        // Se para solo: tres segundos callado después de hablar, diez sin decir nada o al llegar al máximo.
+        watch = window.setInterval(function () {
+          analyser.getByteTimeDomainData(samples);
+          var sum = 0;
+          for (var i = 0; i < samples.length; i += 1) {
+            var level = (samples[i] - 128) / 128;
+            sum += level * level;
+          }
+          var now = Date.now();
+          if (Math.sqrt(sum / samples.length) > 0.015) {
+            heardAt = now;
+          }
+          if (now - started >= max || (heardAt ? now - heardAt > 3000 : now - started > 10000)) {
+            stop();
+          }
+        }, 150);
+      }).catch(function (error) {
+        if (context.close) {
+          context.close();
+        }
+        if (cancelled) {
+          return;
+        }
+        current = null;
+        listening(false);
+        say(error && /NotAllowed|Security|NotFound|NotReadable/.test(error.name) ? 'denied' : 'failed');
+      });
+    }
+
+    button.hidden = false;
+    reveal('[data-af-voice-note="browser"]', !!Recognition);
+    reveal('[data-af-voice-note="ai"]', canRecord);
+    window.addEventListener('pagehide', function () {
+      if (current) {
+        current.cancel();
+      }
+    });
+
+    function toggle() {
+      if (writing) {
+        return;
+      }
+      if (current) {
+        current.stop();
+      } else if (engine === 'browser') {
+        listen();
+      } else {
+        record();
+      }
+    }
+
+    // Se atiende en la bajada del clic, antes que checkout.js: si se está escuchando, «Rellenar» para la escucha (y al
+    // acabar se rellena solo), y mientras se escribe lo oído no hace nada.
+    box.addEventListener('click', function (event) {
+      if (pressed(event.target, 'data-af-voice-run')) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggle();
+      } else if (pressed(event.target, 'data-af-understand-run') && (current || writing)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (current) {
+          current.stop();
+        }
+      }
+    }, true);
+
+    // Rellenar los campos es cosa de checkout.js: se pulsa su botón.
+    function fill() {
+      var run = box.querySelector('[data-af-understand-run]');
+      if (run) {
+        run.click();
+      }
+    }
+
+    function reveal(selector, visible) {
+      Array.prototype.slice.call(box.querySelectorAll(selector)).forEach(function (node) {
+        node.hidden = !visible;
+      });
+    }
+
+    function pressed(node, attribute) {
+      while (node && node !== box) {
+        if (node.nodeType === 1 && node.hasAttribute(attribute)) {
+          return true;
+        }
+        node = node.parentNode;
+      }
+      return false;
+    }
+
+    function send(body) {
+      return fetch(url, {
+        method: 'POST',
+        body: body,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'fetch' }
+      }).then(function (response) {
+        return response.json().catch(function () {
+          return null;
+        });
+      });
+    }
+  }
+
+  var box = document.querySelector('[data-af-checkout] [data-af-understand][data-af-voice]');
+  if (box && window.fetch && typeof FormData !== 'undefined') {
+    dictation(box);
+  }
+})();

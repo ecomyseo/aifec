@@ -72,6 +72,17 @@ Una devolución parcial deja el cobro en «Devuelto en parte»; una total, en «
 
 El correo del estado se repite con «Volver a mandar el correo del estado». Para ver o soltar los correos de la tienda, abre «Sistema» → «Registro de correo» ([Correo](11-correo.md)).
 
+## Dictar los datos en la caja
+
+En «Rellénalo de una vez», el botón «Dictar» deja que el cliente diga sus datos en voz alta; al terminar, la caja rellena los campos y él los revisa. La escucha se para sola tras unos segundos de silencio, y como mucho dura un minuto. Hace falta que la tienda funcione con HTTPS y que el cliente permita el micrófono.
+
+Se gobierna en los ajustes de «Ventas», pestaña «General»:
+
+- **«Dictado por voz en la caja».** «Navegador, y la IA donde el navegador no sabe» (por defecto), «Solo el navegador» o «Apagado».
+- **«Dictados con IA al día».** El tope de la tienda; con 0 no se manda ninguna grabación.
+
+El navegador escribe gratis lo que oye (algunos mandan el sonido a su fabricante). Donde no puede, como en Firefox, la grabación se envía al nivel económico de la IA de la tienda, que tiene coste y exige el módulo de IA encendido con un proveedor que acepte audio. Cada dirección de red puede hacer diez dictados cada diez minutos. La tienda no guarda las grabaciones.
+
 ## Si algo no sale
 
 - **No llegó el correo de un cambio de estado.** Mira si el correo está retenido (aparece en el «Registro de correo» como «Retenido»).

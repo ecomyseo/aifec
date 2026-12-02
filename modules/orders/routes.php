@@ -56,6 +56,7 @@ return static function (Router $r, App $app): void {
     $r->group(['prefix' => $checkout, 'middleware' => ['csrf']], static function (Router $r): void {
         $r->post('/update', [CheckoutController::class, 'update'])->name('checkout.update');
         $r->post('/understand', [CheckoutController::class, 'understand'])->name('checkout.understand');
+        $r->post('/transcribe', [CheckoutController::class, 'transcribe'])->name('checkout.transcribe');
         $r->post('/place', [CheckoutController::class, 'place'])->name('checkout.place');
     });
 

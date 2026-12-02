@@ -259,6 +259,7 @@ final class TextReader
         if (strpos($text, '+') !== false && preg_match('/\s/u', $text) !== 1) {
             $text = str_replace('+', ' ', $text);
         }
+        $text = self::spokenEmail($text);
         $out = preg_replace('/(?<=\d)\.(?=\s*[ºª°])/u', '', $text);
         $text = is_string($out) ? $out : $text;
         $out = preg_replace('/\s*\(\s*(?:espa[nñ]a|spain|espanya)\s*\)/iu', '', $text);
@@ -272,6 +273,47 @@ final class TextReader
         $text = is_string($out) ? $out : $text;
 
         return rtrim($text, " .\t");
+    }
+
+    /**
+     * El correo tal como sale al dictarlo («ana punto ruiz arroba cliente punto test», «ana at cliente dot com») escrito como un
+     * correo, en minúsculas y sin tildes. Un correo ya escrito y una calle que lleve esas palabras se quedan como están.
+     */
+    private static function spokenEmail(string $text): string
+    {
+        if (preg_match('/@|\barroba\b|\bat\b.+\bdot\b/iu', $text) !== 1) {
+            return $text;
+        }
+        $part = '[\p{L}\p{N}]+(?:[._-][\p{L}\p{N}]+)*';
+        $local = $part . '(?:\s+(?:punto|dot|gui[oó]n\s+bajo|barra\s+baja|underscore|gui[oó]n)\s+' . $part . ')*';
+        $label = $part . '(?:\s+gui[oó]n\s+' . $part . ')*';
+        // Detrás del primer punto solo sigue otro si lo que viene es una terminación: «… punto es punto y aparte» no es del correo.
+        $more = '(?:(?:\.|\s+(?:punto|dot)\s+)(?:com|net|org|es|eu|uk|ar|mx|co|pe|br|ve|cl|ec|uy|info|shop|email|test)(?![\p{L}\p{N}]))*';
+        $spoken = '/(?<![\p{L}\p{N}._-])(' . $local . ')(?:\s+arroba\s+|\s*@\s*)(' . $label . '(?:\s+(?:punto|dot)\s+' . $label . ')?' . $more . ')/iu';
+        // En inglés «at» es una palabra corriente: solo cuenta delante de «algo dot com».
+        $english = '/(?<![\p{L}\p{N}._-])(?!(?:me|us|am|is|are|look)\s)(' . $local . ')\s+at\s+(' . $part . '(?:\s+dot\s+' . $part . ')*?\s+dot\s+(?:com|net|org|es)(?![\p{L}\p{N}])' . $more . ')/iu';
+        foreach ([$spoken, $english] as $pattern) {
+            $out = preg_replace_callback($pattern, static function (array $m): string {
+                // Sin un solo espacio ya era un correo escrito.
+                if (preg_match('/\s/u', $m[0]) !== 1) {
+                    return $m[0];
+                }
+                $email = self::joinSpoken($m[1]) . '@' . self::joinSpoken($m[2]);
+
+                return filter_var($email, FILTER_VALIDATE_EMAIL) !== false && preg_match('/\.[a-z]{2,}$/', $email) === 1 ? $email : $m[0];
+            }, $text);
+            $text = is_string($out) ? $out : $text;
+        }
+
+        return $text;
+    }
+
+    /** «Ana punto Ruiz guion bajo 3» → «ana.ruiz_3». */
+    private static function joinSpoken(string $piece): string
+    {
+        $piece = self::fold($piece);
+
+        return (string) preg_replace(['/\s+(?:punto|dot)\s+/u', '/\s+(?:guion\s+bajo|barra\s+baja|underscore)\s+/u', '/\s+guion\s+/u'], ['.', '_', '-'], $piece);
     }
 
     /**
