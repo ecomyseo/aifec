@@ -54,9 +54,8 @@ function seoAlternates(string $xml): array
 
 test('/sitemap.xml es un XML válido: un índice con una parte por cada tipo que tiene contenido', function (): void {
     $app = seoApp(['seo', 'catalog', 'cms', 'media']);
-    aifecProduct($app, ['name' => 'Silla', 'slug' => 'silla']);
-    aifecCategory($app, 'Muebles');
-    aifecBrand($app, 'Nórdica');
+    $muebles = aifecCategory($app, 'Muebles');
+    aifecProduct($app, ['name' => 'Silla', 'slug' => 'silla', 'categories' => [$muebles], 'brand_id' => aifecBrand($app, 'Nórdica')]);
     cmsInsertPage($app, ['title' => 'Quiénes somos']);
     cmsInsertPost($app, ['title' => 'Primera entrada']);
     $r = (new TestClient($app))->get('/sitemap.xml');
@@ -100,6 +99,39 @@ test('un borrador, un producto oculto y un contenido «no indexar» no salen en 
     same(['https://tienda.test/producto/publicado'], seoLocs($web->get('/sitemap-products-1.xml')->body));
     same(['https://tienda.test/', 'https://tienda.test/visible'], seoLocs($web->get('/sitemap-pages-1.xml')->body), 'portada y la única página visible e indexable');
     same(404, $web->get('/sitemap-posts-1.xml')->status, 'la única entrada es «no indexar»: no hay mapa');
+});
+
+test('una categoría o una marca sin productos que enseñar no sale en el mapa ni se indexa, y vuelve sola al tenerlos', function (): void {
+    $app = seoApp(['seo', 'catalog', 'media']);
+    $muebles = aifecCategory($app, 'Muebles');
+    $sillas = aifecCategory($app, 'Sillas', $muebles);
+    $mesas = aifecCategory($app, 'Mesas', $muebles);
+    $nordica = aifecBrand($app, 'Nórdica');
+    $vacia = aifecBrand($app, 'Vacía');
+    aifecProduct($app, ['name' => 'Silla', 'slug' => 'silla', 'categories' => [$sillas], 'brand_id' => $nordica]);
+    aifecProduct($app, ['name' => 'Borrador', 'slug' => 'borrador', 'status' => 'draft', 'categories' => [$mesas], 'brand_id' => $vacia]);
+    aifecProduct($app, ['name' => 'Oculto', 'slug' => 'oculto', 'visibility' => 'hidden', 'categories' => [$mesas], 'brand_id' => $vacia]);
+    $web = new TestClient($app);
+    same(['https://tienda.test/categoria/muebles', 'https://tienda.test/categoria/muebles/sillas'], seoLocs($web->get('/sitemap-categories-1.xml')->body), 'la madre sale por lo de su hija');
+    same(['https://tienda.test/marca/nordica'], seoLocs($web->get('/sitemap-brands-1.xml')->body));
+    contains('content="noindex, follow"', $web->get('/categoria/muebles/mesas')->body, 'la categoría vacía');
+    contains('content="noindex, follow"', $web->get('/marca/vacia')->body, 'la marca vacía');
+    notContains('noindex', $web->get('/categoria/muebles')->body, 'la madre se indexa');
+    notContains('noindex', $web->get('/marca/nordica')->body, 'la marca con productos se indexa');
+
+    aifecProduct($app, ['name' => 'Mesa', 'slug' => 'mesa', 'categories' => [$mesas], 'brand_id' => $vacia]);
+    $app->hooks()->fire('admin.resource.saved', 'products', 4);
+    check(in_array('https://tienda.test/categoria/muebles/mesas', seoLocs($web->get('/sitemap-categories-1.xml')->body), true), 'vuelve al mapa');
+    check(in_array('https://tienda.test/marca/vacia', seoLocs($web->get('/sitemap-brands-1.xml')->body), true), 'la marca también');
+});
+
+test('si la tienda no enseña lo agotado, una categoría con todo agotado tampoco sale en el mapa', function (): void {
+    $app = seoApp(['seo', 'catalog', 'media'], ['catalog.show_out_of_stock' => false]);
+    $hay = aifecCategory($app, 'Hay');
+    $agotada = aifecCategory($app, 'Agotada');
+    aifecProduct($app, ['name' => 'Silla', 'slug' => 'silla', 'categories' => [$hay]]);
+    aifecProduct($app, ['name' => 'Mesa', 'slug' => 'mesa', 'stock' => 0, 'categories' => [$agotada]]);
+    same(['https://tienda.test/categoria/hay'], seoLocs((new TestClient($app))->get('/sitemap-categories-1.xml')->body));
 });
 
 test('las páginas de contenido llamadas «Carrito», «Finalizar compra» o «Mi cuenta» no salen en el mapa: son privadas', function (): void {

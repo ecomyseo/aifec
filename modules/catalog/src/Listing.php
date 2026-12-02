@@ -295,6 +295,56 @@ final class Listing
         return implode(' AND ', $parts);
     }
 
+    /**
+     * Las categorías activas que enseñan algún producto en su página (suyo o de una rama que cuelga de ella).
+     *
+     * @return array<int,true> identificador => true
+     */
+    public function listedCategoryIds(): array
+    {
+        $params = [];
+        $sql = 'SELECT c.id, c.path FROM {categories} c WHERE c.active = 1 AND EXISTS (SELECT 1 FROM {product_categories} pc'
+            . ' JOIN {products} p ON p.id = pc.product_id WHERE pc.category_id = c.id AND ' . $this->listedSql($params) . ')';
+        $ids = [];
+        foreach ($this->app->db()->select($sql, $params) as $row) {
+            foreach (explode('/', Categories::pathOf($row)) as $id) {
+                $ids[(int) $id] = true;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Las marcas que enseñan algún producto en su página.
+     *
+     * @return array<int,true> identificador => true
+     */
+    public function listedBrandIds(): array
+    {
+        $params = [];
+        $sql = 'SELECT DISTINCT p.brand_id FROM {products} p WHERE p.brand_id IS NOT NULL AND ' . $this->listedSql($params);
+        $ids = [];
+        foreach ($this->app->db()->column($sql, $params) as $id) {
+            $ids[(int) $id] = true;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Lo que sale en la página de una categoría o de una marca sin filtros: lo mismo que where() sin nada pedido.
+     *
+     * @param array<int|string,mixed> $params
+     */
+    private function listedSql(array &$params): string
+    {
+        $sql = "p.status = 'published' AND (p.published_at IS NULL OR p.published_at <= ?) AND p.visibility IN ('everywhere', 'catalog')";
+        $params[] = $this->app->clock()->sql();
+
+        return $this->app->settings()->bool('catalog.show_out_of_stock', true) ? $sql : $sql . ' AND ' . $this->stockSql();
+    }
+
     /** Hay existencias para vender: sin control, con pedidos sin existencias o con unidades (en el producto o en una variante activa). */
     private function stockSql(): string
     {

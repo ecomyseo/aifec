@@ -164,6 +164,26 @@ final class Catalog
         return $this->listingService()->run($query);
     }
 
+    /**
+     * Las categorías cuya página enseña algún producto (propio o de sus subcategorías).
+     *
+     * @return array<int,true> identificador => true
+     */
+    public function listedCategoryIds(): array
+    {
+        return $this->listingService()->listedCategoryIds();
+    }
+
+    /**
+     * Las marcas cuya página enseña algún producto.
+     *
+     * @return array<int,true> identificador => true
+     */
+    public function listedBrandIds(): array
+    {
+        return $this->listingService()->listedBrandIds();
+    }
+
     // ------------------------------------------------------------------ categorías y marcas
 
     /**

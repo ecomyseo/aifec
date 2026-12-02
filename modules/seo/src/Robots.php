@@ -328,15 +328,13 @@ final class Robots
             $lines[] = $extra;
         }
         $lines[] = '';
-        // Para los robots de IA: la guía en texto de la tienda y el mapa de las versiones en texto («.md») de cada página.
+        // Para los robots de IA, la guía en texto de la tienda. El mapa de las versiones «.md» no se anuncia aquí: sus direcciones
+        // son «noindex» y un buscador gastaría en ellas el rastreo; los asistentes lo encuentran en llms.txt.
         $router = $app->router();
         if ($router->has('semantic.llms')) {
             $lines[] = '# Text (Markdown) version of every page: add .md to its address. Guide for AI assistants: ' . $app->url()->abs('/llms.txt', [], '');
         }
         $lines[] = 'Sitemap: ' . $app->url()->abs('/sitemap.xml', [], '');
-        if ($router->has('semantic.md_sitemap')) {
-            $lines[] = 'Sitemap: ' . $app->url()->abs('/sitemap-md.xml', [], '');
-        }
 
         return implode("\n", $lines) . "\n";
     }

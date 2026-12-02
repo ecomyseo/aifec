@@ -17,7 +17,8 @@ use Aifec\Kernel\App;
  * Los mapas del sitio: un índice (/sitemap.xml) y un mapa por tipo y por tramo de 1.000 contenidos
  * (/sitemap-products-1.xml). Se montan al vuelo con consultas paginadas, nunca cargando una tabla entera.
  *
- * Solo sale lo publicado y lo indexable: nada de borradores, de productos ocultos ni de contenidos marcados «no indexar».
+ * Solo sale lo publicado y lo indexable: nada de borradores, de productos ocultos, de contenidos marcados «no indexar» ni de
+ * categorías y marcas sin ningún producto que enseñar (vuelven solas en cuanto lo tienen).
  * Cada contenido sale en cada idioma en que tiene dirección, con las alternativas de idioma (xhtml:link).
  */
 final class Sitemap
@@ -30,6 +31,9 @@ final class Sitemap
 
     /** @var App */
     private $app;
+
+    /** @var array<string,array<int,array<string,mixed>>> Las categorías y las marcas del mapa, leídas una vez. */
+    private $listed = [];
 
     public function __construct(App $app)
     {
@@ -116,9 +120,8 @@ final class Sitemap
             case 'products':
                 return $this->app->has('catalog') ? (int) $db->value("SELECT COUNT(*) FROM {products} WHERE status = 'published' AND visibility <> 'hidden'") : 0;
             case 'categories':
-                return $this->app->has('catalog') ? (int) $db->value('SELECT COUNT(*) FROM {categories} WHERE active = 1') : 0;
             case 'brands':
-                return $this->app->has('catalog') ? (int) $db->value('SELECT COUNT(*) FROM {brands} WHERE active = 1') : 0;
+                return count($this->listed($type));
         }
 
         return 0;
@@ -163,12 +166,37 @@ final class Sitemap
                     ? $db->select("SELECT id, updated_at FROM {products} WHERE status = 'published' AND visibility <> 'hidden'" . $tail, [$limit, $offset])
                     : [];
             case 'categories':
-                return $this->app->has('catalog') ? $db->select('SELECT id, updated_at FROM {categories} WHERE active = 1' . $tail, [$limit, $offset]) : [];
             case 'brands':
-                return $this->app->has('catalog') ? $db->select('SELECT id, updated_at FROM {brands} WHERE active = 1' . $tail, [$limit, $offset]) : [];
+                return array_slice($this->listed($type), $offset, $limit);
         }
 
         return [];
+    }
+
+    /**
+     * Las categorías o las marcas activas cuya página enseña algún producto, por orden de identificador.
+     *
+     * @return array<int,array<string,mixed>> id, updated_at
+     */
+    private function listed(string $type): array
+    {
+        if (!$this->app->has('catalog')) {
+            return [];
+        }
+        if (!isset($this->listed[$type])) {
+            /** @var \Aifec\Modules\Catalog\Catalog $catalog */
+            $catalog = $this->app->service('catalog');
+            $ids = $type === 'categories' ? $catalog->listedCategoryIds() : $catalog->listedBrandIds();
+            $table = $type === 'categories' ? '{categories}' : '{brands}';
+            $this->listed[$type] = [];
+            foreach ($this->app->db()->select('SELECT id, updated_at FROM ' . $table . ' WHERE active = 1 ORDER BY id') as $row) {
+                if (isset($ids[(int) $row['id']])) {
+                    $this->listed[$type][] = $row;
+                }
+            }
+        }
+
+        return $this->listed[$type];
     }
 
     /**

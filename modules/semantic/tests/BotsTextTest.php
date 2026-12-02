@@ -206,13 +206,13 @@ test('la copia de la caché de página va separada por clase de robot: ni el tex
     same($key(BOTSTEXT_AGENTS['GPTBot'][0]), $key(BOTSTEXT_AGENTS['ClaudeBot'][0]), 'dos robots de la misma clase comparten copia');
 });
 
-test('el robots.txt anuncia las versiones en texto y su mapa, y el mapa y el llms.txt las listan sin el carrito ni la cuenta', function (): void {
+test('el robots.txt anuncia las versiones en texto sin dar su mapa a los buscadores, y el mapa y el llms.txt las listan sin el carrito ni la cuenta', function (): void {
     $app = botsTextShop([], ['semantic', 'catalog', 'media', 'cms', 'seo', 'orders']);
     aifecCategory($app, 'Muebles');
     $web = new TestClient($app);
     $robots = $web->get('/robots.txt')->body;
     contains('Sitemap: https://tienda.test/sitemap.xml', $robots);
-    contains('Sitemap: https://tienda.test/sitemap-md.xml', $robots, 'el mapa de versiones en texto');
+    notContains('sitemap-md.xml', $robots, 'sus direcciones son «noindex»: no se ofrecen a los buscadores');
     contains('https://tienda.test/llms.txt', $robots, 'la guía para asistentes en un comentario');
 
     $map = $web->get('/sitemap-md.xml');

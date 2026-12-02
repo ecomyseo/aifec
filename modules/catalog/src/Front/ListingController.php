@@ -25,6 +25,7 @@ use Aifec\Util\Str;
  *
  * Qué se indexa: la primera página y las siguientes sin filtros ni orden distinto (cada una con su canónica). Una vista filtrada
  * u ordenada de otra manera lleva «noindex, follow» y su canónica apunta a la dirección sin filtros; la búsqueda no se indexa.
+ * Una categoría o una marca sin ningún producto que enseñar tampoco, hasta que lo tenga.
  */
 final class ListingController
 {
@@ -203,7 +204,7 @@ final class ListingController
                 ? \Aifec\Util\Str::limit($plain, 155)
                 : t('{name}: {count} products at {shop}. Compare prices and options and buy online.', ['name' => (string) $ctx['title'], 'count' => (int) $result['total'], 'shop' => $app->settings()->str('store.name', 'AIFEC')]);
         }
-        $robots = $filtered || $ctx['kind'] === 'search' ? 'noindex, follow' : '';
+        $robots = $filtered || $ctx['kind'] === 'search' || (int) $result['total'] === 0 ? 'noindex, follow' : '';
         $canonical = $app->url()->origin() . $query->url($base, $query->page, $filtered);
 
         $page = [
