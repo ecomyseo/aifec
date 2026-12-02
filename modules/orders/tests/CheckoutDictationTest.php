@@ -83,6 +83,7 @@ test('dictado: con la IA disponible la caja trae el botón escondido, sus avisos
     check(frontNode($page->body, '//button[@type="button"][@data-af-voice-clear][@hidden]') !== null, 'hay «Limpiar», escondido hasta que hay algo que borrar');
     check(frontNode($page->body, '//div[@data-af-voice-meter][@hidden]//span[@data-af-voice-level]') !== null, 'hay medidor de volumen');
     contains('>Limpiar<', $page->body);
+    contains('Comprueba si el teclado de tu teléfono tiene la opción de transcribir y utiliza ese icono.', $page->body);
     contains('>Dictar<', $page->body);
     contains('data-af-voice-stop="Parar"', $page->body);
     check(frontNode($page->body, '//p[@data-af-voice-note="browser"][@hidden]') !== null);

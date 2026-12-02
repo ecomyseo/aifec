@@ -127,6 +127,7 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                     <p class="af-small af-muted af-co-voice-note" data-af-voice-note="ai" hidden><?= e(t('If your browser cannot write it down, the recording is sent to an artificial intelligence service that does. We do not keep it.')) ?></p>
 <?php endif; ?>
 <?php endif; ?>
+                    <p class="af-hint af-co-keyboard"><strong><?= e(t('Check whether your phone keyboard has a transcription option and use that icon.')) ?></strong></p>
                 </div>
 <?php if ($af_needs) : ?>
 <?php if ($c['addresses'] !== []) : ?>

@@ -750,6 +750,7 @@ return [
     'What to say: name and surname and e-mail.' => 'Qué dictar: nombre y apellidos y correo.',
     'What to say: name and surname.' => 'Qué dictar: nombre y apellidos.',
     'For example: “Ana Ruiz, ana@cliente.test”.' => 'Por ejemplo: «Ana Ruiz, ana@cliente.test».',
+    'Check whether your phone keyboard has a transcription option and use that icon.' => 'Comprueba si el teclado de tu teléfono tiene la opción de transcribir y utiliza ese icono.',
     'The invoice goes to another name or address' => 'La factura va a otro nombre o dirección',
     'Estimated shipping' => 'Envío estimado',
     'Total without shipping' => 'Total sin envío',
