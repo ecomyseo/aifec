@@ -12,7 +12,8 @@
                     {"type": "column", "children": [
                         {"type": "heading", "attrs": {"level": 1, "html": "Los agentes ya están comprando. <em>Tú solo decides</em> si dejas que lo hagan."}},
                         {"type": "paragraph", "attrs": {"html": "AI First E-commerce — la primera tienda que entienden las personas y las máquinas."}},
-                        {"type": "buttons", "attrs": {"items": [{"text": "Probar con un agente", "href": "#pruebalo", "variant": "fill"}, {"text": "Ver las demos", "href": "/demos", "variant": "outline"}]}}
+                        {"type": "buttons", "attrs": {"items": [{"text": "Probar con un agente", "href": "#pruebalo", "variant": "fill"}, {"text": "Ver las demos", "href": "/demos", "variant": "outline"}]}},
+                        {"type": "paragraph", "attrs": {"html": "<strong>Software libre y gratuito</strong>, licencia GNU AGPL v3 con términos adicionales. <a href=\"/precio-y-licencia\">Precios y licencia</a>."}}
                     ]},
                     {"type": "column", "children": [
                         {"type": "table", "attrs": {"head": [["Hora", "Lo que hizo el agente", "La tienda"]], "rows": [["13:35", "Abre la tienda y pide un carrito", "hecho"], ["13:35", "Añade el mueble auxiliar Nambroca", "90,00 €"], ["13:36", "Guarda los datos del comprador", "hecho"], ["13:36", "Elige el envío estándar", "4,90 €"], ["13:36", "Elige pagar contra reembolso", "hecho"], ["13:36", "Revisa el pedido", "94,90 €"], ["13:37", "La persona le da su código", "pedido 2026-000043"]], "caption": "Una compra real en esta tienda: la hizo ChatGPT el 15 de noviembre de 2026, solo abriendo direcciones. La tienda envió un código a la persona y el pedido no se hizo hasta que ella se lo dio."}}
@@ -361,7 +362,7 @@
             {"type": "heading", "attrs": {"level": 2, "html": "En resumen", "anchor": "resumen"}},
             {"type": "table", "attrs": {"head": [["Dato", "Valor"]], "rows": [["Tienda de destino", "<a href=\"https://deportetotal.es/\">https://deportetotal.es/</a>"], ["Trabajo", "Migración de una tienda existente a AIFEC"], ["Plazo", "Menos de 24 horas, de principio a fin"], ["Fecha", "Diciembre de 2026"], ["Realizado por", "Ecom Experts, autor de AIFEC"]]}},
             {"type": "heading", "attrs": {"level": 2, "html": "Qué se traspasó", "anchor": "datos"}},
-            {"type": "list", "attrs": {"ordered": false, "items": [{"html": "El catálogo completo: productos, categorías, marcas, precios y fotos."}, {"html": "La configuración de los pagos con Redsys (tarjeta) y Bizum."}, {"html": "Los clientes no se traspasaron."}]}},
+            {"type": "list", "attrs": {"ordered": false, "items": [{"html": "El catálogo completo: productos, categorías, marcas, precios y fotos."}, {"html": "La configuración de los pagos con Redsys (tarjeta) y Bizum."}, {"html": "Por decisión de la tienda se traspasaron el catálogo y la configuración de pagos; los clientes se dejaron fuera a propósito."}]}},
             {"type": "paragraph", "attrs": {"html": "El 2 de diciembre de 2026 la tienda publicaba más de 2.500 productos, 486 categorías y 140 marcas."}},
             {"type": "heading", "attrs": {"level": 2, "html": "Un tema nuevo", "anchor": "tema"}},
             {"type": "paragraph", "attrs": {"html": "La tienda estrena un tema propio: primero se preparó una maqueta de una tienda de deporte y sobre ella se montó el tema, dentro del mismo plazo."}},
