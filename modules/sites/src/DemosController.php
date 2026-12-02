@@ -23,6 +23,12 @@ use Aifec\Kernel\Response;
  */
 final class DemosController
 {
+    /**
+     * El manual del administrador que enseña la página de demos: se deja a mano en la carpeta de datos del sitio maestro, así
+     * no engorda el paquete de instalación y una actualización no se lo lleva. Sin el fichero, la página no lo anuncia.
+     */
+    public const MANUAL = 'manuals/manual-admin.pdf';
+
     /** @var App */
     private $app;
 
@@ -85,7 +91,24 @@ final class DemosController
             ],
             'demos' => $cards,
             'showPanel' => $showPanel,
+            'manual' => is_file($this->app->site()->path(self::MANUAL)) ? $this->app->url()->to('/demo-manual') : '',
         ])->cacheable(600, ['sites']);
+    }
+
+    /**
+     * GET /demo-manual: el manual en PDF, para leerlo en el navegador o, con ?download=1, para guardarlo.
+     *
+     * @param array<string,string> $params
+     */
+    public function manual(Request $request, array $params): Response
+    {
+        $file = $this->app->site()->path(self::MANUAL);
+        if (!is_file($file)) {
+            throw HttpError::notFound();
+        }
+        $inline = (string) $request->get('download', '') !== '1';
+
+        return Response::file($file, 'AIFEC-manual-administrador.pdf', 'application/pdf', $inline)->header('Cache-Control', 'public, max-age=3600');
     }
 
     /**

@@ -75,6 +75,27 @@ test('apuntar otra vez cambia el nombre; junto a una de paquete, cada tarjeta co
     same(2, substr_count($body, 'data-demo="'), 'dos tarjetas');
 });
 
+test('el manual del administrador solo se anuncia si el maestro tiene el PDF, y se puede ver y descargar', function (): void {
+    $w = aifecSitesFresh();
+    check(strpos(aifecSitesFront($w, '/demos')->body, 'data-manual') === false, 'sin fichero no se anuncia');
+    same(404, aifecSitesFront($w, '/demo-manual')->status);
+
+    $file = $w['master']->site()->path('manuals', true) . '/manual-admin.pdf';
+    file_put_contents($file, '%PDF-1.4 prueba');
+    $w['master']->invalidate(['sites']);
+
+    $body = aifecSitesFront($w, '/demos')->body;
+    contains('data-manual', $body);
+    contains('href="/demo-manual"', $body);
+    contains('href="/demo-manual?download=1"', $body);
+
+    $read = aifecSitesFront($w, '/demo-manual');
+    same(200, $read->status);
+    same('application/pdf', $read->headers['Content-Type']);
+    contains('inline;', $read->headers['Content-Disposition']);
+    contains('attachment;', aifecSitesFront($w, '/demo-manual?download=1')->headers['Content-Disposition']);
+});
+
 test('no se apunta el sitio maestro, ni un sitio que no es de muestra, ni uno que no existe, ni una demostración de paquete', function (): void {
     $w = aifecSitesFresh();
     $w['demos']->create(['package' => 'minimo', 'slug' => 'hogar']);

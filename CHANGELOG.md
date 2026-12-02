@@ -1,5 +1,10 @@
 # Sin publicar
 
+## Demostraciones
+
+- La página pública de demostraciones enseña el manual del administrador en PDF, para leerlo o descargarlo, cuando el sitio maestro lo tiene en `manuals/manual-admin.pdf` de su carpeta de datos.
+- El reinicio nocturno de las demostraciones fallaba en servidores MariaDB que cortan pronto las conexiones sin consultas («MySQL server has gone away»): cada conexión pide ahora al menos 600 s de espera.
+
 ## Temas por separado
 
 - El paquete de instalación lleva solo el tema `base`; cada tema extra va en su propio ZIP y se instala desde «Diseño» → «Temas» → «Subir un tema» o con `php aifec theme:install`. `php aifec theme:pack <tema>` genera el ZIP. La subida comprueba rutas, tipos de fichero y validador, no sobrescribe un tema existente y no lo activa. Las tiendas ya instaladas conservan sus temas.

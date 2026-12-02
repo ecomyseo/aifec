@@ -96,6 +96,10 @@ $ php aifec jobs:run sites.reset_demos
 Task sites.reset_demos finished: Reset 1 demo(s)
 ```
 
+## El manual del administrador en la página de demos
+
+Deja el PDF en `manuals/manual-admin.pdf`, dentro de la carpeta de datos del sitio maestro (por ejemplo `data/main/manuals/manual-admin.pdf`). La página de demos muestra entonces «Ver el manual» y «Descargar el PDF»; sin el fichero no aparece nada. No viaja en el paquete de instalación y una actualización no lo toca. La página se guarda en caché: tras subir o quitar el fichero, vacía la caché.
+
 ## Qué está limitado en una demostración
 
 El sistema lo aplica al construirla y lo comprueba al final:

@@ -10,6 +10,7 @@
  * @var array<int,array<string,mixed>> $demos una por demostración: name, sector, description, preview, shop_url, panel, admin_url, email, password
  *                                           (los tres últimos, vacíos si el maestro no enseña el acceso al panel)
  * @var bool $showPanel el maestro enseña el acceso al panel de las demostraciones (ajuste sites.demos_show_panel)
+ * @var string $manual dirección del manual del administrador en PDF; vacía si el maestro no tiene ninguno
  */
 
 $this->layout('layout', ['page' => $page]);
@@ -20,6 +21,16 @@ $this->layout('layout', ['page' => $page]);
     <div class="af-alert af-alert-info">
         <?= e(t('The demos are reset every night. Nothing is charged and no email or order leaves them: everything you do here is for testing.')) ?>
     </div>
+    <?php if ($manual !== '') : ?>
+        <div class="af-alert" data-manual>
+            <h2><?= e(t('Administrator manual')) ?></h2>
+            <p><?= e(t('How to run a shop from its panel, step by step and with screenshots. PDF in Spanish.')) ?></p>
+            <div class="af-row">
+                <a class="af-btn af-btn-primary" href="<?= e($manual) ?>" target="_blank" rel="noopener"><?= e(t('Read the manual')) ?></a>
+                <a class="af-btn" href="<?= e($manual . '?download=1') ?>"><?= e(t('Download the PDF')) ?></a>
+            </div>
+        </div>
+    <?php endif; ?>
     <?php if ($demos === []) : ?>
         <div class="af-empty"><h2><?= e(t('There are no demos yet')) ?></h2><p><?= e(t('Come back soon.')) ?></p></div>
     <?php else : ?>

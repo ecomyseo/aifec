@@ -20,8 +20,9 @@ return static function (Router $r, App $app): void {
         return;
     }
 
-    // Lo público: la lista de demostraciones y la captura de portada de cada paquete.
+    // Lo público: la lista de demostraciones, el manual del administrador y la captura de portada de cada paquete.
     $r->get('/demos', [DemosController::class, 'show'])->name('demos');
+    $r->get('/demo-manual', [DemosController::class, 'manual'])->name('demos.manual');
     $r->get('/demo-preview/{package:[a-z0-9-]+}', [DemosController::class, 'preview'])->name('demos.preview');
 
     $r->group(['prefix' => '/admin/sites', 'middleware' => ['admin']], static function (Router $r): void {
