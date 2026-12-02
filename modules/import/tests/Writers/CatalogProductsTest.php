@@ -147,6 +147,17 @@ test('un producto editado aquí después de traerlo choca y no se toca; overwrit
     same(7000, (int) wrValue($app, 'SELECT weight FROM {products} WHERE id = ?', [$id]));
 });
 
+test('con import.keep_names, volver a importar no cambia el nombre, el título para buscadores ni la dirección', function (): void {
+    list($app, $ctx, $writer) = wrProductSite(['import.keep_names' => true]);
+    $id = (int) $writer->write(wrProduct(), $ctx)['id'];
+    $url = aifecCatalog($app)->product($id, 'es')['url'];
+
+    $newer = wrProduct(['name' => ['es' => 'Mesa de roble'], 'slug' => ['es' => 'mesa-de-roble'], 'meta_title' => ['es' => 'Otro título'], 'weight' => 7000]);
+    same(TypeWriter::UPDATED, $writer->write($newer, writersContext($app, ['overwrite_local' => true]))['result']);
+    $p = aifecCatalog($app)->product($id, 'es');
+    same(['Mesa auxiliar de roble', 'Mesa auxiliar de roble macizo', $url, 7000], [$p['name'], $p['seo']['title'], $p['url'], $p['weight']]);
+});
+
 test('precios: sin impuestos en el origen y con impuestos aquí (82,64 son 99,99), con y con, y con impuestos aquí sin ellos', function (): void {
     list($app, $ctx, $writer) = wrProductSite();
     $net = (int) $writer->write(wrSimple(['price' => 8264, 'price_includes_tax' => false]), $ctx)['id'];

@@ -24,6 +24,8 @@ return [
     'Bring the images' => 'Traer las imágenes',
     'Overwrite what was edited here' => 'Sobrescribir lo editado aquí',
     'Off: a record changed here after being brought is left alone.' => 'Apagado: un registro cambiado aquí después de traerlo se deja como está.',
+    'Keep the product names here' => 'Conservar aquí los nombres de producto',
+    'On: importing again never changes the name, search title or address of a product that is already here.' => 'Encendido: volver a importar nunca cambia el nombre, el título para buscadores ni la dirección de un producto que ya está aquí.',
     'Records per batch' => 'Registros por tanda',
     'Seconds per batch' => 'Segundos por tanda',
     'Lower it on a slow server.' => 'Bájalo en un servidor lento.',

@@ -130,7 +130,9 @@ final class ProductsWriter extends WriterBase
             $localId = (int) $row['id'];
             $db->update('products', $data, ['id' => $localId]);
         }
-        $this->saveTexts($localId, $record, $names, $ctx);
+        // «import.keep_names»: el nombre, el título para buscadores y la dirección de un producto que ya está aquí no cambian.
+        $keep = $row !== null && $this->app->settings()->bool('import.keep_names', false);
+        $this->saveTexts($localId, $record, $names, $ctx, $keep);
         $this->saveCategories($localId, $record, $ctx);
         $this->saveTags($localId, $record, $ctx);
         $byIndex = $this->saveImages($localId, $record, $ctx, $id);
@@ -140,7 +142,7 @@ final class ProductsWriter extends WriterBase
             $this->stockMove($localId, 0, $row !== null ? (int) $row['stock'] : 0, $stock);
         }
         $this->saveFiles($localId, $record, $ctx);
-        $this->saveAddresses($localId, $record, $names, $ctx);
+        $this->saveAddresses($localId, $record, $names, $ctx, $keep);
         $this->finish($localId, $id, $record, $ctx);
 
         return $this->result($row === null ? self::CREATED : $action, $localId);
@@ -416,7 +418,7 @@ final class ProductsWriter extends WriterBase
      * @param array<string,mixed>  $record
      * @param array<string,string> $names
      */
-    private function saveTexts(int $productId, array $record, array $names, WriteContext $ctx): void
+    private function saveTexts(int $productId, array $record, array $names, WriteContext $ctx, bool $keep): void
     {
         $db = $this->db();
         $summary = $this->texts(isset($record['summary']) && is_array($record['summary']) ? $record['summary'] : [], $ctx);
@@ -434,6 +436,9 @@ final class ProductsWriter extends WriterBase
             if ($db->find('product_i18n', ['product_id' => $productId, 'lang' => $lang]) === null) {
                 $db->insert('product_i18n', $text + ['product_id' => $productId, 'lang' => $lang]);
             } else {
+                if ($keep) {
+                    unset($text['name'], $text['meta_title']);
+                }
                 $db->update('product_i18n', $text, ['product_id' => $productId, 'lang' => $lang]);
             }
         }
@@ -445,11 +450,14 @@ final class ProductsWriter extends WriterBase
      * @param array<string,mixed>  $record
      * @param array<string,string> $names
      */
-    private function saveAddresses(int $productId, array $record, array $names, WriteContext $ctx): void
+    private function saveAddresses(int $productId, array $record, array $names, WriteContext $ctx, bool $keep): void
     {
         $prefix = TaxonomySlugs::prefix($this->app, 'product');
         $slugs = $this->texts(isset($record['slug']) && is_array($record['slug']) ? $record['slug'] : [], $ctx);
         foreach ($names as $lang => $name) {
+            if ($keep && $this->app->slugs()->path('product', $productId, $lang) !== null) {
+                continue;
+            }
             $segment = TaxonomySlugs::make(isset($slugs[$lang]) && $slugs[$lang] !== '' ? $slugs[$lang] : $name, 'product-' . $productId);
             $this->app->slugs()->set('product', $productId, $lang, $prefix . '/' . $segment);
         }
