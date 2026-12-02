@@ -10,6 +10,7 @@
             {"type": "page", "ref": "precio-y-licencia", "label": "Precios"},
             {"type": "url", "url": "/docs", "label": "Documentación"},
             {"type": "page", "ref": "para-desarrolladores", "label": "Desarrolladores"},
+            {"type": "page", "ref": "quienes-somos", "label": "Quiénes somos"},
             {"type": "page", "ref": "contacto", "label": "Contacto"}
         ]
     },
@@ -23,6 +24,7 @@
             {"type": "url", "url": "/docs", "label": "Documentación"},
             {"type": "page", "ref": "predicciones", "label": "Predicciones 2026–2030"},
             {"type": "page", "ref": "precio-y-licencia", "label": "Precio y licencia"},
+            {"type": "page", "ref": "caso-deportetotal", "label": "Caso real: deportetotal.es"},
             {"type": "page", "ref": "contacto", "label": "Contacto"}
         ]
     },

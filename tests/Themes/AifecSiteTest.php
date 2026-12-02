@@ -521,16 +521,16 @@ test('el paquete se aplica dos veces sin repetir nada, y el aviso legal que el s
     $app->slugs()->set('page', $legal, 'es', 'aviso-legal');
     $package = Package::load(Autoload::root() . '/demos', 'aifec-sitio', Autoload::root());
     $first = (new ContentApply($app, $package))->run([], false);
-    same(12, $first['counts']['pages']);
-    same(11, $first['counts']['created'], 'once páginas nuevas: la del aviso legal ya existía');
+    same(13, $first['counts']['pages']);
+    same(12, $first['counts']['created'], 'doce páginas nuevas: la del aviso legal ya existía');
     // 14/11/2026, decisión del usuario: las páginas legales de todas las tiendas usan siempre los datos de empresa de Ajustes.
-    same('update', $first['pages'][7]['action'], 'el aviso legal que ya tenía el sitio se rehace con el generador');
+    same('update', $first['pages'][8]['action'], 'el aviso legal que ya tenía el sitio se rehace con el generador');
     same('Aviso legal', (string) $db->value('SELECT title FROM {page_i18n} WHERE page_id = ?', [$legal]));
     contains('"type":"company"', (string) $db->value('SELECT blocks FROM {page_i18n} WHERE page_id = ?', [$legal]));
     contains('Texto legal real', (string) $db->value("SELECT data FROM {revisions} WHERE entity = 'page' AND entity_id = ? ORDER BY id", [$legal]), 'el texto de antes queda en sus versiones');
     same($legal, (int) ($app->settings()->arr('cms.legal')['legal-notice'] ?? 0), 'y queda apuntado como el aviso legal');
     $counts = [(int) $db->value('SELECT COUNT(*) FROM {pages}'), (int) $db->value('SELECT COUNT(*) FROM {page_i18n}'), (int) $db->value('SELECT COUNT(*) FROM {menus}'), (int) $db->value('SELECT COUNT(*) FROM {menu_items}')];
-    same([12, 12, 3, 18], $counts);
+    same([13, 13, 3, 20], $counts);
     $second = (new ContentApply($app, $package))->run([], false);
     same(0, $second['counts']['created']);
     same(0, $second['counts']['updated']);

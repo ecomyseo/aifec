@@ -311,6 +311,7 @@
             {"type": "heading", "attrs": {"level": 2, "html": "Con un técnico por horas (orientativo)", "anchor": "tecnico"}},
             {"type": "table", "attrs": {"head": [["Trabajo", "Horas estimadas", "Precio sin IVA"]], "rows": [["Tienda nueva: instalar y configurar", "11–21 h", "275–1.575 €"], ["Tienda con migración", "19–45 h", "475–3.375 €"]]}},
             {"type": "paragraph", "attrs": {"html": "Estimación calculada con tarifas de 25 a 75 € la hora. El alojamiento y el dominio se pagan aparte a tu empresa de hospedaje."}},
+            {"type": "paragraph", "attrs": {"html": "<strong>Caso real:</strong> <a href=\"/caso-deportetotal\">deportetotal.es, una tienda migrada a AIFEC en menos de 24 horas</a>."}},
             {"type": "buttons", "attrs": {"items": [{"text": "Pedir presupuesto", "href": "/contacto", "variant": "fill"}, {"text": "Descargar AIFEC", "href": "https://github.com/ecomyseo/aifec/releases/latest", "variant": "outline"}]}},
             {"type": "heading", "attrs": {"level": 2, "html": "El programa: libre y gratuito", "anchor": "licencia"}},
             {"type": "paragraph", "attrs": {"html": "<strong>AIFEC es software libre y gratuito.</strong> Se distribuye con la licencia GNU AGPL v3 con términos adicionales. Puedes usarlo en tu tienda, estudiarlo, cambiarlo y compartirlo. No cobramos cuota ni comisión por tus ventas."}},
@@ -347,6 +348,29 @@
             {"type": "heading", "attrs": {"level": 2, "html": "Contacto", "anchor": "contacto"}},
             {"type": "paragraph", "attrs": {"html": "Ecom Experts · <a href=\"/contacto\">formulario de contacto</a>."}},
             {"type": "buttons", "attrs": {"items": [{"text": "Ver precios", "href": "/precio-y-licencia", "variant": "fill"}, {"text": "Código en GitHub", "href": "https://github.com/ecomyseo/aifec", "variant": "outline"}]}}
+        ]
+    },
+    {
+        "code": "caso-deportetotal",
+        "title": "Caso real: una tienda migrada en menos de 24 horas",
+        "excerpt": "deportetotal.es se migró a AIFEC en menos de 24 horas: catálogo completo, pagos y un tema nuevo.",
+        "meta_title": "Caso real: tienda migrada a AIFEC en menos de 24 horas",
+        "meta_description": "deportetotal.es se migró a AIFEC en menos de 24 horas: catálogo completo, pagos con Redsys y Bizum y un tema nuevo.",
+        "blocks": [
+            {"type": "paragraph", "attrs": {"html": "<strong><a href=\"https://deportetotal.es/\">deportetotal.es</a> es una tienda en línea de deporte que funciona con AIFEC.</strong> Se migró desde su tienda anterior en menos de 24 horas, con el traspaso de datos y la creación de un tema nuevo incluidos."}},
+            {"type": "heading", "attrs": {"level": 2, "html": "En resumen", "anchor": "resumen"}},
+            {"type": "table", "attrs": {"head": [["Dato", "Valor"]], "rows": [["Tienda de destino", "<a href=\"https://deportetotal.es/\">https://deportetotal.es/</a>"], ["Trabajo", "Migración de una tienda existente a AIFEC"], ["Plazo", "Menos de 24 horas, de principio a fin"], ["Fecha", "Diciembre de 2026"], ["Realizado por", "Ecom Experts, autor de AIFEC"]]}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Qué se traspasó", "anchor": "datos"}},
+            {"type": "list", "attrs": {"ordered": false, "items": [{"html": "El catálogo completo: productos, categorías, marcas, precios y fotos."}, {"html": "La configuración de los pagos con Redsys (tarjeta) y Bizum."}, {"html": "Los clientes no se traspasaron."}]}},
+            {"type": "paragraph", "attrs": {"html": "El 2 de diciembre de 2026 la tienda publicaba más de 2.500 productos, 486 categorías y 140 marcas."}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Un tema nuevo", "anchor": "tema"}},
+            {"type": "paragraph", "attrs": {"html": "La tienda estrena un tema propio: primero se preparó una maqueta de una tienda de deporte y sobre ella se montó el tema, dentro del mismo plazo."}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Cómo la ven los asistentes de IA", "anchor": "asistentes"}},
+            {"type": "paragraph", "attrs": {"html": "Desde el primer día la tienda ofrece su catálogo a las personas y a los programas. Se puede comprobar en la propia tienda:"}},
+            {"type": "list", "attrs": {"ordered": false, "items": [{"html": "<a href=\"https://deportetotal.es/llms.txt\">llms.txt</a>, la presentación de la tienda para asistentes."}, {"html": "<a href=\"https://deportetotal.es/.well-known/aifec.json\">aifec.json</a>, la ficha con sus puertas de entrada."}, {"html": "<a href=\"https://deportetotal.es/feeds/products.json\">Feed de productos</a>."}, {"html": "<a href=\"https://deportetotal.es/api/openapi.json\">API de compra (OpenAPI)</a>."}, {"html": "Servidor MCP en https://deportetotal.es/mcp, para buscar, llenar el carrito y preparar el pedido. La persona confirma y paga."}]}},
+            {"type": "heading", "attrs": {"level": 2, "html": "Si quieres lo mismo", "anchor": "presupuesto"}},
+            {"type": "paragraph", "attrs": {"html": "Es un caso concreto: el plazo de otra tienda depende de su catálogo, de la plataforma de la que viene y del diseño que pida. Los importes están en <a href=\"/precio-y-licencia\">precios y licencia</a>."}},
+            {"type": "buttons", "attrs": {"items": [{"text": "Pedir presupuesto", "href": "/contacto", "variant": "fill"}, {"text": "Ver precios", "href": "/precio-y-licencia", "variant": "outline"}, {"text": "Visitar deportetotal.es", "href": "https://deportetotal.es/", "variant": "outline"}]}}
         ]
     },
     {
