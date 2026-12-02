@@ -22,6 +22,7 @@ use Aifec\Ai\OpenAiCompatProvider;
 use Aifec\Http\FakeHttpClient;
 use Aifec\Http\HttpResponse;
 use Aifec\Kernel\App;
+use Aifec\Modules\Orders\Checkout\SpokenNumbers;
 use Aifec\Modules\Orders\Checkout\TextReader;
 
 require_once __DIR__ . '/FrontKit.php';
@@ -255,4 +256,74 @@ test('el correo dictado de viva voz se escribe como un correo', function (): voi
     same('ana@cliente.test', $street['email']);
     $full = TextReader::read('Ana Ruiz, calle Mayor 1, 28013 Madrid, 999000001, ana punto ruiz arroba cliente punto test', [], true)['fields'];
     same(['ana.ruiz@cliente.test', 'Ana', 'Calle Mayor 1', 'Madrid', '999000001'], [$full['email'], $full['first_name'], $full['line1'], $full['city'], $full['phone']]);
+});
+
+test('los números dictados en palabras se leen como número de calle, piso, código postal y teléfono', function (): void {
+    $read = static function (string $text): array {
+        return TextReader::read($text, [], true)['fields'];
+    };
+    $full = $read('Ana Ruiz conde de Ejemplo cinco cuatro seis ocho cero cero Játiva Valencia nueve nueve nueve siete nueve once 98');
+    same(['Ana', 'Ruiz', 'Conde de Ejemplo 5', '46800', 'Játiva', '46', '999791198'], [$full['first_name'], $full['last_name'], $full['line1'], $full['postcode'], $full['city'], $full['region'], $full['phone']]);
+
+    $floor = $read('Conde de Ejemplo número cinco segundo cuarta cuarenta y seis ochocientos Játiva Valencia 999 79 11 98');
+    same(['Conde de Ejemplo 5', '2º 4ª', '46800', 'Játiva', '999791198'], [$floor['line1'], $floor['line2'], $floor['postcode'], $floor['city'], $floor['phone']]);
+
+    $words = $read('Ana Ruiz, calle de Ejemplo doce, veintiocho mil trece Madrid, nueve nueve nueve cero cero cero cero cero uno');
+    same(['Calle de Ejemplo 12', '28013', 'Madrid', '999000001'], [$words['line1'], $words['postcode'], $words['city'], $words['phone']]);
+
+    $typed = $read('Ana Ruiz calle de Ejemplo 5 46800 Puerto de Valencia 999791198');
+    same(['Calle de Ejemplo 5', '46800', 'Puerto de Valencia'], [$typed['line1'], $typed['postcode'], $typed['city']], 'tras «de», la provincia es parte del nombre');
+});
+
+test('lo que escribe un transcriptor: comas, «número», y códigos postales o teléfonos con aspecto de dinero', function (): void {
+    $read = static function (string $text): array {
+        return TextReader::read($text, [], true)['fields'];
+    };
+    $money = $read('Ana Ruiz, Conde de Ejemplo, número 5. $46,800.');
+    same(['Ana', 'Ruiz', 'Conde de Ejemplo 5', '46800', '46'], [$money['first_name'], $money['last_name'], $money['line1'], $money['postcode'], $money['region']]);
+
+    $full = $read('Ana Ruiz, Conde de Ejemplo, número 5, segundo cuarta, 46.800 Játiva, Valencia. Teléfono 999-791-198.');
+    same(['Conde de Ejemplo 5', '2º 4ª', '46800', 'Játiva', '999791198'], [$full['line1'], $full['line2'], $full['postcode'], $full['city'], $full['phone']]);
+
+    $other = $read('Ana Ruiz, Colón de Ejemplo, número 12, 08,001 Barcelona');
+    same(['Colón de Ejemplo 12', '08001', 'Barcelona'], [$other['line1'], $other['postcode'], $other['city']]);
+
+    $floor = $read('Ana Ruiz, calle de Ejemplo, 5, piso 2, puerta 4, 46800, Játiva. 999,791,198.');
+    same(['Calle de Ejemplo 5', 'piso 2 puerta 4', '46800', 'Játiva', '999791198'], [$floor['line1'], $floor['line2'], $floor['postcode'], $floor['city'], $floor['phone']]);
+
+    $phrase = $read('Me llamo Ana Ruiz, vivo en la calle de Ejemplo número 5, código postal $46,800, mi teléfono es el 999 791 198.');
+    same(['Ana', 'Calle de Ejemplo 5', '46800', '999791198'], [$phrase['first_name'], $phrase['line1'], $phrase['postcode'], $phrase['phone']]);
+});
+
+test('dictado: con la IA primero la caja lo dice, graba para la IA y la IA queda disponible', function (): void {
+    [, $web] = ckVoiceShop(['orders.dictation' => 'ai']);
+    $page = $web->get('/finalizar-compra');
+    contains('data-af-voice="first"', $page->body);
+    check(frontNode($page->body, '//p[@data-af-voice-note="first"][@hidden]') !== null, 'se avisa de que la grabación va a la IA');
+    check(frontNode($page->body, '//p[@data-af-voice-note="browser"]') === null);
+});
+
+test('la caja dice qué dictar, y el ejemplo que pone se entiende entero', function (): void {
+    [, $web] = ckVoiceShop();
+    $page = $web->get('/finalizar-compra')->body;
+    contains('Qué dictar: nombre y apellidos, calle y número, piso y puerta, código postal, población, teléfono y correo.', $page);
+    contains('Por ejemplo: «Ana Ruiz, Calle de Ejemplo 5, 2º B, 28013 Madrid, 999 000 001».', $page);
+
+    $f = TextReader::read('Ana Ruiz, Calle de Ejemplo 5, 2º B, 28013 Madrid, 999 000 001', [], true)['fields'];
+    same(['Ana', 'Ruiz', 'Calle de Ejemplo 5', '2º B', '28013', 'Madrid', '999000001'], [$f['first_name'], $f['last_name'], $f['line1'], $f['line2'], $f['postcode'], $f['city'], $f['phone']]);
+});
+
+test('solo se pasa a cifras lo que es claramente un número', function (): void {
+    foreach ([
+        'Plaza Dos de Mayo 3', 'calle Once de Septiembre', 'calle Primero de Mayo 5', 'Ana Ruiz, calle Mayor 5 46800 999 79 11 98',
+        'quiero una caja', 'uno, dos',
+    ] as $same) {
+        same($same, SpokenNumbers::toDigits($same));
+    }
+    same('piso 3º puerta 4', SpokenNumbers::toDigits('piso tercero puerta cuatro'));
+    same('número 664', SpokenNumbers::toDigits('número seiscientos sesenta y cuatro'));
+    same('46800', SpokenNumbers::toDigits('cuarenta y seis mil ochocientos'));
+    same('08001', SpokenNumbers::toDigits('cero ocho cero cero uno'));
+    same('999791198 46800', SpokenNumbers::toDigits('nueve nueve nueve siete nueve once noventa y ocho cuatro seis ocho cero cero'));
+    same('DNI 12345678 zeta', SpokenNumbers::toDigits('DNI uno dos tres cuatro cinco seis siete ocho zeta'));
 });

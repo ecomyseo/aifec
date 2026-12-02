@@ -83,6 +83,12 @@ Se gobierna en los ajustes de «Ventas», pestaña «General»:
 
 El navegador escribe gratis lo que oye (algunos mandan el sonido a su fabricante). Donde no puede, como en Firefox, la grabación se envía al nivel económico de la IA de la tienda, que tiene coste y exige el módulo de IA encendido con un proveedor que acepte audio. Cada dirección de red puede hacer diez dictados cada diez minutos. La tienda no guarda las grabaciones.
 
+En **Ajustes → Ventas**, «Dictado por voz en la caja» puede ponerse en «Primero la IA»: todas las grabaciones las escribe la IA del nivel económico, que entiende mejor los números, las comas y los nombres, y si falla se dicta con el navegador. Cada dictado tiene un coste, hasta el tope diario.
+
+Debajo de «Rellénalo de una vez» la caja dice qué dictar (nombre y apellidos, calle y número, piso y puerta, código postal, población, teléfono y, si no se ha iniciado sesión, el correo) y pone un ejemplo.
+
+Los números dichos en palabras se pasan a cifras antes de rellenar: número de la calle, piso y puerta («segundo cuarta»), código postal («cuarenta y seis ochocientos») y teléfono (cifra a cifra o por parejas).
+
 ## Si algo no sale
 
 - **No llegó el correo de un cambio de estado.** Mira si el correo está retenido (aparece en el «Registro de correo» como «Retenido»).

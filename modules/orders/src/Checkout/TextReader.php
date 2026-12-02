@@ -126,6 +126,7 @@ final class TextReader
         $labeled = [];
         $doubtful = [];
         $text = self::takeLabels($text, $labeled, $doubtful);
+        $text = self::takeUnnamedStreet($text, $labeled, $floor);
         $text = self::dropChatter($text);
         $text = self::dropPreamble($text);
         $found = trim($text, " ,;.\n\t") === '' ? [] : CustomerData::extract($text);
@@ -219,7 +220,14 @@ final class TextReader
             $province = Spain::provinceByPostcode($out['postcode']);
             if ($province !== null) {
                 $put('region', (string) $province['prefix']);
+                if (isset($out['city'])) {
+                    $out['city'] = self::withoutProvince($out['city'], (string) $province['name']);
+                }
             }
+        }
+        // «46800, Játiva.»: el punto de la frase no es de la población.
+        if (isset($out['city'])) {
+            $out['city'] = rtrim($out['city'], ' .');
         }
         if (isset($found['tax_id'])) {
             $put('vat_id', (string) $clean['tax_id']);
@@ -260,6 +268,8 @@ final class TextReader
             $text = str_replace('+', ' ', $text);
         }
         $text = self::spokenEmail($text);
+        // «cuarenta y seis ochocientos», «nueve nueve nueve…»: los números dictados, en cifras.
+        $text = SpokenNumbers::toDigits($text);
         $out = preg_replace('/(?<=\d)\.(?=\s*[ºª°])/u', '', $text);
         $text = is_string($out) ? $out : $text;
         $out = preg_replace('/\s*\(\s*(?:espa[nñ]a|spain|espanya)\s*\)/iu', '', $text);
@@ -621,6 +631,59 @@ final class TextReader
         }
 
         return $text;
+    }
+
+    /**
+     * Al dictar se dice la calle sin la palabra «calle» («Ana Ruiz conde de Ejemplo número 5 46800 Xàtiva»): empieza en un
+     * tratamiento corriente de calle (conde, doctor, san…) y acaba en su número, delante del código postal. Se aparta
+     * como calle para que no se pegue al nombre.
+     *
+     * @param array<string,string> $labeled
+     */
+    private static function takeUnnamedStreet(string $text, array &$labeled, string &$floor): string
+    {
+        if (isset($labeled['line1']) || preg_match('/(?<![\p{L}])(?:' . self::STREET_WORDS . ')(?![\p{L}])/iu', $text) === 1) {
+            return $text;
+        }
+        $starts = 'conde|condesa|duque|marqu[eé]s|rey|reina|pr[ií]ncipe|infanta|doctor|doctora|dr\.?|profesor|maestro|poeta|pintor|m[uú]sico|'
+            . 'arquitecto|ingeniero|general|alcalde|cardenal|obispo|padre|virgen|san|santa|sant|gran\s+v[ií]a';
+        $pattern = '/(?<![\p{L}])(?P<street>(?:' . $starts . ')(?![\p{L}])[\p{L}\'’\- ]{0,60}?)\s+(?:(?:n[uú]mero|n[º°]\.?)\s*)?(?P<number>\d{1,4}[A-Za-z]?)'
+            . '(?P<floor>(?:\s+' . self::FLOOR_UNIT . ')*)(?=[\s,.;]+\d{5}\b)/iu';
+        // «Ana Ruiz, Colón, número 12»: lo que va tras una coma y acaba en «número N» es la calle, se llame como se llame.
+        $numbered = '/(?<=,)\s*(?P<street>(?![^,;.]*?(?<![\p{L}])(?:tel[eé]fono|tel|m[oó]vil|dni|nif|nie|cif|pedido|piso|planta|puerta|portal|escalera|bloque)(?![\p{L}]))'
+            . '\p{L}[\p{L}\'’\- ]{1,60}?)\s+(?:n[uú]mero|n[º°]\.?)\s*(?P<number>\d{1,4}[A-Za-z]?)(?!\d)(?P<floor>(?:\s+' . self::FLOOR_UNIT . ')*)/iu';
+        if (preg_match($pattern, $text, $m, PREG_OFFSET_CAPTURE) !== 1 && preg_match($numbered, $text, $m, PREG_OFFSET_CAPTURE) !== 1) {
+            return $text;
+        }
+        // «San Martín 5» al principio del texto es la calle; «Ana San 5» no deja nombre delante y no se toca.
+        $before = trim(substr($text, 0, $m[0][1]), " ,.;\n\t");
+        if ($before !== '' && count(preg_split('/\s+/u', $before) ?: []) < 2) {
+            return $text;
+        }
+        $street = $m['street'][0] . ' ' . $m['number'][0];
+        $labeled['line1'] = mb_strtoupper(mb_substr($street, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($street, 1, null, 'UTF-8');
+        if ($floor === '') {
+            $floor = trim($m['floor'][0], " ,.\t");
+        }
+
+        return $before . ', ' . ltrim(substr($text, $m[0][1] + strlen($m[0][0])), " ,.;");
+    }
+
+    /** «46800 Xàtiva Valencia»: la provincia dicha detrás de la población no es parte de ella. */
+    private static function withoutProvince(string $city, string $province): string
+    {
+        $words = preg_split('/\s+/u', trim($city)) ?: [];
+        $tail = preg_split('/\s+/u', $province) ?: [];
+        $keep = count($words) - count($tail);
+        if ($province === '' || $keep < 1 || self::fold(implode(' ', array_slice($words, $keep))) !== self::fold($province)) {
+            return $city;
+        }
+        // «Puerto de Valencia», «Villanueva del Río Sevilla»: tras una partícula es parte del nombre.
+        if (in_array(self::fold($words[$keep - 1]), ['de', 'del', 'la', 'el', 'les', 'los', 'las', 'd', 'en', 'y'], true)) {
+            return $city;
+        }
+
+        return implode(' ', array_slice($words, 0, $keep));
     }
 
     /**

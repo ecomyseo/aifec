@@ -6,8 +6,8 @@
  * @license   Ver LICENSE.md
  *
  * Solo se carga en la caja y con el dictado encendido. El navegador escribe lo que oye (SpeechRecognition); donde no sabe
- * (Firefox) o su servicio falla, y la tienda lo permite, se graba y lo escribe la IA de la tienda: la grabación se prepara
- * aquí como WAV mono de 16 kHz. Los campos los rellena checkout.js. Ningún texto visible vive aquí: viene de la página.
+ * (Firefox) o su servicio falla, o siempre si la tienda pone la IA primero, se graba y lo escribe la IA de la tienda (WAV
+ * mono de 16 kHz); si entonces falla la IA, queda el navegador. Los campos los rellena checkout.js; los textos, la página.
  */
 (function () {
   'use strict';
@@ -21,12 +21,14 @@
     var max = (parseInt(box.getAttribute('data-af-voice-max'), 10) || 60) * 1000;
     var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
-    var canRecord = box.getAttribute('data-af-voice') === 'ai' && !!(navigator.mediaDevices
+    var mode = box.getAttribute('data-af-voice');
+    var first = mode === 'first';
+    var canRecord = (first || mode === 'ai') && !!(navigator.mediaDevices
       && navigator.mediaDevices.getUserMedia && window.MediaRecorder && AudioCtx && window.btoa);
     if (!button || !label || !area || (!Recognition && !canRecord)) {
       return;
     }
-    var engine = Recognition ? 'browser' : 'ai';
+    var engine = Recognition && !(first && canRecord) ? 'browser' : 'ai';
     var current = null; // lo que está escuchando ahora: { stop, cancel }
     var writing = false;
 
@@ -188,6 +190,13 @@
       return window.btoa(binary);
     }
 
+    // Con la IA primero, si falla, la siguiente pulsación dicta con el navegador.
+    function fallback() {
+      if (first && Recognition) {
+        engine = 'browser';
+      }
+    }
+
     function write(context, blob) {
       writing = true;
       button.disabled = true;
@@ -218,11 +227,14 @@
         } else if (data && data.ok) {
           say('nothing');
         } else if (data && data.error && status) {
+          fallback();
           status.textContent = data.error;
         } else {
+          fallback();
           say('failed');
         }
       }).catch(function () {
+        fallback();
         say('failed');
       }).then(function () {
         writing = false;
@@ -333,6 +345,7 @@
     button.hidden = false;
     reveal('[data-af-voice-note="browser"]', !!Recognition);
     reveal('[data-af-voice-note="ai"]', canRecord);
+    reveal('[data-af-voice-note="first"]', true);
     window.addEventListener('pagehide', function () {
       if (current) {
         current.cancel();

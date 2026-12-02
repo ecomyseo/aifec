@@ -81,7 +81,7 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                      data-af-doubt-invalid="<?= e(t('This does not look right. Please check it.')) ?>"
                      data-af-doubt-ambiguous="<?= e(t('We found more than one. We used the first; check it.')) ?>"<?php if ($c['voice'] !== 'off') : ?>
 
-                     data-af-voice="<?= e($c['voice_ai'] ? 'ai' : 'browser') ?>"
+                     data-af-voice="<?= e($c['voice_ai'] ? ($c['voice'] === 'ai' ? 'first' : 'ai') : 'browser') ?>"
                      data-af-voice-url="<?= e($c['urls']['transcribe']) ?>"
                      data-af-voice-lang="<?= e(app()->lang()) ?>"
                      data-af-voice-max="<?= e(\Aifec\Modules\Orders\Checkout\Dictation::MAX_SECONDS) ?>"
@@ -92,6 +92,8 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                      data-af-voice-failed="<?= e(t('The recording could not be turned into text. Try again or type your details.')) ?>"<?php endif; ?>>
                     <label for="af-co-understand-text"><?= e(t('Fill it in at once')) ?></label>
                     <p class="af-hint"><?= e(t('Optional: write or dictate your details in one sentence and we will fill in the fields for you.')) ?></p>
+                    <p class="af-hint af-co-say"><?= e($af_customer === null ? t('What to say: name and surname, street and number, floor and door, postcode, town, phone and e-mail.') : t('What to say: name and surname, street and number, floor and door, postcode, town and phone.')) ?><br>
+                        <?= e(t('For example: “Ana Ruiz, Calle de Ejemplo 5, 2º B, 28013 Madrid, 999 000 001”.')) ?></p>
                     <div class="af-co-understand-row">
                         <textarea id="af-co-understand-text" class="af-textarea" rows="2" maxlength="2000" autocomplete="off" data-af-understand-text></textarea>
 <?php if ($c['voice'] !== 'off') : ?>
@@ -103,7 +105,9 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
                         <button type="button" class="af-btn" data-af-understand-run><?= e(t('Fill in')) ?></button>
                     </div>
                     <p class="af-small af-muted" role="status" data-af-understand-status></p>
-<?php if ($c['voice'] !== 'off') : ?>
+<?php if ($c['voice'] === 'ai' && $c['voice_ai']) : ?>
+                    <p class="af-small af-muted af-co-voice-note" data-af-voice-note="first" hidden><?= e(t('To dictate, the recording is sent to an artificial intelligence service that writes it down. If it is not available, your browser does it. We do not keep it.')) ?></p>
+<?php elseif ($c['voice'] !== 'off') : ?>
                     <p class="af-small af-muted af-co-voice-note" data-af-voice-note="browser" hidden><?= e(t('To dictate, your browser turns your voice into text; some browsers send the audio to their maker.')) ?></p>
 <?php if ($c['voice_ai']) : ?>
                     <p class="af-small af-muted af-co-voice-note" data-af-voice-note="ai" hidden><?= e(t('If your browser cannot write it down, the recording is sent to an artificial intelligence service that does. We do not keep it.')) ?></p>
