@@ -17,6 +17,7 @@ use Aifec\Commerce\PaymentMethod;
 use Aifec\Kernel\App;
 
 require_once __DIR__ . '/UcpKit.php';
+require_once __DIR__ . '/../../assistant/tests/helpers.php';
 
 /** Una forma de pago de mentira que se enciende y se apaga. */
 final class DeclPayment implements PaymentMethod
@@ -165,6 +166,64 @@ test('con cada forma de pago encendida o apagada cambia lo declarado, y sin ning
     check(!isset(declJson($app, '/.well-known/acp.json')['payment']), 'ACP no declara pago');
     $raw = $app->handle(\Aifec\Kernel\Request::create('GET', '/.well-known/ucp'))->body;
     contains('"payment_handlers":{}', $raw, 'UCP deja el registro vacío, como objeto');
+});
+
+test('con UCP apagado no se anuncia como camino a la caja', function (): void {
+    [$app] = declApp();
+    $app->settings()->set('agentic.ucp_enabled', false);
+    $app->invalidate(['settings']);
+    $reach = declJson($app, '/.well-known/aifec.json')['payment']['how_to_reach_the_checkout'];
+    same(false, isset($reach['ucp']), json_encode($reach));
+    check(isset($reach['mcp_and_api'], $reach['buy_with_links']), 'los otros caminos siguen');
+});
+
+test('una forma de pago con importe mínimo sale al preguntar cómo se paga, también sin carrito', function (): void {
+    $app = assistantApp();
+    $app->service('payments')->register(new class implements PaymentMethod {
+        public function code(): string
+        {
+            return 'minimo';
+        }
+
+        public function info(): array
+        {
+            return ['title' => 'Pago con mínimo', 'description' => '', 'icon' => ''];
+        }
+
+        public function available(array $context): bool
+        {
+            return (int) ($context['total'] ?? 0) >= 100;
+        }
+
+        public function fee(array $context): int
+        {
+            return 0;
+        }
+
+        public function isTest(): bool
+        {
+            return false;
+        }
+
+        public function start(array $order): PaymentAction
+        {
+            throw new \RuntimeException('no se usa');
+        }
+
+        public function supportsRefund(): bool
+        {
+            return false;
+        }
+
+        public function refund(array $order, int $amount, string $reason): string
+        {
+            throw new \RuntimeException('no se usa');
+        }
+    });
+    $info = $app->service('tools')->call('store_info', []);
+    contains('Pago con mínimo', json_encode($info['payment_methods'], JSON_UNESCAPED_UNICODE));
+    $r = $app->service('tools')->call('search_products', ['query' => 'formas de pago']);
+    contains('Pago con mínimo', (string) $r['shop_answer']);
 });
 
 test('lo declarado no lleva ningún dato de las pasarelas: ni claves, ni IBAN, ni códigos de comercio', function (): void {

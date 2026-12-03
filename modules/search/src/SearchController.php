@@ -15,6 +15,7 @@ use Aifec\Kernel\App;
 use Aifec\Kernel\RateLimiter;
 use Aifec\Kernel\Request;
 use Aifec\Kernel\Response;
+use Aifec\Modules\Assistant\AgentLog;
 use Aifec\Modules\Catalog\Front\ListingQuery;
 use Aifec\Modules\Catalog\Front\Support;
 
@@ -467,7 +468,13 @@ final class SearchController
             $options['limit'] = $request->int('limit', 0);
         }
 
-        return $this->search()->ask($q, $options);
+        $result = $this->search()->ask($q, $options);
+        // El apunte para el panel «Agent purchases»: quien pide el buscador en texto es un programa.
+        if ($q !== '' && $request->method !== 'HEAD' && $this->app->modules()->isLoaded('assistant')) {
+            AgentLog::record($this->app, 'search', 'search_products', null);
+        }
+
+        return $result;
     }
 
     private function noIndex(Response $response): Response
@@ -492,6 +499,11 @@ final class SearchController
         }
         if (is_array($result['shop']) && (string) $result['shop']['url'] !== '') {
             $lines[] = '[' . $i18n->t('Read more', [], $lang) . '](' . $url->origin() . (string) $result['shop']['url'] . ')';
+            $lines[] = '';
+        }
+        if (isset($result['policy']) && is_array($result['policy'])) {
+            $lines[] = (string) $result['policy']['text'] . ((string) $result['policy']['url'] !== ''
+                ? ' [' . $i18n->t('Read more', [], $lang) . '](' . $url->origin() . (string) $result['policy']['url'] . ')' : '');
             $lines[] = '';
         }
         $filters = $result['understood']['filters'];

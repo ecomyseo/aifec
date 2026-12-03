@@ -13,6 +13,7 @@ namespace Aifec\Modules\Mcp;
 
 use Aifec\Kernel\App;
 use Aifec\Kernel\RateLimiter;
+use Aifec\Modules\Assistant\AgentLog;
 use Aifec\Modules\Assistant\Masker;
 use Aifec\Modules\Assistant\ShopTools;
 use Aifec\Modules\Orders\Checkout\BuyerCode;
@@ -136,6 +137,7 @@ final class Orders
         if (!$trusted) {
             // Sin clave de confianza manda el código que la tienda envió al comprador: es la persona quien confirma.
             $refusal = BuyerCode::refusal($app, $token, isset($input['buyer_code']) ? $input['buyer_code'] : null);
+            AgentLog::record($app, 'mcp', 'buyer_code', $refusal === null ? null : (string) $refusal[1]);
             if ($refusal !== null) {
                 throw new McpFailure($refusal[1]);
             }

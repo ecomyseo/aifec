@@ -52,7 +52,10 @@ final class TextVersion
         }
         $hit = Addresses::resolve($app, $explicit ? substr($path, 0, -3) : $path, $explicit);
         if ($hit === null) {
-            return $explicit ? $app->errorResponse(404) : $early;
+            // /buscar.md es una ruta del buscador, no la versión en texto de una página: sigue su camino (03/12/2026: daba 404).
+            $own = $app->router()->has('search.md') && $path === $app->router()->path('search.md');
+
+            return $explicit && !$own ? $app->errorResponse(404) : $early;
         }
         /** @var Semantic $semantic */
         $semantic = $app->service('semantic');

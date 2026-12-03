@@ -119,6 +119,19 @@ test('search_products: sin resultados da una lista vacía y una nota; con filtro
     check(isset($needs['error']), 'sin palabras ni categoría no hay nada que buscar');
 });
 
+test('search_products: una pregunta sobre la tienda lleva la respuesta y el enlace de su página', function (): void {
+    $app = assistantApp([], ['modules' => ['cms']]);
+    $now = $app->clock()->sql();
+    $page = $app->db()->insert('pages', ['status' => 'published', 'template' => 'default', 'position' => 0, 'noindex' => 0, 'is_home' => 0, 'published_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+    $app->db()->insert('page_i18n', ['page_id' => $page, 'lang' => 'es', 'title' => 'Envíos y devoluciones', 'blocks' => '[]']);
+    $app->slugs()->set('page', $page, 'es', 'envios-y-devoluciones');
+
+    $r = $app->service('tools')->call('search_products', ['query' => 'como devuelvo un pedido']);
+    same('shop', $r['answer_kind'], (string) json_encode($r));
+    contains('/envios-y-devoluciones', (string) ($r['shop_url'] ?? ''));
+    contains('shop_url', (string) $r['note']);
+});
+
 test('search_products: una entrada que no cumple el esquema es un error y nunca una excepción', function (): void {
     $app = assistantApp();
     assistantShop($app);
@@ -165,6 +178,7 @@ test('get_product: lo esencial en texto sin HTML, con variantes, precios, plazo 
     same(['error'], array_keys($error));
     check(isset($tools->call('get_product', ['id' => 999999])['error']), 'y uno que no existe, tampoco');
     check(isset($tools->call('get_product', [])['error']), 'ni sin id');
+    same($faqId, $tools->call('get_product', ['product_id' => $faqId])['id'], 'también con product_id, como lo llaman las del carrito');
 });
 
 test('list_categories y check_availability: las categorías salen con su dirección; una agotada no se puede comprar y una con existencias, sí', function (): void {

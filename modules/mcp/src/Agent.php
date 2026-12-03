@@ -12,7 +12,9 @@ declare(strict_types=1);
 namespace Aifec\Modules\Mcp;
 
 use Aifec\Kernel\App;
+use Aifec\Modules\Assistant\AgentLog;
 use Aifec\Modules\Assistant\SchemaCheck;
+use Aifec\Modules\Assistant\ShopTools;
 
 /**
  * Las herramientas que el MCP ofrece: las del servicio «tools» del asistente (las mismas del chat y de la API), las que el
@@ -167,7 +169,11 @@ final class Agent
             $created = true;
             $stateless = true;
         }
+        // El apunte para el panel «Agent purchases»: el recorrido es el de la sesión.
+        AgentLog::session($this->app, (string) $this->session);
         $result = $this->run($name, $arguments, $tool);
+        $number = $name === 'checkout_place' && isset($result['number']) ? (string) $result['number'] : '';
+        AgentLog::record($this->app, 'mcp', $name, AgentLog::outcome($name, $result), $number);
         if ($created && !isset($result['error'])) {
             $result['session_id'] = $this->session;
             $result['session_note'] = 'Your client does not keep the MCP session: send "session_id" with this value in the arguments of your next calls (cart_view, cart_update, checkout_link, checkout_*), so they use this same cart. checkout_url already opens this cart at the checkout.';
@@ -219,6 +225,9 @@ final class Agent
                 }
             }
             $result = $this->app->service('tools')->call($name, $arguments);
+            if ($name === 'search_products') {
+                $result = ShopTools::lean($result);
+            }
             if ($tool['writes']) {
                 $this->afterWrite();
             }

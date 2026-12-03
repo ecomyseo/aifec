@@ -215,6 +215,8 @@ test('búsqueda: hasta ocho productos con los datos que casan; sin palabras, 400
     same($ids['silla_roja'], $json['data'][0]['id']);
     same(5990, $json['data'][0]['price']);
     contains('59,90', $json['data'][0]['price_formatted']);
+    same(false, array_key_exists('price_detail', $json['data'][0]), 'sin el desglose del impuesto en cada resultado');
+    same(false, array_key_exists('image2', $json['data'][0]), 'ni la segunda foto');
     // Cada resultado sin opciones lleva la dirección que mete una unidad en un carrito nuevo (para quien solo abre direcciones).
     same('https://tienda.test/buy-with-links/new/' . $ids['silla_roja'], $json['data'][0]['buy_url']);
     same('silla roja', $json['meta']['query']);

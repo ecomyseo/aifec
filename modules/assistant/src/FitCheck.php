@@ -33,7 +33,7 @@ final class FitCheck
     private const STOP = [
         'para', 'por', 'con', 'sin', 'que', 'los', 'las', 'del', 'una', 'uno', 'unos', 'unas', 'algo', 'alguna', 'alguno', 'quiero',
         'busco', 'necesito', 'tienen', 'teneis', 'hay', 'como', 'mas', 'muy', 'mio', 'mia', 'mis', 'sus', 'este', 'esta', 'esto',
-        'the', 'for', 'and', 'with', 'some', 'something', 'want', 'need', 'looking',
+        'the', 'for', 'and', 'with', 'some', 'something', 'want', 'need', 'looking', 'talla', 'tallas', 'size',
     ];
 
     /** @var App */

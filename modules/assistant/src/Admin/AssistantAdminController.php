@@ -116,6 +116,24 @@ final class AssistantAdminController
         ]);
     }
 
+    /**
+     * Las compras de los programas: hasta dónde llegan y dónde fallan, a 7, 30 o 90 días.
+     *
+     * @param array<string,string> $params
+     */
+    public function agents(Request $request, array $params): Response
+    {
+        $app = $this->app;
+        $app->auth()->requireCap('assistant.view');
+        $report = \Aifec\Modules\Assistant\AgentReport::build($app, $request->int('days', 30));
+
+        return Admin::page($app, 'assistant::admin/agents', ['report' => $report, 'periods' => \Aifec\Modules\Assistant\AgentReport::PERIODS], [
+            'title' => t('Agent purchases'),
+            'active' => '/admin/assistant/agents',
+            'help' => Admin::helpText("«Assistant» is the chat that answers your customers in the shop. «AI» drafts texts for you to approve and «Copilot» does tasks in this panel.\nHere you see how far the purchases made by outside assistants and programs get, and how many of their calls fail.\nThe first tool that fails and the most repeated reasons say what to fix first.\nNo address, browser or searched words are stored."),
+        ]);
+    }
+
     // ------------------------------------------------------------------ interior
 
     /**

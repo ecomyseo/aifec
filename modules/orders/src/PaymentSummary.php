@@ -75,11 +75,15 @@ final class PaymentSummary
             'note' => 'The buyer pays on the shop checkout. An agent prepares the cart and hands over a link; it never pays and never handles card data.',
         ];
         if ($methods !== []) {
-            $out['how_to_reach_the_checkout'] = [
-                'ucp' => 'continue_url in every checkout session',
+            $reach = [
                 'mcp_and_api' => 'the checkout_link tool opens the prepared cart on the shop checkout',
                 'buy_with_links' => $app->url()->abs('/buy-with-links', [], ''),
             ];
+            // UCP solo se anuncia si está encendido (03/12/2026: se anunciaba con /.well-known/ucp dando 404).
+            if ($app->modules()->isLoaded('agentic') && $settings->bool('agentic.ucp_enabled', false)) {
+                $reach = ['ucp' => 'continue_url in every checkout session'] + $reach;
+            }
+            $out['how_to_reach_the_checkout'] = $reach;
             foreach ($methods as $method) {
                 if ($method['test']) {
                     $out['test_mode'] = true;

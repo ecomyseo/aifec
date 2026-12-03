@@ -42,8 +42,8 @@ curl -s -X POST "$TIENDA/mcp" -H "Content-Type: application/json" -d '{"jsonrpc"
 
 | Herramienta | Qué hace |
 |---|---|
-| `search_products` | Busca en el catálogo con palabras, categoría, precio máximo o solo en stock. |
-| `get_product` | Todo lo que la tienda dice de un producto. |
+| `search_products` | Busca en el catálogo con palabras, categoría, precio máximo o solo en stock. Pedida una talla, solo es exacto lo comprable en ella, con su `variant_id`; las preguntas sobre la tienda se contestan con la dirección de su página. |
+| `get_product` | Todo lo que la tienda dice de un producto (por `id` o `product_id`). |
 | `list_categories` | Las categorías. |
 | `check_availability` | Si un producto o variante se puede comprar en una cantidad. |
 | `shipping_quote` | Opciones, precios y plazos de envío a un destino. |

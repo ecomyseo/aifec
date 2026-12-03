@@ -58,7 +58,7 @@ Un error lleva siempre esta forma y el código HTTP que corresponde:
 | GET | `/api/v1/products` | Lista de productos: `q`, `category`, `page`, `per_page` (1 a 48; el tope va en `meta.per_page_max`), `sort`, `in_stock`. |
 | GET | `/api/v1/products/{id}` | Todo lo que la tienda dice de un producto. |
 | GET | `/api/v1/products/{id}/availability` | Si un producto o variante se puede comprar en una cantidad ahora mismo. |
-| GET | `/api/v1/search` | Busca en el catálogo (hasta 8 productos con lo que coincide): `q` (obligatorio), `limit`, `category`, `max_price_cents`, `in_stock`. |
+| GET | `/api/v1/search` | Busca en el catálogo (hasta 8 productos con lo que coincide): `q` (obligatorio), `limit`, `category`, `max_price_cents`, `in_stock`. Si `q` pide una talla, solo es `exact` lo que se puede comprar en ella, con su `variant_id`; una pregunta sobre envíos, devoluciones o pagos se contesta aparte, con la dirección de su página. |
 | GET | `/api/v1/shipping/quote` | Opciones, precios y plazos de envío de un producto a un destino. |
 | POST | `/api/v1/carts` | Crea un carrito vacío y da su token. |
 | GET | `/api/v1/carts/current` | El carrito con sus líneas y totales. |

@@ -49,9 +49,9 @@ final class ShopTools
 
         return [
             'search_products' => [
-                'description' => 'Search the shop catalogue. Give words (query), a category, a maximum price in cents or only products in stock. Returns up to 8 products (id, name, price_formatted, available, summary, options such as colour or size) and answer_kind: exact (they match), relaxed or related (NOT exact: only the closest, say so), shop (a question about the shop, see shop_answer) or none (nothing matches: say so, never offer unrelated products).',
+                'description' => 'Search the shop catalogue. Give words (query), a category, a maximum price in cents or only products in stock. Returns up to 8 products (id, name, price as text with its currency, price_cents, available, summary, options such as colour or size) and answer_kind: exact (they match), relaxed or related (NOT exact: only the closest, say so), shop (a question about the shop, see shop_answer and shop_url) or none (nothing matches: say so, never offer unrelated products).',
                 'schema' => $object([
-                    'query' => ['type' => 'string', 'maxLength' => 120, 'description' => 'What to look for: the customer\'s words or, for a vague need, a product type or synonym of your own that fits'],
+                    'query' => ['type' => 'string', 'maxLength' => 120, 'description' => 'What to look for: the customer\'s words or, for a vague need, a product type or synonym of your own that fits. Write it in the language of the shop («' . $this->app->lang() . '»), translating if needed; for example the product, for whom, the size and the maximum price'],
                     'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 8, 'default' => 5, 'description' => 'How many products to return, from 1 to 8'],
                     'category_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only products of this category (see list_categories)'],
                     'max_price_cents' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100000000, 'description' => 'Maximum price in cents: 5000 means 50.00'],
@@ -62,7 +62,10 @@ final class ShopTools
             ],
             'get_product' => [
                 'description' => 'Everything the shop says about one product: description in plain text, key facts, the options (colour, size) with their available values, variants with price and availability, delivery time and frequently asked questions. Call it whenever the customer asks about a product ("tell me about it", "what is it", "features") and answer with what it says.',
-                'schema' => $object(['id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'The id of the product, from search_products']], ['id']),
+                'schema' => $object([
+                    'id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'The id of the product, from search_products'],
+                    'product_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'The same as id, as the cart tools call it; give one of the two'],
+                ]),
                 'handler' => [$this, 'getProduct'],
                 'writes' => false,
             ],
@@ -163,6 +166,93 @@ final class ShopTools
      */
     public function searchProducts(array $in, array $ctx): array
     {
+        $said = isset($in['query']) ? trim((string) $in['query']) : '';
+        // «Que no sean de oferta», «las normales, no las rebajadas»: se busca sin esas palabras y se apartan las rebajadas.
+        $fullPrice = $said !== '' && preg_match(self::SALE_NEGATED, $said) === 1;
+        if ($fullPrice) {
+            $in['query'] = self::withoutSaleWords($said);
+        }
+        // «Zapatillas talla 42 y cómo devuelvo»: se buscan los productos y lo que se pregunta de la tienda va aparte.
+        $asked = isset($in['query']) ? trim((string) $in['query']) : '';
+        $policy = null;
+        if ($asked !== '' && $this->app->has('search')) {
+            $answers = $this->app->service('search')->asker()->answers();
+            $question = $answers->question($asked, $this->app->lang());
+            if ($question !== null && $question['rest'] !== '') {
+                $policy = $answers->policy($question['topics'], $asked, $this->app->lang());
+                $in['query'] = $question['rest'];
+            }
+        }
+        $out = $this->judgedProducts($in, $ctx);
+        if ($policy !== null && !isset($out['error'])) {
+            $out['query'] = $asked;
+            $out['shop_policy'] = $policy['text'];
+            if ($policy['url'] !== '') {
+                $out['shop_policy_url'] = $this->app->url()->origin() . $policy['url'];
+            }
+            $out['shop_policy_note'] = 'The buyer also asked about the shop: after the products, answer that part with shop_policy.';
+        }
+
+        return $fullPrice && !isset($out['error']) ? self::withoutReduced($out, $said) : $out;
+    }
+
+    /** «No las rebajadas», «sin ofertas», «que no estén en oferta», «not on sale». */
+    private const SALE_NEGATED = '/(?:\s*,)?\s*(?<!\pL)(?:(?:que\s+)?no\s+(?:sean?|est[eé]n?)(?:\s+(?:de|en))?|no|sin|nada\s+de|not\s+on)\s+(?:(?:las|los|la|el|de|en)\s+)*(?:rebajad[oa]s?|rebajas?|ofertas?|descuentos?|sale)(?!\pL)/iu';
+
+    private static function withoutSaleWords(string $said): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace([self::SALE_NEGATED, '/(?<!\pL)(?:las|los)\s+normales(?!\pL)/iu'], ' ', $said)), " \t\n\r,;:.-");
+    }
+
+    /** Las palabras de la frase que nombran el producto: sin la talla, «barato», las rebajas ni lo que se pregunta de la tienda. */
+    public function productWords(string $said): string
+    {
+        $words = preg_match(self::SALE_NEGATED, $said) === 1 ? self::withoutSaleWords($said) : trim($said);
+        if ($words !== '' && $this->app->has('search')) {
+            $question = $this->app->service('search')->asker()->answers()->question($words, $this->app->lang());
+            if ($question !== null && $question['rest'] !== '') {
+                $words = $question['rest'];
+            }
+        }
+
+        return self::subject($words);
+    }
+
+    /**
+     * Quita las rebajadas de lo encontrado; si todo lo está, se deja y se dice.
+     *
+     * @param array<string,mixed> $out
+     *
+     * @return array<string,mixed>
+     */
+    private static function withoutReduced(array $out, string $said): array
+    {
+        $out['query'] = $said;
+        $items = isset($out['items']) && is_array($out['items']) ? $out['items'] : [];
+        $kept = array_values(array_filter($items, static function (array $item): bool {
+            return empty($item['compare_price_cents']);
+        }));
+        if ($items !== [] && $kept === []) {
+            $out['note'] = trim(($out['note'] ?? '') . ' The buyer does not want reduced products and all of these are reduced: say so.');
+
+            return $out;
+        }
+        if (count($kept) < count($items)) {
+            $out['total'] = max(count($kept), (int) ($out['total'] ?? 0) - count($items) + count($kept));
+            $out['items'] = $kept;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string,mixed> $in
+     * @param array<string,mixed> $ctx
+     *
+     * @return array<string,mixed>
+     */
+    private function judgedProducts(array $in, array $ctx): array
+    {
         $budget = (int) ($ctx['saved_budget'] ?? 0);
         if (!empty($ctx['conversation_id']) && $budget > 0) {
             $in['max_price_cents'] = !empty($in['max_price_cents']) ? min($budget, (int) $in['max_price_cents']) : $budget;
@@ -172,7 +262,9 @@ final class ShopTools
         // Lo que el buscador encuentra sin que ningún nombre lleve lo pedido lo mira la IA (FitCheck): un guiso no es «aceite de
         // oliva». Cuando el modelo del asistente lleva el turno, ya juzga él.
         $check = new FitCheck($this->app);
-        if ($q === '' || !empty($ctx['by_model']) || !$check->needed($q, $out)) {
+        // La talla ya la ha comprobado el código y «barato» solo ordena: quien juzga mira qué producto se pide.
+        $judge = self::subject($q);
+        if ($q === '' || !empty($ctx['by_model']) || !$check->needed($judge, $out)) {
             return $out;
         }
         $limit = isset($in['limit']) ? max(1, min(8, (int) $in['limit'])) : 5;
@@ -181,13 +273,16 @@ final class ShopTools
         $more = [];
         if ($out['answer_kind'] === 'exact' && empty($out['ai_used'])) {
             try {
-                $wide = $this->searchWithAsk($q, $in, 8, true);
+                $wide = $this->searchWithAsk(self::withoutCheap($q), $in, 8, true);
                 $more = isset($wide['items']) && is_array($wide['items']) ? $wide['items'] : [];
             } catch (\Throwable $e) {
                 $more = [];
             }
         }
-        $checked = $check->apply($q, $out, $more);
+        $checked = $check->apply($judge, $out, $more);
+        if (isset($checked['query'])) {
+            $checked['query'] = $q;
+        }
         if (isset($checked['items']) && is_array($checked['items']) && $checked['items'] !== []) {
             $checked['items'] = array_slice(self::buyableFirst($checked['items'], self::wantsCheapest($q)), 0, $limit);
         }
@@ -295,11 +390,25 @@ final class ShopTools
             }
             $query['q'] = $shown;
         }
+        $size = SizeFit::parse($q);
+        if ($size['sizes'] !== []) {
+            $query['per_page'] = self::SIZE_CANDIDATES;
+        }
         $catalog = $app->service('catalog');
         $listing = $catalog->listing($query);
         $cards = isset($listing['items']) && is_array($listing['items']) ? $listing['items'] : [];
-        $items = self::buyableFirst($this->items($cards, [], 'exact'), $q !== '' && self::wantsCheapest($q));
-        $out = ['query' => $q, 'total' => isset($listing['total']) ? (int) $listing['total'] : count($items), 'items' => $items, 'answer_kind' => $items === [] ? 'none' : 'exact'];
+        $total = isset($listing['total']) ? (int) $listing['total'] : count($cards);
+        $bySize = $size['sizes'] !== [] ? $this->bySize($cards, $size) : null;
+        if ($bySize !== null && $bySize['sized']) {
+            $cards = $bySize['fits'];
+            $total = count($cards);
+        }
+        $items = $this->items(array_slice($cards, 0, $limit), [], 'exact');
+        if ($bySize !== null && $bySize['sized']) {
+            $items = $this->withSize($items, $bySize['info'], $size['sizes']);
+        }
+        $items = self::buyableFirst($items, $q !== '' && self::wantsCheapest($q));
+        $out = ['query' => $q, 'total' => $total, 'items' => $items, 'answer_kind' => $items === [] ? 'none' : 'exact'];
         if ($corrected !== '') {
             $out['corrected'] = $corrected;
         }
@@ -316,6 +425,15 @@ final class ShopTools
     /** Candidatos que se añaden al ensanchar, como mucho. */
     private const NEARBY_MAX = 6;
 
+    /** Productos que se miran cuando se pide una talla: muchos de los primeros pueden tenerla agotada. */
+    private const SIZE_CANDIDATES = 48;
+
+    /** Productos que se ordenan por precio cuando se pide lo barato. */
+    private const CHEAP_CANDIDATES = 48;
+
+    /** Con estos que se llamen como lo pedido, lo barato se elige solo entre ellos. */
+    private const CHEAP_NAMED = 3;
+
     /**
      * Los productos que casan con la consulta sin una de sus palabras (solo con reglas, sin IA), por turnos: uno de cada variante.
      * Solo para consultas de tres a cinco palabras; nunca repite los que ya salieron.
@@ -327,7 +445,10 @@ final class ShopTools
      */
     private function nearby(string $q, array $in, int $limit, array $have): array
     {
-        $words = array_values(array_filter(preg_split('/\s+/u', trim($q)) ?: [], static function (string $word): bool {
+        // La talla no se quita nunca: va aparte y se vuelve a poner en cada variante.
+        $size = SizeFit::parse($q);
+        $asked = $size['sizes'] !== [] ? ' talla ' . implode(' o ', $size['sizes']) : '';
+        $words = array_values(array_filter(preg_split('/\s+/u', trim($size['plain'])) ?: [], static function (string $word): bool {
             return mb_strlen($word, 'UTF-8') >= 3;
         }));
         if (count($words) < 3 || count($words) > 5) {
@@ -343,7 +464,7 @@ final class ShopTools
         foreach ($words as $i => $dropped) {
             $rest = $words;
             unset($rest[$i]);
-            $found = $this->searchWithAsk(implode(' ', $rest), $in, $limit, false);
+            $found = $this->searchWithAsk(implode(' ', $rest) . $asked, $in, $limit, false);
             if ($found['answer_kind'] !== 'exact') {
                 continue;
             }
@@ -400,9 +521,16 @@ final class ShopTools
     private function askStages(string $q, array $in, int $limit, bool $savedOnly = false): array
     {
         $cheap = self::wantsCheapest($q);
+        if ($cheap) {
+            $sorted = $this->cheapStages($q, $in, $limit, $savedOnly);
+            if ($sorted !== null) {
+                return $sorted;
+            }
+        }
         $fetch = $cheap || $this->featuredRanks() !== [] ? max($limit, 24) : $limit;
         $out = $this->searchWithAsk($q, $in, $fetch, false);
-        if ($out['answer_kind'] !== 'exact' && $out['answer_kind'] !== 'shop' && $this->aiReady()) {
+        // Con la talla agotada en todo lo que casa no hay nada que la IA pueda entender mejor.
+        if ($out['answer_kind'] !== 'exact' && $out['answer_kind'] !== 'shop' && empty($out['size_unavailable']) && $this->aiReady()) {
             // $savedOnly: el modelo del asistente ya entiende la frase; del buscador solo se aprovecha lo que su IA tenga guardado.
             $second = $this->searchWithAsk($q, $in, $fetch, $savedOnly ? 'cached' : true);
             if (self::rank((string) $second['answer_kind']) > self::rank((string) $out['answer_kind'])) {
@@ -416,6 +544,82 @@ final class ShopTools
         $out['items'] = array_slice(self::buyableFirst(array_values($out['items']), $cheap), 0, $limit);
 
         return $out;
+    }
+
+    /**
+     * «Zapatillas running mujer baratas»: se busca lo pedido sin «baratas» y con eso se ordena por precio. Buscada entera, se
+     * ordenaba por precio todo lo que casaba por los pelos y la tienda contestaba que no había nada (03/12/2026).
+     *
+     * @param array<string,mixed> $in
+     *
+     * @return array<string,mixed>|null null: la frase no dice qué producto es («lo más barato») o sin «baratas» no sale nada; se
+     *                                  busca como siempre
+     */
+    private function cheapStages(string $q, array $in, int $limit, bool $savedOnly): ?array
+    {
+        $plain = self::withoutCheap($q);
+        if ($plain === $q || FitCheck::stems(self::subject($q)) === []) {
+            return null;
+        }
+        $base = $this->askStages($plain, $in, self::CHEAP_CANDIDATES, $savedOnly);
+        $base['query'] = $q;
+        if ($base['answer_kind'] === 'shop') {
+            return $base;
+        }
+        if ($base['items'] === []) {
+            return null;
+        }
+        $items = $base['items'];
+        if ($base['answer_kind'] === 'exact') {
+            // Lo más barato de todo lo que casa puede quedar fuera de los primeros por relevancia: el buscador lo da ordenado.
+            $byPrice = $this->searchWithAsk($q, $in, self::CHEAP_CANDIDATES, false);
+            if ($byPrice['answer_kind'] === 'exact') {
+                $seen = array_flip(array_column($items, 'id'));
+                foreach ($byPrice['items'] as $item) {
+                    if (!isset($seen[$item['id']])) {
+                        $items[] = $item;
+                    }
+                }
+            }
+            $subject = self::subject($q);
+            $named = array_values(array_filter($items, static function (array $item) use ($subject): bool {
+                return FitCheck::named($subject, [$item]);
+            }));
+            if (count($named) >= self::CHEAP_NAMED) {
+                $items = $named;
+            }
+        }
+        $base['items'] = array_slice(self::buyableFirst($items, true), 0, $limit);
+
+        return $base;
+    }
+
+    /** La frase sin las palabras de «lo barato» («las más baratas», «cheapest»); tal cual si no las lleva. */
+    public static function withoutCheap(string $text): string
+    {
+        $out = (string) preg_replace(
+            '/(?<!\pL)(?:(?:l[oa]s?|el|la)\s+)?(?:m[aá]s\s+)?(?:barat[oa]s?|econ[oó]mic[oa]s?)(?!\pL)(?:\s+(?:pero|y)\s+buen[oa]s?(?!\pL))?'
+            . '|(?<!\pL)(?:(?:de|al|a|con\s+el)\s+)?(?:menor\s+precio|precio\s+m[aá]s\s+bajo)(?!\pL)'
+            . '|(?<!\pL)(?:the\s+)?(?:cheapest|cheaper|cheap|lowest\s+price)(?!\pL)/iu',
+            ' ',
+            $text,
+            -1,
+            $count
+        );
+        if ($count === 0) {
+            return $text;
+        }
+        $out = trim((string) preg_replace('/\s+/u', ' ', $out), " \t\n\r,;:.-");
+
+        return trim((string) preg_replace('/^(?:(?:pero|y)\s+)+|(?:\s+(?:pero|y|de|el|la|al))+$/iu', '', $out));
+    }
+
+    /** Qué producto pide la frase: sin la talla y sin «barato». */
+    private static function subject(string $query): string
+    {
+        $out = self::withoutCheap(SizeFit::parse($query)['plain']);
+
+        return $out === '' ? $query : $out;
     }
 
     /**
@@ -502,6 +706,36 @@ final class ShopTools
      */
     private function searchWithAsk(string $q, array $in, int $limit, $ai = false): array
     {
+        $size = SizeFit::parse($q);
+        if ($size['sizes'] === [] && $size['foreign'] !== '' && $size['plain'] !== '') {
+            // Una talla americana o inglesa no se convierte: se busca sin ella y se dice.
+            $out = $this->searchOutput($this->askSearch($size['plain'], $in, $limit, $ai), $limit);
+            $out['query'] = $q;
+            if ($out['answer_kind'] !== 'shop') {
+                $out['size'] = ['not_applied' => $size['foreign'], 'next_step' => 'The size ' . $size['foreign'] . ' was not converted or used '
+                    . 'to filter. Ask the buyer for the size as the shop lists it (see option_values) and search again with it.'];
+            }
+
+            return $out;
+        }
+        if ($size['sizes'] === []) {
+            return $this->searchOutput($this->askSearch($q, $in, $limit, $ai), $limit);
+        }
+        $run = $this->askSearch($q, $in, max($limit, self::SIZE_CANDIDATES), $ai);
+
+        return $run['out']['answer_kind'] === 'shop' ? $run['out'] : $this->inSize($q, $size, $in, $limit, $run);
+    }
+
+    /**
+     * Lo que contesta Search::ask(), ya sin lo que pasa del precio tope o está agotado si solo se quiere lo que hay.
+     *
+     * @param array<string,mixed> $in
+     * @param bool|string         $ai
+     *
+     * @return array{out:array<string,mixed>,kind:string,products:array<int,array<string,mixed>>,found:array<string,mixed>}
+     */
+    private function askSearch(string $q, array $in, int $limit, $ai): array
+    {
         $app = $this->app;
         $lang = $app->lang();
         $found = $app->service('search')->ask($q, ['lang' => $lang, 'limit' => $limit, 'ai' => $ai]);
@@ -511,9 +745,12 @@ final class ShopTools
         if ($kind === 'shop') {
             $out['answer_kind'] = 'shop';
             $out['shop_answer'] = (string) (isset($found['answer']) ? $found['answer'] : '');
-            $out['note'] = 'This is a question about the shop, not a product search: answer with shop_answer.';
+            if (isset($found['shop']['url']) && (string) $found['shop']['url'] !== '') {
+                $out['shop_url'] = $app->url()->origin() . (string) $found['shop']['url'];
+            }
+            $out['note'] = 'This is a question about the shop, not a product search: answer with shop_answer' . (isset($out['shop_url']) ? ' and give shop_url.' : '.');
 
-            return $out;
+            return ['out' => $out, 'kind' => $kind, 'products' => [], 'found' => $found];
         }
         $products = [];
         if ($kind === 'exact') {
@@ -530,7 +767,24 @@ final class ShopTools
         $products = array_values(array_filter($products, static function ($product) use ($max, $stock): bool {
             return is_array($product) && ($max <= 0 || (int) $product['price'] <= $max) && (!$stock || !empty($product['available']));
         }));
-        $products = array_slice($products, 0, $limit);
+
+        return ['out' => $out, 'kind' => $kind, 'products' => $products, 'found' => $found];
+    }
+
+    /**
+     * @param array{out:array<string,mixed>,kind:string,products:array<int,array<string,mixed>>,found:array<string,mixed>} $run
+     *
+     * @return array<string,mixed>
+     */
+    private function searchOutput(array $run, int $limit): array
+    {
+        $out = $run['out'];
+        if ($out['answer_kind'] === 'shop') {
+            return $out;
+        }
+        $kind = $run['kind'];
+        $found = $run['found'];
+        $products = array_slice($run['products'], 0, $limit);
         if ($products === []) {
             $out['note'] = 'Nothing in the catalogue matches this search.';
 
@@ -562,6 +816,191 @@ final class ShopTools
         }
 
         return $out;
+    }
+
+    /**
+     * Cuando se pide una talla, «exact» es solo lo que se puede comprar en ella. Se miran los resultados de la frase y, si no
+     * bastan, los de la misma frase sin la talla (el buscador puede no tenerla como palabra).
+     *
+     * @param array{sizes:string[],plain:string,bare:bool}                                                                $size
+     * @param array<string,mixed>                                                                                         $in
+     * @param array{out:array<string,mixed>,kind:string,products:array<int,array<string,mixed>>,found:array<string,mixed>} $run
+     *
+     * @return array<string,mixed>
+     */
+    private function inSize(string $q, array $size, array $in, int $limit, array $run): array
+    {
+        $main = $run['kind'] === 'exact' ? $run['products'] : [];
+        $checked = $this->bySize($main, $size);
+        if ($checked === null) {
+            // El número era el del modelo («Pegasus 41»), no una talla.
+            return $this->searchOutput($run, $limit);
+        }
+        $pool = $main;
+        $used = $run;
+        if (count($checked['fits']) < $limit && $size['plain'] !== '' && $size['plain'] !== $q) {
+            $wide = $this->askSearch($size['plain'], $in, self::SIZE_CANDIDATES, false);
+            if ($wide['kind'] === 'exact') {
+                $seen = array_flip(array_column($main, 'id'));
+                $fresh = array_values(array_filter($wide['products'], static function (array $product) use ($seen): bool {
+                    return !isset($seen[$product['id']]);
+                }));
+                $more = $this->bySize($fresh, $size);
+                if ($more === null) {
+                    return $this->searchOutput($run, $limit);
+                }
+                $checked = [
+                    'fits' => array_merge($checked['fits'], $more['fits']),
+                    'info' => $checked['info'] + $more['info'],
+                    'sized' => $checked['sized'] || $more['sized'],
+                ];
+                $pool = array_merge($main, $fresh);
+                if ($main === []) {
+                    $used = $wide;
+                }
+            }
+        }
+        if (!$checked['sized']) {
+            // Nada de esto tiene tallas que elegir («llave del número 13»): se queda como lo da el buscador. Si además ningún
+            // nombre la lleva, se avisa de que la talla no se puede confirmar (03/12/2026: «talla 99» salía como exacta sin más).
+            if ($checked['fits'] !== [] || $size['bare']) {
+                return $this->searchOutput($run, $limit);
+            }
+            if ($main !== [] || $pool === []) {
+                return self::unconfirmedSize($this->searchOutput($run, $limit), $size['sizes']);
+            }
+            // La frase entera no daba nada y sin la talla sí hay producto: «none» sería mentira.
+            $out = $this->searchOutput(['out' => ['query' => $q, 'total' => 0, 'items' => [], 'answer_kind' => 'none'], 'kind' => 'relaxed',
+                'products' => $pool, 'found' => ['understood' => $used['found']['understood'] ?? []]], $limit);
+            unset($out['note']);
+            $out['relaxed'] = ['without' => 'talla ' . implode(' / ', $size['sizes']), 'total' => count($pool)];
+
+            return self::unconfirmedSize($out, $size['sizes']);
+        }
+        $asked = implode(' / ', $size['sizes']);
+        if ($checked['fits'] !== []) {
+            $out = $this->searchOutput(['out' => ['query' => $q, 'total' => 0, 'items' => [], 'answer_kind' => 'none'], 'kind' => 'exact',
+                'products' => $checked['fits'], 'found' => ['understood' => $used['found']['understood'] ?? []]], $limit);
+            $out['items'] = $this->withSize($out['items'], $checked['info'], $size['sizes']);
+            $out['total'] = count($checked['fits']);
+            $out['size'] = ['asked' => $size['sizes'], 'next_step' => 'Every item can be bought now in the size asked for. To add one to the cart '
+                . 'call cart_add with its id as product_id and its variant_id; when it has variants_in_size, ask which one first.'];
+
+            return $out;
+        }
+        if ($pool === []) {
+            $pool = $run['products'];
+        }
+        $out = $this->searchOutput(['out' => ['query' => $q, 'total' => 0, 'items' => [], 'answer_kind' => 'none'], 'kind' => 'relaxed',
+            'products' => $pool, 'found' => ['understood' => $used['found']['understood'] ?? []]], $limit);
+        if ($out['items'] !== []) {
+            foreach ($out['items'] as $i => $item) {
+                $out['items'][$i]['size_available'] = false;
+            }
+            $out['relaxed'] = ['without' => 'talla ' . $asked, 'total' => count($pool)];
+            $out['size'] = ['asked' => $size['sizes']];
+            $out['size_unavailable'] = true;
+            $out['note'] = 'NOT exact matches: none of these can be bought in size ' . $asked . ' right now. Say so, tell which sizes they do '
+                . 'have (option_values) and ask whether another size or another product would do.';
+        }
+
+        return $out;
+    }
+
+    /**
+     * Los productos no publican tallas y ninguno lleva la pedida en el nombre: siguen siendo lo buscado, pero la talla no consta.
+     *
+     * @param array<string,mixed> $out
+     * @param string[]            $sizes
+     *
+     * @return array<string,mixed>
+     */
+    private static function unconfirmedSize(array $out, array $sizes): array
+    {
+        if (empty($out['items'])) {
+            return $out;
+        }
+        $asked = implode(' / ', $sizes);
+        $out['size'] = ['asked' => $sizes, 'confirmed' => false];
+        $note = 'The shop does not publish sizes for these products: size ' . $asked . ' cannot be confirmed. Say so before offering them.';
+        $out['note'] = isset($out['note']) && $out['note'] !== '' ? $out['note'] . ' ' . $note : $note;
+
+        return $out;
+    }
+
+    /**
+     * Qué filas (de Search::ask() o del listado) se pueden comprar en las tallas pedidas: las que tienen una variante de esa talla
+     * a la venta y, entre las que no tienen tallas que elegir, las que la llevan en el nombre.
+     *
+     * @param array<int,array<string,mixed>>              $rows
+     * @param array{sizes:string[],plain:string,bare:bool} $size
+     *
+     * @return array{fits:array<int,array<string,mixed>>,info:array<int,array<int,array<string,mixed>>|null>,sized:bool}|null
+     *         null: la «talla» era un número suelto y resulta ser el de un modelo
+     */
+    private function bySize(array $rows, array $size): ?array
+    {
+        $out = ['fits' => [], 'info' => [], 'sized' => false];
+        if ($rows === []) {
+            return $out;
+        }
+        $ids = array_map('intval', array_column($rows, 'id'));
+        $products = $this->app->service('catalog')->products($ids, $this->app->lang());
+        $products = is_array($products) ? $products : [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $full = isset($products[$id]) && is_array($products[$id]) ? $products[$id] : [];
+            $name = (string) ($full['name'] ?? $row['name'] ?? '');
+            $named = false;
+            foreach ($size['sizes'] as $value) {
+                if ($size['bare'] && SizeFit::isModelNumber($value, $name)) {
+                    return null;
+                }
+                $named = $named || OptionAsk::inText($value, $name);
+            }
+            $variants = SizeFit::variants($full, $size['sizes']);
+            $out['sized'] = $out['sized'] || $variants !== null;
+            if ($variants === null ? $named : $variants !== []) {
+                $out['fits'][] = $row;
+                $out['info'][$id] = $variants;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Cada resultado con la variante de la talla pedida: una sola va en variant_id (y su enlace para comprarla); varias, en
+     * variants_in_size para que se elija.
+     *
+     * @param array<int,array<string,mixed>>                        $items
+     * @param array<int,array<int,array<string,mixed>>|null>        $info
+     * @param string[]                                              $sizes
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function withSize(array $items, array $info, array $sizes): array
+    {
+        foreach ($items as $i => $item) {
+            $variants = $info[(int) $item['id']] ?? null;
+            $items[$i]['size'] = implode(' / ', $sizes);
+            $items[$i]['size_available'] = true;
+            if ($variants === null) {
+                continue;
+            }
+            $items[$i]['available'] = true;
+            if (count($variants) > 1) {
+                $items[$i]['variants_in_size'] = $variants;
+                continue;
+            }
+            $items[$i]['variant_id'] = $variants[0]['variant_id'];
+            $items[$i]['variant_label'] = $variants[0]['label'];
+            if (class_exists('Aifec\\Modules\\Api\\BrowseController') && \Aifec\Modules\Api\BrowseController::enabled($this->app)) {
+                $items[$i]['buy_url'] = \Aifec\Modules\Api\BrowseController::addUrl($this->app, (int) $item['id'], $variants[0]['variant_id']);
+            }
+        }
+
+        return $items;
     }
 
     /**
@@ -911,7 +1350,11 @@ final class ShopTools
     public function getProduct(array $in, array $ctx): array
     {
         $lang = $this->app->lang();
-        $p = $this->app->service('catalog')->product((int) $in['id'], $lang);
+        $id = (int) ($in['id'] ?? $in['product_id'] ?? 0);
+        if ($id < 1) {
+            return ['error' => t('The input is not valid') . ': input.id is required'];
+        }
+        $p = $this->app->service('catalog')->product($id, $lang);
         if ($p === null) {
             return ['error' => t('Product not found')];
         }
@@ -1858,6 +2301,30 @@ final class ShopTools
     }
 
     /**
+     * Los resultados de una búsqueda para los programas (MCP y API): sin lo que repite otro campo ni lo que solo usa la tarjeta
+     * del chat (la segunda foto). El desglose del impuesto de cada producto está en get_product.
+     *
+     * @param array<string,mixed> $result lo que devolvió search_products
+     *
+     * @return array<string,mixed>
+     */
+    public static function lean(array $result): array
+    {
+        foreach (isset($result['items']) && is_array($result['items']) ? $result['items'] : [] as $i => $item) {
+            unset($item['image2'], $item['price_detail'], $item['price_formatted']);
+            if (!empty($item['option_values'])) {
+                unset($item['options']);
+            }
+            if (isset($item['matched_attributes'], $item['matches']) && $item['matched_attributes'] === $item['matches']) {
+                unset($item['matched_attributes']);
+            }
+            $result['items'][$i] = $item;
+        }
+
+        return $result;
+    }
+
+    /**
      * Las opciones de un producto con los valores que se pueden comprar ahora («Talla: 39, 40, 42»), sacadas de lo que la
      * tarjeta del catálogo ya trae para comprar desde el listado. Vacío si no tiene opciones o no se puede comprar.
      *
@@ -2172,7 +2639,8 @@ final class ShopTools
         $titles = [];
         try {
             $methods = $app->service('payments')->available([
-                'total' => $total, 'currency' => $this->currency(), 'country' => $country, 'needs_shipping' => true,
+                // Sin carrito, un importe corriente: con 0 se caen las formas de pago que tienen un mínimo (PayPal no salía).
+                'total' => $total > 0 ? $total : 5000, 'currency' => $this->currency(), 'country' => $country, 'needs_shipping' => true,
                 'customer_id' => null, 'lang' => $app->lang(),
             ]);
             foreach ($methods as $method) {

@@ -20,14 +20,23 @@ final class AssistantTasks
 {
     /**
      * «assistant.purge»: borra las conversaciones que llevan más de «assistant.retention_days» días (30) sin actividad.
-     * Lo que escribe un cliente puede llevar datos personales, así que no se guarda para siempre. Devuelve una nota
-     * corta, o null si no había nada que borrar.
+     * Lo que escribe un cliente puede llevar datos personales, así que no se guarda para siempre. Borra también los apuntes
+     * de las llamadas de programas con más de AgentLog::KEEP_DAYS días. Devuelve una nota corta, o null si no había nada.
      */
     public static function purge(App $app): ?string
     {
         $days = $app->settings()->int('assistant.retention_days', 30);
         $done = (new Conversations($app))->purge($days);
 
-        return $done['conversations'] > 0 ? $done['conversations'] . ' conversations, ' . $done['messages'] . ' messages' : null;
+        $calls = AgentLog::purge($app);
+        $notes = [];
+        if ($done['conversations'] > 0) {
+            $notes[] = $done['conversations'] . ' conversations, ' . $done['messages'] . ' messages';
+        }
+        if ($calls > 0) {
+            $notes[] = $calls . ' program calls';
+        }
+
+        return $notes === [] ? null : implode(', ', $notes);
     }
 }

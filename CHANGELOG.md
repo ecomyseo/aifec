@@ -1,5 +1,13 @@
 # Sin publicar
 
+## Compra por agentes
+
+- Pedida una talla, la búsqueda del MCP y de la API solo da por exactos los productos que se pueden comprar ahora en esa talla, cada uno con su `variant_id`; si no hay ninguno, enseña lo parecido y lo dice. `get_product` admite también `product_id`.
+- «¿Puedo devolverlo?», «¿cuánto tarda en llegar?» o «¿aceptáis PayPal?» reciben la respuesta de la tienda con la dirección de su página (y quién paga la devolución); si la frase pide además un producto, van las dos cosas.
+- «Baratas» ordena por precio en vez de vaciar la búsqueda, «que no sean de oferta» no filtra las ofertas y el corrector no cambia palabras bien escritas («regalo» ya no se busca como «regula»).
+- Los medios de pago se llaman igual en todas partes (PayPal por su nombre), la respuesta de búsqueda del MCP y de la API pesa menos, `llms.txt` y `/buy-with-links` traen ejemplos de conversación y `/buscar.md` deja de dar 404.
+- Pantalla nueva «Compras de agentes» en el asistente: llamadas por puerta y herramienta, errores y hasta dónde llegan las compras.
+
 ## Buscadores
 
 - Las categorías y las marcas sin ningún producto que enseñar salen del mapa del sitio y su página lleva «noindex, follow»; vuelven solas en cuanto tienen productos.

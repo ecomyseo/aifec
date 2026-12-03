@@ -30,6 +30,7 @@ return static function (Router $r, App $app): void {
         $r->get('', [AssistantAdminController::class, 'index'])->name('admin.assistant');
         $r->post('/{id:\d+}/reply', [AssistantAdminController::class, 'answerRequest'])->name('admin.assistant.reply');
         $r->get('/unanswered', [AssistantAdminController::class, 'unanswered'])->name('admin.assistant.unanswered');
+        $r->get('/agents', [AssistantAdminController::class, 'agents'])->name('admin.assistant.agents');
         $r->get('/{id:\d+}', [AssistantAdminController::class, 'show'])->name('admin.assistant.show');
     });
 };

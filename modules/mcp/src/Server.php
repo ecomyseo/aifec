@@ -187,6 +187,7 @@ final class Server
             'capabilities' => ['tools' => ['listChanged' => false], 'resources' => ['subscribe' => false, 'listChanged' => false]],
             'serverInfo' => ['name' => 'aifec', 'title' => $shop, 'version' => self::VERSION],
             'instructions' => 'This is the online shop ' . $shop . '. Use search_products and get_product to find things, then cart_add to build a cart (it belongs to this session). '
+                . 'Search with words in the language of the shop («' . $this->app->lang() . '»), translating if the person speaks another one; questions about the shop (payment, delivery, returns) can be asked to search_products too. '
                 . 'To buy: checkout_set_customer, checkout_shipping_options and checkout_set_shipping, checkout_payment_options and checkout_set_payment, then checkout_review. '
                 . 'Show the person the total from the review and wait for a clear yes before calling checkout_place with the confirm_token and buyer_confirmed true. For security the shop emails a 6-digit verification code to the buyer when you review: tell the person, ask for it, wait, and send it as buyer_code (an API key with the scope orders:create does not need it). '
                 . 'When the person describes a need instead of a product, show them two or three products of this shop that fit (name and price), when there are, and call cart_add only for the one they choose. '

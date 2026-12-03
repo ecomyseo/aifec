@@ -90,6 +90,11 @@ final class Ask
         return $this->vocabulary;
     }
 
+    public function words(): Words
+    {
+        return $this->words;
+    }
+
     public function answers(): Answers
     {
         return $this->answers;
@@ -679,10 +684,14 @@ final class Ask
         $live = $mode !== self::AI_CACHED;
         $query = trim($query);
 
-        $shop = $query !== '' ? $this->answers->shop($query, $lang) : null;
+        // «Zapatillas talla 42 y cómo devuelvo»: se buscan los productos y la pregunta se contesta aparte (policy).
+        $question = $query !== '' ? $this->answers->question($query, $lang) : null;
+        $searched = $question !== null && $question['rest'] !== '' ? $question['rest'] : $query;
+        $policy = $searched !== $query ? $this->answers->policy($question['topics'], $query, $lang) : null;
+        $shop = $searched !== '' ? $this->answers->shop($searched, $lang) : null;
         // Una pregunta sobre la tienda («¿cuánto tarda el envío?») se contesta con los datos de la tienda: no se gasta IA en ella.
         $allowAi = $allowAi && $shop === null;
-        $plan = $this->plan($query, $lang, $allowAi, $live);
+        $plan = $this->plan($searched, $lang, $allowAi, $live);
         $run = $query === ''
             ? ['plan' => $plan, 'listing' => null, 'text' => null, 'found' => false, 'relaxed' => null, 'related' => null, 'dropped' => '']
             : $this->run($plan, ['per_page' => $limit, 'page' => 1], $allowAi, $live);
@@ -716,7 +725,7 @@ final class Ask
             }
         }
 
-        return [
+        $result = [
             'query' => $query,
             'lang' => $lang,
             'understood' => [
@@ -737,6 +746,11 @@ final class Ask
             'related' => $run['related'] !== null ? $this->products($run['related']['items'], $plan, $lang) : [],
             'answer_kind' => $kind,
         ];
+        if ($policy !== null) {
+            $result['policy'] = $policy;
+        }
+
+        return $result;
     }
 
     /**

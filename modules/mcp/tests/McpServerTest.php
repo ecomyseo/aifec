@@ -30,6 +30,7 @@ test('initialize: la versión del protocolo, las capacidades, quién es el servi
     same('Muebles Ejemplo', $json['result']['serverInfo']['title']);
     same('1.0.0', $json['result']['serverInfo']['version']);
     contains('checkout_place', $json['result']['instructions']);
+    contains('Search with words in the language of the shop («es»)', $json['result']['instructions']);
     contains('Muebles Ejemplo', $json['result']['instructions']);
     check(preg_match('/^[a-f0-9]{32}$/D', $r->headers['Mcp-Session-Id']) === 1, 'entrega la sesión en Mcp-Session-Id');
     contains('no-store', $r->headers['Cache-Control']);
@@ -115,8 +116,14 @@ test('tools/call de search_products devuelve productos, con el precio en céntim
     contains('59,90', $items[0]['price']);
     contains('Silla roja', $result['content'][0]['text']);
     contains('https://tienda.test/', $items[0]['url']);
+    // La respuesta del buscador va corta: ni la segunda foto, ni el desglose del impuesto, ni el precio dos veces.
+    foreach (['image2', 'price_detail', 'price_formatted'] as $key) {
+        same(false, array_key_exists($key, $items[0]), $key);
+    }
+    check(isset($items[0]['image'], $items[0]['tax_included'], $items[0]['availability'], $items[0]['buy_url']), 'lo que hace falta sigue');
 
     $product = mcpTool($app, 'get_product', ['id' => $ids['silla_roja']]);
+    check(array_key_exists('price_detail', $product['structuredContent']), 'el desglose, en la ficha');
     same('SIL-001', $product['structuredContent']['sku']);
     $categories = mcpTool($app, 'list_categories');
     check(count($categories['structuredContent']['categories']) >= 3, 'las categorías');

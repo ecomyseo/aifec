@@ -14,6 +14,7 @@ namespace Aifec\Modules\Api;
 use Aifec\Kernel\App;
 use Aifec\Kernel\HttpError;
 use Aifec\Kernel\RateLimiter;
+use Aifec\Modules\Assistant\AgentLog;
 use Aifec\Modules\Assistant\Masker;
 use Aifec\Modules\Assistant\ShopTools;
 use Aifec\Modules\Orders\Checkout\BuyerCode;
@@ -157,6 +158,7 @@ final class Checkout
         if (!$trusted) {
             // Sin clave de confianza manda el código que la tienda envió al comprador: es la persona quien confirma.
             $refusal = BuyerCode::refusal($app, $token, isset($input['buyer_code']) ? $input['buyer_code'] : null);
+            AgentLog::record($app, AgentLog::door($app), 'buyer_code', $refusal === null ? null : (string) $refusal[1]);
             if ($refusal !== null) {
                 // Con demasiados intentos el mensaje manda a la persona «a la caja»: va la dirección que abre este carrito.
                 throw new HttpError($refusal[0], $refusal[1] . ((int) $refusal[0] === 429 ? ': ' . self::checkoutUrl($app) : ''));

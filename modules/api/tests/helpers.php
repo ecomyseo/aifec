@@ -149,3 +149,62 @@ if (!function_exists('apiApp')) {
         return $app->db()->select('SELECT * FROM {orders} ORDER BY id');
     }
 }
+
+if (!function_exists('linksApp')) {
+    /**
+     * La tienda de estas pruebas deja escribir los datos del comprador en la dirección (ajuste «api.links.details_in_address»): es el flujo
+     * de los asistentes que solo abren direcciones, que sigue existiendo cuando la tienda lo enciende. Con el ajuste de serie (apagado) lo
+     * prueba ApiLinksPrivacyTest.
+     *
+     * @param array<string,mixed> $ajustes
+     * @param string[]            $modulos
+     */
+    function linksApp(array $ajustes = [], array $modulos = []): \Aifec\Kernel\App
+    {
+        return apiApp($ajustes + ['api.links.details_in_address' => true], $modulos);
+    }
+
+    /**
+     * Abre una dirección de las que da la tienda (con su dominio), como lo haría un asistente: un GET sin cabeceras ni cuerpo.
+     *
+     * @return array{0:int,1:array<string,mixed>,2:\Aifec\Kernel\Response}
+     */
+    function linksOpen(\Aifec\Kernel\App $app, string $url, bool $json = true): array
+    {
+        $ruta = (string) preg_replace('#^https?://[^/]+#', '', $url);
+        $request = \Aifec\Kernel\Request::create('GET', $ruta, [], [], $json ? ['accept' => 'application/json'] : []);
+        $request->host = 'tienda.test';
+        $request->secure = true;
+        $request->ip = '127.0.0.1';
+        $r = $app->handle($request);
+        $data = json_decode($r->body, true);
+
+        return [$r->status, is_array($data) ? $data : [], $r];
+    }
+
+    /**
+     * La dirección del paso siguiente cuyo texto contiene $trozo, tal como la da la respuesta.
+     *
+     * @param array<string,mixed> $answer
+     */
+    function linksNext(array $answer, string $trozo): string
+    {
+        foreach (isset($answer['next']) && is_array($answer['next']) ? $answer['next'] : [] as $link) {
+            if (strpos((string) $link['url'], $trozo) !== false) {
+                return (string) $link['url'];
+            }
+        }
+        check(false, 'la respuesta trae un enlace con «' . $trozo . '»: ' . json_encode(isset($answer['next']) ? $answer['next'] : null));
+
+        return '';
+    }
+
+    /** El código que la tienda ha mandado por correo (su asunto empieza por él). */
+    function linksCode(\Aifec\Kernel\App $app): string
+    {
+        $subject = (string) $app->db()->value("SELECT subject FROM {mail_messages} WHERE template = 'buyer_code' ORDER BY id DESC");
+        preg_match('/^([0-9]{6}) /', $subject, $m);
+
+        return isset($m[1]) ? $m[1] : '';
+    }
+}

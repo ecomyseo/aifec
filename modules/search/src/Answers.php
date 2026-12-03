@@ -174,6 +174,11 @@ final class Answers
      */
     public function shop(string $query, string $lang): ?array
     {
+        $question = $this->question($query, $lang);
+        if ($question !== null) {
+            // Con productos delante («zapatillas talla 42 y cómo devuelvo») no es solo una pregunta: se buscan y la respuesta va aparte.
+            return $question['rest'] === '' ? $this->policy($question['topics'], $query, $lang) : null;
+        }
         $tokens = [];
         if (preg_match_all('/[\p{L}\p{M}\p{N}]+/u', $query, $m) !== false) {
             foreach ($m[0] as $word) {
@@ -227,6 +232,114 @@ final class Answers
         }
 
         return ['topic' => $topic, 'text' => $text, 'url' => $url];
+    }
+
+    /**
+     * Una pregunta entera sobre devoluciones o plazos dentro de la frase («puedo devolver…», «cuánto tarda en llegar»). rest: los
+     * productos que se pedían antes de preguntar, para buscarlos («busco zapatillas talla 38 y cómo funcionan las devoluciones»);
+     * '' si la frase entera es la pregunta, aunque nombre un producto («política de devoluciones de zapatillas»).
+     *
+     * @return array{rest:string,topics:string[]}|null null: la frase no lleva ninguna de esas preguntas
+     */
+    public function question(string $query, string $lang): ?array
+    {
+        if ((int) preg_match_all('/[\p{L}\p{M}\p{N}]+/u', $query, $m, PREG_OFFSET_CAPTURE) < 1) {
+            return null;
+        }
+        $tokens = [];
+        foreach ($m[0] as $hit) {
+            $tokens[] = Words::fold((string) $hit[0]);
+        }
+        $first = null;
+        $found = [];
+        foreach (['shipping' => 'ask_delivery', 'returns' => 'ask_returns'] as $topic => $list) {
+            foreach ($this->words->phrases($list, $lang) as $phrase) {
+                $at = self::find($tokens, $phrase);
+                if ($at !== null) {
+                    $found[$topic] = true;
+                    $first = $first === null ? $at : min($first, $at);
+                }
+            }
+        }
+        if ($first === null) {
+            return null;
+        }
+        $topics = [];
+        foreach (['shipping', 'returns'] as $topic) {
+            foreach ($this->words->phrases('topic_' . $topic, $lang) as $phrase) {
+                if (self::find($tokens, $phrase) !== null) {
+                    $found[$topic] = true;
+                }
+            }
+            if (isset($found[$topic])) {
+                $topics[] = $topic;
+            }
+        }
+        $end = $first;
+        while ($end > 0 && $this->filler($tokens[$end - 1], $lang)) {
+            --$end;
+        }
+        $rest = '';
+        if ($end > 0 && !$this->words->has('ask_openers', $lang, $tokens[0])) {
+            for ($i = 0; $i < $end; ++$i) {
+                if (!$this->filler($tokens[$i], $lang) && mb_strlen($tokens[$i], 'UTF-8') >= 3 && preg_match('/\p{L}/u', $tokens[$i]) === 1) {
+                    $from = (int) $m[0][0][1];
+                    $rest = rtrim(substr($query, $from, (int) $m[0][$end][1] - $from), " ,;.:?!-\t");
+                    break;
+                }
+            }
+        }
+
+        return ['rest' => $rest, 'topics' => $topics];
+    }
+
+    /** Una palabra que no nombra ningún producto: de relleno o de uno de los temas de la tienda. */
+    private function filler(string $word, string $lang): bool
+    {
+        if ($this->words->has('glue', $lang, $word) || $this->words->has('and', $lang, $word)) {
+            return true;
+        }
+        foreach (self::TOPICS as $topic) {
+            if ($this->words->has('topic_' . $topic, $lang, $word)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Lo que la tienda contesta sobre esos temas, junto.
+     *
+     * @param string[] $topics
+     *
+     * @return array{topic:string,text:string,url:string}|null null: la tienda no tiene nada que decir de ellos
+     */
+    public function policy(array $topics, string $query, string $lang): ?array
+    {
+        $tokens = [];
+        if (preg_match_all('/[\p{L}\p{M}\p{N}]+/u', $query, $m) !== false) {
+            foreach ($m[0] as $word) {
+                $tokens[] = Words::fold((string) $word);
+            }
+        }
+        $covered = [];
+        $place = $this->place($tokens, $this->words->places($lang), $lang, $covered);
+        $first = '';
+        $url = '';
+        $texts = [];
+        foreach ($topics as $topic) {
+            $page = $this->page($topic, $lang);
+            $text = $this->text($topic, $place, $lang);
+            if ($text === '' && $page === null) {
+                continue;
+            }
+            $first = $first === '' ? $topic : $first;
+            $url = $url === '' ? (string) $page : $url;
+            $texts[] = $text !== '' ? $text : $this->app->i18n()->t('You will find the information on this page.', [], $lang);
+        }
+
+        return $texts === [] ? null : ['topic' => $first, 'text' => implode(' ', array_unique($texts)), 'url' => $url];
     }
 
     /**
@@ -313,7 +426,10 @@ final class Answers
             if ($own > 0) {
                 $own = min(365, $own);
 
-                return $i18n->tn('You can return a product within {n} day.', 'You can return a product within {n} days.', $own, ['n' => $own], $lang);
+                // Quién paga la vuelta, con las palabras de la tienda: es la mitad de lo que se pregunta.
+                $payer = trim(strip_tags($settings->str('returns.return_shipping_payer')));
+
+                return trim($i18n->tn('You can return a product within {n} day.', 'You can return a product within {n} days.', $own, ['n' => $own], $lang) . ' ' . $payer);
             }
             $semantic = $this->app->has('semantic') ? $this->app->service('semantic') : null;
             $returns = is_object($semantic) && is_callable([$semantic, 'returns']) ? $semantic->returns() : null;
@@ -448,7 +564,8 @@ final class Answers
         $titles = [];
         try {
             $methods = $this->app->service('payments')->available([
-                'total' => 0, 'currency' => $this->app->settings()->str('shop.currency', 'EUR'),
+                // Un importe corriente: con 0 se caen las formas de pago que tienen un mínimo (PayPal no salía).
+                'total' => 5000, 'currency' => $this->app->settings()->str('shop.currency', 'EUR'),
                 'country' => strtoupper(trim($this->app->settings()->str('shipping.default_country', 'ES'))), 'needs_shipping' => true,
                 'customer_id' => null, 'lang' => $lang,
             ]);

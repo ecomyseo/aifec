@@ -14,63 +14,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../../orders/tests/FrontKit.php';
 
-/**
- * La tienda de estas pruebas deja escribir los datos del comprador en la dirección (ajuste «api.links.details_in_address»): es el flujo
- * de los asistentes que solo abren direcciones, que sigue existiendo cuando la tienda lo enciende. Con el ajuste de serie (apagado) lo
- * prueba ApiLinksPrivacyTest.
- *
- * @param array<string,mixed> $ajustes
- * @param string[]            $modulos
- */
-function linksApp(array $ajustes = [], array $modulos = []): \Aifec\Kernel\App
-{
-    return apiApp($ajustes + ['api.links.details_in_address' => true], $modulos);
-}
-
-/**
- * Abre una dirección de las que da la tienda (con su dominio), como lo haría un asistente: un GET sin cabeceras ni cuerpo.
- *
- * @return array{0:int,1:array<string,mixed>,2:\Aifec\Kernel\Response}
- */
-function linksOpen(\Aifec\Kernel\App $app, string $url, bool $json = true): array
-{
-    $ruta = (string) preg_replace('#^https?://[^/]+#', '', $url);
-    $request = \Aifec\Kernel\Request::create('GET', $ruta, [], [], $json ? ['accept' => 'application/json'] : []);
-    $request->host = 'tienda.test';
-    $request->secure = true;
-    $request->ip = '127.0.0.1';
-    $r = $app->handle($request);
-    $data = json_decode($r->body, true);
-
-    return [$r->status, is_array($data) ? $data : [], $r];
-}
-
-/**
- * La dirección del paso siguiente cuyo texto contiene $trozo, tal como la da la respuesta.
- *
- * @param array<string,mixed> $answer
- */
-function linksNext(array $answer, string $trozo): string
-{
-    foreach (isset($answer['next']) && is_array($answer['next']) ? $answer['next'] : [] as $link) {
-        if (strpos((string) $link['url'], $trozo) !== false) {
-            return (string) $link['url'];
-        }
-    }
-    check(false, 'la respuesta trae un enlace con «' . $trozo . '»: ' . json_encode(isset($answer['next']) ? $answer['next'] : null));
-
-    return '';
-}
-
-/** El código que la tienda ha mandado por correo (su asunto empieza por él). */
-function linksCode(\Aifec\Kernel\App $app): string
-{
-    $subject = (string) $app->db()->value("SELECT subject FROM {mail_messages} WHERE template = 'buyer_code' ORDER BY id DESC");
-    preg_match('/^([0-9]{6}) /', $subject, $m);
-
-    return isset($m[1]) ? $m[1] : '';
-}
-
 test('la compra entera solo abriendo direcciones: cada respuesta trae la del paso siguiente, y el pedido solo se hace con el código del comprador', function (): void {
     $app = linksApp();
     $app->settings()->set('api.browser_agents_allowed', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36');
@@ -81,6 +24,8 @@ test('la compra entera solo abriendo direcciones: cada respuesta trae la del pas
     contains('no-store', (string) $response->headers['Cache-Control'], 'no se guarda en caché');
     contains('noindex', (string) $response->headers['X-Robots-Tag'], 'ni se indexa');
     contains('verification code', (string) json_encode($guide['data']['rules']), 'la guía avisa del código');
+    contains('Search with words in the language of the shop', (string) json_encode($guide['data']['rules']), 'y en qué idioma buscar');
+    contains('ask for the code the shop emails them and place the order', (string) json_encode($guide['data']['rules']), 'con un ejemplo de compra');
 
     [$status, $start] = linksOpen($app, linksNext($guide, '/go/start'));
     same(200, $status);
@@ -462,6 +407,8 @@ test('para el lector que no monta direcciones: el código se teclea con enlaces,
     // Como página de texto (lo que lee el asistente): las diez direcciones van escritas y la guía cuenta el paso.
     [, , $guide] = linksOpen($app, 'https://tienda.test/buy-with-links', false);
     contains('una cifra por página', $guide->body);
+    contains('Busca con palabras en el idioma de la tienda', $guide->body);
+    contains('Un ejemplo: la persona te pide un producto en su talla', $guide->body);
     contains('Escribe esa dirección en tu respuesta a la persona', $guide->body, 'y pide al asistente que guarde la dirección del teclado');
     // La revisión también se lo dice, junto a la dirección: ChatGPT la perdía de un turno a otro (16/11/2026).
     $padEntry = null;

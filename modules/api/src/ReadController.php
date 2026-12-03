@@ -193,14 +193,16 @@ final class ReadController
         if (Agent::flag($request, 'in_stock')) {
             $input['in_stock_only'] = true;
         }
-        $result = Agent::tool($this->app, 'search_products', $input);
+        $result = \Aifec\Modules\Assistant\ShopTools::lean(Agent::tool($this->app, 'search_products', $input));
         $items = isset($result['items']) && is_array($result['items']) ? $result['items'] : [];
         unset($result['items']);
         // Con dos palabras o más que solo casan por la descripción larga (ninguna por el nombre, la marca, la categoría…), el resultado no es
         // una respuesta exacta: es lo más parecido (verificación del 24/11/2026: «pasarela de pago» salía «exact» con una ficha que lo dice
         // a mitad de su descripción).
         if (($result['answer_kind'] ?? '') === 'exact' && $items !== [] && $this->app->has('search')) {
-            $found = $this->app->service('search')->query($q, ['lang' => $this->app->lang(), 'limit' => 200]);
+            // La talla, «barato» o una pregunta de la tienda no son palabras del producto: no cuentan para esto.
+            $words = (new \Aifec\Modules\Assistant\ShopTools($this->app))->productWords($q);
+            $found = $this->app->service('search')->query($words, ['lang' => $this->app->lang(), 'limit' => 200]);
             if (is_array($found) && !empty($found['weak']) && isset($found['terms']) && (int) $found['terms'] >= 2) {
                 $result['answer_kind'] = 'related';
                 $result['note'] = 'These are the closest products: none of them has the words of the search in its name, brand or category, only in its long description.';

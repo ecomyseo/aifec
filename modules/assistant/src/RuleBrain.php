@@ -550,6 +550,9 @@ final class RuleBrain
             $this->refineChips();
             return;
         }
+        if (!empty($result['shop_policy'])) {
+            $this->say((string) $result['shop_policy']);
+        }
         $text = t('Here are the best matches for «{q}»:', ['q' => isset($result['corrected']) ? (string) $result['corrected'] : $query]);
         if (isset($result['corrected'])) {
             $text = t('Showing results for «{q}», the closest to what you typed:', ['q' => (string) $result['corrected']]);

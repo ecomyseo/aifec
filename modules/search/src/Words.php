@@ -65,6 +65,21 @@ final class Words
     }
 
     /**
+     * ¿Está bien escrita (ya normalizada) aunque el catálogo no la use? El corrector de erratas no la cambia por otra parecida
+     * (03/12/2026: «regalo para un corredor» se buscaba como «regula»).
+     */
+    public function spelt(string $lang, string $word): bool
+    {
+        foreach (['spelt', 'glue', 'and', 'topic_shipping', 'topic_returns', 'topic_payment', 'topic_contact'] as $list) {
+            if ($this->has($list, $lang, $word)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Las unidades de medida: unidad normalizada => las formas con que se escribe («m» => m, metro, metros).
      *
      * @return array<string,string[]>
@@ -183,6 +198,17 @@ final class Words
                 return $i18n->t('contact, phone, telephone, email, address, opening hours', [], $lang);
             case 'glue':
                 return $i18n->t('do, does, you, we, can, i, how, much, many, when, where, what, is, are, the, a, an, to, of, in, for, your, our, ways, way, methods, method, policy, costs, cost, cheap, time, long, takes', [], $lang);
+            // Preguntas enteras sobre la tienda: lo son aunque nombren un producto («política de devoluciones de zapatillas»).
+            case 'ask_returns':
+                return $i18n->t('can i return, how do i return, how to return, i want to return, return policy, returns policy, return period, return costs, who pays the return, how do returns work, change the size, size exchange, what if they do not fit, if they do not fit, with a good return policy, that can be returned', [], $lang);
+            case 'ask_delivery':
+                return $i18n->t('how long does it take, when will it arrive, when will i receive, will it arrive before, delivery time, delivery times', [], $lang);
+            // Con estas palabras al principio, lo que va delante de la pregunta no es un producto que buscar («si compro hoy…»).
+            case 'ask_openers':
+                return $i18n->t('if, when, how, who, where, can', [], $lang);
+            // Palabras corrientes de quien compra que el corrector de erratas no toca.
+            case 'spelt':
+                return $i18n->t('gift, gifts, present, presents, size, sizes, shoes, running, runner, runners, men, women, kids, beginner, beginners', [], $lang);
             case 'places':
                 return $i18n->t('canary islands=canarias, balearic islands=baleares, ceuta=ceuta, melilla=melilla, mainland spain=peninsula', [], $lang);
         }

@@ -290,7 +290,7 @@ final class Search
      * @param array<string,mixed> $options
      *
      * @return array<string,mixed> query, lang, understood (filters, text, corrected, ai), products, answer, shop, total, relaxed,
-     *                             related (productos que salen por significado, aparte de «products» y de «total») y answer_kind
+     *                             policy (solo si una pregunta de la tienda acompaña a la búsqueda: lo que contesta), related (productos que salen por significado, aparte de «products» y de «total») y answer_kind
      *                             (exact, relaxed, related, shop o none)
      */
     public function ask(string $query, array $options = []): array
@@ -383,6 +383,9 @@ final class Search
             }
             $stem = (string) $group['alts'][0][0];
             if (isset($info[$stem]) && $info[$stem]['df'] > 0) {
+                continue;
+            }
+            if ($this->asker()->words()->spelt($lang, Words::fold((string) $group['chunk']))) {
                 continue;
             }
             $near = $this->closest($lang, $stem);

@@ -90,6 +90,24 @@ test('una coincidencia solo por la descripción larga con varias palabras no se 
     notContains('Nothing in the catalogue', (string) json_encode($none));
 });
 
+test('«baratas», «sin ofertas» o una pregunta de la tienda en la frase no convierten la respuesta exacta en «parecidos»', function (): void {
+    // deportetotal.es, 03/12/2026: «zapatillas running mujer baratas» y «zapatillas talla 42» salían «related» porque esas palabras
+    // solo estaban en las descripciones largas.
+    $app = apiApp();
+    aifecProduct($app, ['name' => 'Zapatillas de running Ejemplo', 'price' => 4000, 'images' => 1, 'stock' => 9,
+        'summary' => 'Zapatillas ligeras.', 'description' => 'De las más baratas, sin ofertas engañosas. Talla 42 disponible.']);
+    searchService($app)->reindexNow();
+    foreach (['zapatillas running baratas', 'zapatillas running sin ofertas'] as $q) {
+        $meta = apiJson(apiCall($app, 'GET', '/api/v1/search?q=' . rawurlencode($q)))['meta'];
+        same('exact', $meta['answer_kind'], $q . ': ' . ($meta['note'] ?? ''));
+    }
+    $shop = new \Aifec\Modules\Assistant\ShopTools($app);
+    same('zapatillas running', $shop->productWords('zapatillas running baratas'));
+    same('zapatillas running', $shop->productWords('zapatillas running talla 42'));
+    same('zapatillas running', $shop->productWords('zapatillas running que no sean de oferta'));
+    same('zapatillas running', $shop->productWords('zapatillas running y como devuelvo'));
+});
+
 test('el total y los datos cuadran, o la respuesta dice que están limitados y a cuánto', function (): void {
     $app = apiApp();
     apiSearchShop($app);

@@ -142,9 +142,45 @@ final class Llms
         $links[] = ['title' => t('What this shop offers to machines'), 'url' => $app->url()->abs('/.well-known/aifec.json', [], ''), 'note' => '', 'ref' => null];
         $sections[] = ['id' => 'howto', 'title' => t('How to query this shop'), 'links' => $links];
 
+        // Cómo se busca aquí, con búsquedas de verdad de esta tienda: lo segundo que lee un agente, tras las páginas principales.
+        $search = self::search($s, $sections);
+        if ($search !== null) {
+            array_splice($sections, 1, 0, [$search]);
+        }
+
         $filtered = $app->hooks()->apply('llms.sections', $sections);
 
         return is_array($filtered) ? array_values($filtered) : $sections;
+    }
+
+    /**
+     * La sección «Cómo buscar»: en qué idioma, cómo va una compra y unas búsquedas ya escritas (una categoría de la tienda y las
+     * tres preguntas que más hace un comprador). Null si la tienda no tiene el buscador en texto.
+     *
+     * @param array<int,array<string,mixed>> $sections las ya hechas, de donde sale la primera categoría
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function search(Semantic $s, array $sections): ?array
+    {
+        $app = $s->app();
+        if (!$app->router()->has('search.md')) {
+            return null;
+        }
+        $phrases = [];
+        foreach ($sections as $section) {
+            if ($section['id'] === 'categories') {
+                $phrases[] = mb_strtolower((string) $section['links'][0]['title'], 'UTF-8');
+            }
+        }
+        array_push($phrases, t('How can I pay?'), t('How do I return an order?'), t('How long does delivery take?'));
+        $base = $s->abs($app->url()->route('search.md'));
+        $links = [];
+        foreach ($phrases as $phrase) {
+            $links[] = ['title' => '«' . $phrase . '»', 'url' => $base . '?q=' . rawurlencode($phrase), 'note' => '', 'ref' => null];
+        }
+
+        return ['id' => 'search', 'title' => t('How to search this shop'), 'intro' => t('Search with words in the language of this shop («{lang}»): translate what the person asks if they speak another one. Short phrases work best: what it is, for whom, the size and the maximum price. An example of a purchase: search, show two or three products with their price, add only the one the person chooses, review the order, ask them for the code the shop emails them and place the order with it. The person pays.', ['lang' => $app->lang()]), 'links' => $links];
     }
 
     /**

@@ -15,6 +15,7 @@ use Aifec\Kernel\App;
 use Aifec\Kernel\HttpError;
 use Aifec\Kernel\Request;
 use Aifec\Kernel\Response;
+use Aifec\Modules\Assistant\AgentLog;
 use Aifec\Modules\Orders\Front\OrderPageController;
 
 /**
@@ -65,6 +66,9 @@ final class BrowseController
      * se negaba a abrir una dirección que no había leído (medido el 16/11/2026).
      */
     private const CODE_STEP = 1;
+
+    /** @var array<string,mixed> lo que han dicho la revisión o el pedido de esta petición, para apuntarlo */
+    private $outcome = [];
 
     /** La misma compra con enlaces fuera de /api/v1 (ver Routes). */
     public const ALIAS = '/buy-with-links';
@@ -268,6 +272,8 @@ final class BrowseController
             'rules' => [
                 'You never pay and you never see payment details: placing the order only creates it. The person authorises it with a code the shop emails them and pays afterwards, themselves, on the page of the shop. So when a person asks you to buy here for them, you can: you do not need their card, their PayPal or a key.',
                 'Prices and totals always come from the shop: never calculate them.',
+                'Search with words in the language of the shop: translate what the person asks if they speak another one.',
+                'An example: the person asks you for a product in their size and under a price. Search those words, show them two or three with their price, add the one they choose, send them to the form of the shop for their details, choose delivery and payment with them, review, ask for the code the shop emails them and place the order.',
                 'When the person describes a need instead of a product, show them two or three products of this shop that fit (name and price), when there are, and add to the cart only the one they choose: never before they choose.',
                 'At the review the shop sends a 6-digit verification code to the buyer. Ask the person for it and wait: the order is only placed with that code.',
                 'If your tool only opens addresses written in a page, the review gives you an address to enter that code with links, one digit per page. Write that address in your answer to the person when you ask for the code: you will need it when they give it to you.',
@@ -298,10 +304,57 @@ final class BrowseController
     public function go(Request $request, array $params): Response
     {
         $this->format($request);
+        $tool = $this->noted($request, $params);
+        $this->outcome = [];
         try {
-            return $this->step($request, $params);
+            $response = $this->step($request, $params);
         } catch (HttpError $e) {
+            $this->note($tool, $e->getMessage());
+
             return $this->failure($e);
+        } catch (\Throwable $e) {
+            $this->note($tool, 'The server could not process the request');
+
+            throw $e;
+        }
+        $number = $tool === 'checkout_place' && isset($this->outcome['number']) ? (string) $this->outcome['number'] : '';
+        $this->note($tool, AgentLog::outcome($tool, $this->outcome), $number);
+
+        return $response;
+    }
+
+    /**
+     * Con qué nombre se apunta este paso en el panel «Agent purchases», o '' si no se apunta: el teclado del código, un paso que
+     * no existe, «add» sin producto (es pedir el catálogo), HEAD y un navegador al que no se le deja.
+     *
+     * @param array<string,string> $params
+     */
+    private function noted(Request $request, array $params): string
+    {
+        $step = isset($params['step']) ? (string) $params['step'] : '';
+        if ($request->method === 'HEAD' || !self::enabled($this->app) || \Aifec\Kernel\BrowserCommerce::blocked($this->app, $request)) {
+            return '';
+        }
+        if ($step === 'start') {
+            return 'cart_start';
+        }
+        if ($step === 'add') {
+            return $this->hasProduct($request, $params) ? 'cart_add' : '';
+        }
+        if ($step === 'cart') {
+            return $request->get('qty') === null ? 'cart_view' : 'cart_update';
+        }
+        if (isset(self::TOOLS[$step])) {
+            return self::TOOLS[$step][0];
+        }
+
+        return $step === 'review' || $step === 'place' ? 'checkout_' . $step : '';
+    }
+
+    private function note(string $tool, ?string $error, string $order = ''): void
+    {
+        if ($tool !== '') {
+            AgentLog::record($this->app, 'links', $tool, $error, $order);
         }
     }
 
@@ -590,6 +643,7 @@ final class BrowseController
         if ($step === 'review') {
             $key = $request->attr('api.key');
             $review = Checkout::review($this->app, is_array($key) ? $key : null);
+            $this->outcome = $review;
             $next = [];
             if (!empty($review['confirm_token'])) {
                 if (!$this->readerOnly()) {
@@ -619,6 +673,7 @@ final class BrowseController
                 $input['buyer_confirmed'] = in_array(strtolower((string) $input['buyer_confirmed']), ['1', 'true', 'yes'], true);
             }
             $order = Checkout::place($this->app, is_array($key) ? $key : null, $input, CartController::SOURCE);
+            $this->outcome = $order;
             if ($this->personBrowser($request)) {
                 // La abre la PERSONA (su asistente le escribió la dirección con el código, 17/11/2026): va a pagar, o a la página
                 // de su pedido, en vez de a la página para asistentes (Claude decía después «no puedo ver el enlace de pago»).

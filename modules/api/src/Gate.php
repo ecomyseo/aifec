@@ -16,6 +16,7 @@ use Aifec\Kernel\HttpError;
 use Aifec\Kernel\RateLimiter;
 use Aifec\Kernel\Request;
 use Aifec\Kernel\Response;
+use Aifec\Modules\Assistant\AgentLog;
 
 /**
  * Los intermediarios de la API.
@@ -54,6 +55,8 @@ final class Gate
     {
         $spec = null;
         $cors = null;
+        $blocked = null;
+        $person = false;
         try {
             if (!self::enabled($app)) {
                 throw new HttpError(404, 'Not found');
@@ -67,6 +70,7 @@ final class Gate
             // CORS permite leer respuestas desde un origen; el permiso de crear carritos se comprueba aparte.
             if ($key === null && $spec['kind'] !== 'read' && !in_array($request->method, ['GET', 'HEAD'], true)
                 && \Aifec\Kernel\BrowserCommerce::blocked($app, $request)) {
+                $person = true;
                 throw new HttpError(403, t('This browser cannot modify carts through assistant links.'));
             }
             $blocked = self::limit($app, $request, $key);
@@ -85,8 +89,28 @@ final class Gate
             $app->log()->exception($e, 'api ' . $request->method . ' ' . $request->path);
             $response = self::error(500, 'The server could not process the request');
         }
+        // El apunte para el panel «Agent purchases». Los enlaces apuntan su paso ellos (BrowseController); el límite de uso y un
+        // navegador rechazado no son llamadas a una herramienta.
+        if ($spec !== null && !empty($spec['tool']) && $spec['kind'] !== 'links' && $blocked === null && !$person && $request->method !== 'HEAD') {
+            self::note($app, (string) $spec['tool'], $response);
+        }
 
         return self::finish($response, $spec, $cors);
+    }
+
+    private static function note(App $app, string $tool, Response $response): void
+    {
+        // Solo se lee el cuerpo cuando hace falta: el motivo de un fallo, o lo que dicen la revisión y el pedido.
+        $read = $response->status >= 400 || $tool === 'checkout_review' || $tool === 'checkout_place';
+        $body = $read ? json_decode((string) $response->body, true) : null;
+        $data = is_array($body) && isset($body['data']) && is_array($body['data']) ? $body['data'] : [];
+        if ($response->status >= 400) {
+            $error = is_array($body) && isset($body['error']['message']) && is_string($body['error']['message']) ? $body['error']['message'] : 'HTTP ' . $response->status;
+        } else {
+            $error = AgentLog::outcome($tool, $data);
+        }
+        $number = $tool === 'checkout_place' && $error === null && isset($data['number']) ? (string) $data['number'] : '';
+        AgentLog::record($app, 'api', $tool, $error, $number);
     }
 
     /**

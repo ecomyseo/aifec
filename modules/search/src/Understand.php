@@ -501,6 +501,13 @@ final class Understand
                 if ($len === 0) {
                     continue;
                 }
+                $negated = $list === 'sale' ? $this->negation($st, $i) : 0;
+                if ($negated > 0) {
+                    // «que no sean de oferta» no pide las ofertas: se quitan esas palabras y no se filtra.
+                    $this->take($st, $i - $negated, $negated + $len);
+                    $i += $len - 1;
+                    break;
+                }
                 $src = $this->take($st, $i, $len);
                 if ($list === 'sale' || $list === 'stock') {
                     $st['flags'][$list] = isset($st['flags'][$list]) ? array_merge($st['flags'][$list], $src) : $src;
@@ -513,6 +520,31 @@ final class Understand
                 break;
             }
         }
+    }
+
+    /**
+     * Cuántas palabras ocupa la negación que va justo delante de $i («sin», «que no sean de»); 0 si no la hay.
+     *
+     * @param array<string,mixed> $st
+     */
+    private function negation(array $st, int $i): int
+    {
+        $len = $this->phraseEndingBefore($st, 'without', $i);
+        // «No rebajadas», «no las rebajadas».
+        for ($back = 1; $len === 0 && $back <= 2 && $this->free($st, $i - $back); ++$back) {
+            if ($st['eff'][$i - $back]['w'] === 'no') {
+                return $back;
+            }
+            if (!in_array($st['eff'][$i - $back]['w'], ['las', 'los', 'la', 'el', 'en', 'de'], true)) {
+                break;
+            }
+        }
+        if ($len > 0 || !$this->free($st, $i - 1) || !$this->words->has('glue', $st['lang'], $st['eff'][$i - 1]['w'])) {
+            return $len;
+        }
+        $len = $this->phraseEndingBefore($st, 'without', $i - 1);
+
+        return $len > 0 ? $len + 1 : 0;
     }
 
     /**

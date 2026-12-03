@@ -28,6 +28,7 @@ return [
         ['group' => 'ai', 'items' => [
             ['label' => 'Assistant', 'url' => '/admin/assistant', 'cap' => 'assistant.view', 'order' => 20, 'tabs' => 'assistant', 'tab' => 'Conversations', 'menu_label' => 'Assistant'],
             ['label' => 'Unanswered questions', 'url' => '/admin/assistant/unanswered', 'cap' => 'assistant.view', 'order' => 21, 'tabs' => 'assistant', 'menu_label' => 'Assistant'],
+            ['label' => 'Agent purchases', 'url' => '/admin/assistant/agents', 'cap' => 'assistant.view', 'order' => 24, 'tabs' => 'assistant', 'menu_label' => 'Assistant'],
             ['label' => 'Shopping guides', 'resource' => 'assistant_guides', 'cap' => 'assistant.edit', 'order' => 23, 'tabs' => 'assistant', 'menu_label' => 'Assistant'],
             ['label' => 'Assistant settings', 'settings' => 'assistant', 'cap' => 'assistant.edit', 'order' => 22, 'tabs' => 'assistant', 'tab' => 'Settings', 'menu_label' => 'Assistant'],
         ]],

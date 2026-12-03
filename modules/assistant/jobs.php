@@ -15,6 +15,6 @@ return ['cron' => [
     'assistant.purge' => [
         'every' => 'daily@04:40',
         'run' => [AssistantTasks::class, 'purge'],
-        'description' => 'Removes the assistant conversations older than the days set in the settings',
+        'description' => 'Removes old assistant conversations and old records of program calls',
     ],
 ]];

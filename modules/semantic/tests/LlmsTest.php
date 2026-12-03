@@ -34,6 +34,28 @@ test('llms.txt empieza por el nombre de la tienda, lleva el resumen en cita y la
     contains('(https://tienda.test/.well-known/aifec.json)', $r->body);
 });
 
+test('llms.txt enseña cómo buscar: en qué idioma, cómo va una compra y unas búsquedas hechas que responden', function (): void {
+    $app = semanticApp(['semantic', 'catalog', 'media', 'cms', 'search']);
+    $sillas = aifecCategory($app, 'Sillas');
+    semanticProduct($app, ['categories' => [$sillas]]);
+    $web = new TestClient($app);
+
+    $body = $web->get('/llms.txt')->body;
+    contains('## Cómo buscar en esta tienda', $body);
+    contains('en el idioma de esta tienda («es»)', $body);
+    contains('Paga la persona.', $body);
+    contains('- [«sillas»](https://tienda.test/buscar.md?q=sillas)', $body);
+    contains('- [«¿Cómo devuelvo un pedido?»](https://tienda.test/buscar.md?q=', $body);
+    preg_match_all('#\]\((https://tienda\.test/buscar\.md\?q=[^)]*)\)#', $body, $m);
+    same(4, count($m[1]), 'la categoría y las tres preguntas');
+    foreach ($m[1] as $url) {
+        $r = $web->get(substr($url, strlen('https://tienda.test')));
+        same(200, $r->status, $url);
+        contains('text/plain', $r->contentType(), $url);
+    }
+    notContains('Cómo buscar en esta tienda', (new TestClient(semanticApp(['semantic', 'catalog', 'media'])))->get('/llms.txt')->body, 'sin buscador no se anuncia');
+});
+
 test('sin resumen escrito, el resumen sale de los datos de la tienda', function (): void {
     $app = semanticApp(['semantic'], ['store.name' => 'Muebles Norte', 'store.legal_name' => 'Muebles Norte SL', 'store.email' => 'tienda@ejemplo.test']);
     $web = new TestClient($app);
