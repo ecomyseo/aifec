@@ -109,7 +109,7 @@ final class ProductsWriter extends WriterBase
         if ($row !== null && $ctx->option('data_only', false) === true) {
             $localId = (int) $row['id'];
             $db->update('products', array_intersect_key($data, array_flip(self::COMMERCIAL)), ['id' => $localId]);
-            $this->saveCategories($localId, $record, $ctx);
+            $this->saveCategories($localId, $record, $ctx, $this->app->settings()->bool('import.keep_names', false));
             // Si el origen no da ninguna foto, las de aquí se conservan.
             $byIndex = empty($record['images']) ? [] : $this->saveImages($localId, $record, $ctx, $id);
             $this->saveVariants($localId, $variants, $record, $byIndex, $includes, $classId, $manage, $ctx);
@@ -133,7 +133,7 @@ final class ProductsWriter extends WriterBase
         // «import.keep_names»: el nombre, el título para buscadores y la dirección de un producto que ya está aquí no cambian.
         $keep = $row !== null && $this->app->settings()->bool('import.keep_names', false);
         $this->saveTexts($localId, $record, $names, $ctx, $keep);
-        $this->saveCategories($localId, $record, $ctx);
+        $this->saveCategories($localId, $record, $ctx, $keep);
         $this->saveTags($localId, $record, $ctx);
         $byIndex = $this->saveImages($localId, $record, $ctx, $id);
         $this->saveAttributes($localId, $record, $ctx);
@@ -474,7 +474,7 @@ final class ProductsWriter extends WriterBase
     /**
      * @param array<string,mixed> $record
      */
-    private function saveCategories(int $productId, array $record, WriteContext $ctx): void
+    private function saveCategories(int $productId, array $record, WriteContext $ctx, bool $keep): void
     {
         $db = $this->db();
         $ids = [];
@@ -493,6 +493,11 @@ final class ProductsWriter extends WriterBase
             $this->noteOnce($ctx, 'categories', 'Some categories of the product were not brought and were left out');
         }
         $ids = array_values($ids);
+        // «import.keep_names»: si lo que llega no incluye ninguna categoría encendida aquí, el producto se queda en las que ya tiene.
+        if ($keep && !$this->anyActive($ids)
+            && $this->anyActive($db->column('SELECT category_id FROM {product_categories} WHERE product_id = ?', [$productId]))) {
+            return;
+        }
         if ($main === null || !in_array($main, $ids, true)) {
             $main = $ids !== [] ? $ids[0] : 0;
         }
@@ -500,6 +505,20 @@ final class ProductsWriter extends WriterBase
         foreach ($ids as $position => $categoryId) {
             $db->insert('product_categories', ['product_id' => $productId, 'category_id' => $categoryId, 'is_main' => $categoryId === $main ? 1 : 0, 'position' => $position]);
         }
+    }
+
+    /**
+     * @param array<int,mixed> $categoryIds
+     */
+    private function anyActive(array $categoryIds): bool
+    {
+        foreach ($categoryIds as $categoryId) {
+            if ($this->exists('categories', ['id' => (int) $categoryId, 'active' => 1])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

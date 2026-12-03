@@ -158,6 +158,35 @@ test('con import.keep_names, volver a importar no cambia el nombre, el título p
     same(['Mesa auxiliar de roble', 'Mesa auxiliar de roble macizo', $url, 7000], [$p['name'], $p['seo']['title'], $p['url'], $p['weight']]);
 });
 
+test('con import.keep_names, si el origen solo trae categorías apagadas aquí, el producto se queda en las de aquí', function (): void {
+    list($app, $ctx, $writer) = wrProductSite(['import.keep_names' => true]);
+    $db = $app->db();
+    $record = wrSimple(['category_ids' => ['2'], 'main_category_id' => '2']);
+    $id = (int) $writer->write($record, $ctx)['id'];
+    $portal = (int) $ctx->localId('categories', '2');
+    $own = (int) $db->value('SELECT id FROM {categories} WHERE id <> ?', [$portal]);
+    $db->delete('product_categories', ['product_id' => $id]);
+    $db->insert('product_categories', ['product_id' => $id, 'category_id' => $own, 'is_main' => 1, 'position' => 0]);
+    $db->update('categories', ['active' => 0], ['id' => $portal]);
+    $of = function () use ($db, $id): array {
+        return array_map('intval', $db->column('SELECT category_id FROM {product_categories} WHERE product_id = ?', [$id]));
+    };
+
+    same(TypeWriter::UPDATED, $writer->write(['weight' => 7000] + $record, writersContext($app, ['overwrite_local' => true]))['result']);
+    same([$own], $of(), 'la categoría puesta aquí se conserva');
+
+    $db->update('categories', ['active' => 1], ['id' => $portal]);
+    $writer->write(['weight' => 8000] + $record, writersContext($app, ['overwrite_local' => true]));
+    same([$portal], $of(), 'con una categoría encendida aquí, manda el origen');
+
+    // La puesta al día de datos comerciales (data_only) respeta lo mismo.
+    $db->delete('product_categories', ['product_id' => $id]);
+    $db->insert('product_categories', ['product_id' => $id, 'category_id' => $own, 'is_main' => 1, 'position' => 0]);
+    $db->update('categories', ['active' => 0], ['id' => $portal]);
+    $writer->write(['weight' => 9000] + $record, writersContext($app, ['data_only' => true]));
+    same([$own], $of(), 'la categoría puesta aquí se conserva con data_only');
+});
+
 test('precios: sin impuestos en el origen y con impuestos aquí (82,64 son 99,99), con y con, y con impuestos aquí sin ellos', function (): void {
     list($app, $ctx, $writer) = wrProductSite();
     $net = (int) $writer->write(wrSimple(['price' => 8264, 'price_includes_tax' => false]), $ctx)['id'];

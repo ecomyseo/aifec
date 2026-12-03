@@ -25,7 +25,7 @@ return [
     'Overwrite what was edited here' => 'Sobrescribir lo editado aquí',
     'Off: a record changed here after being brought is left alone.' => 'Apagado: un registro cambiado aquí después de traerlo se deja como está.',
     'Keep the product and category names here' => 'Conservar aquí los nombres de producto y de categoría',
-    'On: importing again never changes the name, search title or address of a product or category that is already here, nor moves or switches back on a category.' => 'Encendido: volver a importar nunca cambia el nombre, el título para buscadores ni la dirección de un producto o una categoría que ya están aquí, ni mueve o vuelve a encender una categoría.',
+    'On: importing again never changes the name, search title or address of a product or category that is already here, nor moves or switches back on a category. A product also keeps its categories here when none of the ones that arrive is on here.' => 'Encendido: volver a importar nunca cambia el nombre, el título para buscadores ni la dirección de un producto o una categoría que ya están aquí, ni mueve o vuelve a encender una categoría. Un producto también conserva sus categorías de aquí cuando ninguna de las que llegan está encendida aquí.',
     'Records per batch' => 'Registros por tanda',
     'Seconds per batch' => 'Segundos por tanda',
     'Lower it on a slow server.' => 'Bájalo en un servidor lento.',
