@@ -73,8 +73,8 @@ final class HomeSections
         ];
         foreach ($products as $name => $section) {
             $config = self::config($app, $name);
-            // Qué productos van en cada sección, de la caché del sitio (etiqueta «catalog»): un listado entero cuesta cinco
-            // consultas (recuento, ids y facetas que la portada no enseña). Las tarjetas salen de la caché de tarjetas.
+            // Qué productos van en cada sección, de la caché del sitio (etiqueta «catalog»): se piden sin facetas, que la
+            // portada no enseña. Las tarjetas salen de la caché de tarjetas.
             $query = $section['query'];
             $ids = $app->cache()->remember('home:section:catalog.' . $name . ':' . $app->lang() . self::stamp($config), 600, static function () use ($catalog, $query, $config): array {
                 return self::productIds($catalog, $query, $config);
@@ -216,6 +216,7 @@ final class HomeSections
             $query['sort'] = $config['sort'];
         }
         $query['per_page'] = $pick !== [] ? self::MAX : $limit;
+        $query['facets'] = false;
         $result = $catalog->listing($query);
         $out = [];
         foreach (is_array($result['items']) ? $result['items'] : [] as $card) {

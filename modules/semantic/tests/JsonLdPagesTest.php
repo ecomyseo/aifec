@@ -67,8 +67,16 @@ test('una categoría lleva un ItemList con las direcciones completas de sus prod
         aifecProduct($app, ['name' => $name, 'categories' => [$sillas], 'position' => $i]);
     }
     $web = new TestClient($app);
+    $facets = [];
+    $app->hooks()->filter('listing.query', static function (array $query) use (&$facets): array {
+        $facets[] = !isset($query['facets']) || !empty($query['facets']);
+
+        return $query;
+    }, 1000);
 
     $list = semanticFind(semanticLd($web->get('/categoria/sillas')->body), 'ItemList');
+    check(count($facets) > 1, 'la página y sus datos estructurados piden su listado');
+    same(1, count(array_filter($facets)), 'las facetas se calculan solo para la página');
     check($list !== null, 'hay un ItemList');
     same(3, $list['numberOfItems']);
     same(3, count($list['itemListElement']));

@@ -62,13 +62,11 @@ function budgetQueries(App $base, string $uri): array
     return [$app->dbConnected() ? $app->db()->queries : 0, $response, $app];
 }
 
-test('presupuesto de consultas: categoría ≤ 10, ficha ≤ 8, buscador ≤ 12 y portada ≤ 17 (la meta es 10)', function (): void {
+test('presupuesto de consultas: categoría ≤ 8, ficha ≤ 8, buscador ≤ 12 y portada ≤ 10', function (): void {
     [$app] = perfBudgetShop();
-    // Medido el 13/11/2026 en este sitio de pruebas: portada 17, categoría 9, ficha 3, buscador 12. Lo que queda de la
-    // portada por encima de 10 no es del núcleo: las tres secciones de productos del módulo catalog (HomeSections) piden
-    // un listado entero con sus facetas cada una (recuento, ids, marcas, atributos y precios) y la portada no enseña
-    // facetas; y MenuItems del catálogo repite su consulta de categorías del menú. Cuando se arregle ahí, se baja a 10.
-    $budgets = ['/' => 17, '/categoria/oficina' => 10, '/producto/silla-ergo-pro' => 8, '/buscar?q=silla' => 12];
+    // Medido el 03/12/2026 en este sitio de pruebas: portada 1 (con sus secciones en caché) y categoría 8, ya sin repetir
+    // las facetas para los datos estructurados.
+    $budgets = ['/' => 10, '/categoria/oficina' => 8, '/producto/silla-ergo-pro' => 8, '/buscar?q=silla' => 12];
     $over = [];
     foreach ($budgets as $uri => $max) {
         [$queries, $response] = budgetQueries($app, $uri);
@@ -78,6 +76,22 @@ test('presupuesto de consultas: categoría ≤ 10, ficha ≤ 8, buscador ≤ 12 
         }
     }
     same([], $over, 'por encima del presupuesto');
+});
+
+test('presupuesto: las secciones de la portada no calculan facetas', function (): void {
+    [$app] = perfBudgetShop();
+    $app->cache()->flushTags(['catalog']);
+    $next = perfNext($app);
+    $next->boot();
+    $asked = [];
+    $next->hooks()->filter('listing.query', static function (array $query) use (&$asked): array {
+        $asked[] = !isset($query['facets']) || !empty($query['facets']);
+
+        return $query;
+    }, 1000);
+    same(200, perfGet($next, '/')->status);
+    check($asked !== [], 'la portada sin cachés pide los listados de sus secciones');
+    same(0, count(array_filter($asked)), 'listados de la portada que calculan facetas');
 });
 
 test('presupuesto: el resumen del carrito sin carrito no hace ninguna consulta ni abre la base de datos', function (): void {

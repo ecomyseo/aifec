@@ -107,6 +107,8 @@ final class PageMeta
         $request = $app->request();
         $query = class_exists(ListingQuery::class) ? ListingQuery::fromRequest($request)->toCatalog() : ['page' => max(1, $request->int('page', 1))];
         $query[$type === 'brand' ? 'brand_id' : 'category_id'] = $id;
+        // Los datos estructurados solo llevan los productos y el total: las facetas ya las calcula la página.
+        $query['facets'] = false;
         $result = $semantic->catalog()->listing($query);
         $items = [];
         foreach (isset($result['items']) && is_array($result['items']) ? $result['items'] : [] as $card) {
