@@ -1,0 +1,19 @@
+{
+    "name": "GM abandoned carts",
+    "version": "1.0.0",
+    "description": "Recovers abandoned carts: up to four reminders by email with ten designs, optional WhatsApp and AI texts, a win-back message for customers who have not bought again, consent, unsubscribe links and statistics",
+    "namespace": "Gm\\Carritos",
+    "essential": false,
+    "default": false,
+    "requires": {
+        "php": ">=7.4",
+        "aifec": ">=1.0.0",
+        "modules": ["catalog", "orders", "customers", "mail"]
+    },
+    "contract": {
+        "hosts": ["mensajero.gmartos.es", "wa.me"],
+        "personal_data": ["email", "name", "phone"],
+        "tables": ["gm_carritos_cart", "gm_carritos_sends", "gm_carritos_consents", "gm_carritos_unsub", "gm_carritos_winback", "gm_carritos_events"],
+        "capabilities": []
+    }
+}
