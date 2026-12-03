@@ -364,7 +364,7 @@ final class ShopTools
             }
         }
         $lang = $app->lang();
-        $query = ['lang' => $lang, 'page' => 1, 'per_page' => $limit];
+        $query = ['lang' => $lang, 'page' => 1, 'per_page' => $limit, 'facets' => false];
         if ($category > 0) {
             $query['category_id'] = $category;
         }
@@ -1015,7 +1015,7 @@ final class ShopTools
         if ($ids === []) {
             return [];
         }
-        $listing = $this->app->service('catalog')->listing(['lang' => $this->app->lang(), 'ids' => $ids, 'per_page' => max(1, count($ids)), 'page' => 1, 'sort' => 'relevance']);
+        $listing = $this->app->service('catalog')->listing(['lang' => $this->app->lang(), 'ids' => $ids, 'per_page' => max(1, count($ids)), 'page' => 1, 'sort' => 'relevance', 'facets' => false]);
         $cards = isset($listing['items']) && is_array($listing['items']) ? $listing['items'] : [];
         $position = array_flip($ids);
         usort($cards, static function (array $a, array $b) use ($position): int {
@@ -1762,7 +1762,7 @@ final class ShopTools
     private function shippingComplements(int $gap, array $package, array $destination, array $exclude): array
     {
         $catalog = $this->app->service('catalog');
-        $list = $catalog->listing(['price_min' => $gap, 'sort' => 'price_asc', 'in_stock' => true, 'per_page' => 8]);
+        $list = $catalog->listing(['price_min' => $gap, 'sort' => 'price_asc', 'in_stock' => true, 'per_page' => 8, 'facets' => false]);
         $ids = [];
         foreach ($list['items'] as $card) {
             $id = (int) $card['id'];

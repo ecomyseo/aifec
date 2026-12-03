@@ -203,7 +203,7 @@ final class AssistantController
         }
         $catalog = $this->app->service('catalog');
         $labels = [];
-        $sale = $catalog->listing(['lang' => $this->app->lang(), 'on_sale' => true, 'per_page' => 1]);
+        $sale = $catalog->listing(['lang' => $this->app->lang(), 'on_sale' => true, 'per_page' => 1, 'facets' => false]);
         if (!empty($sale['items'])) {
             $labels[] = t('Special offers');
         }

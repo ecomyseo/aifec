@@ -155,7 +155,8 @@ final class Catalog
      * El listado con filtros, orden, paginación y facetas.
      *
      * @param array<string,mixed> $query category_id, brand_id, tag, ids, q, filters, price_min, price_max, on_sale,
-     *                                   in_stock, featured, sort, page, per_page, lang
+     *                                   in_stock, featured, sort, page, per_page, lang, facets (false: quien no las pinta
+     *                                   se las ahorra; llegan «facets» vacío y «price_range» a cero)
      *
      * @return array<string,mixed>
      */

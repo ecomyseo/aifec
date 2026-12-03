@@ -1,5 +1,10 @@
 # Sin publicar
 
+## Listados más rápidos
+
+- La API, el MCP, la búsqueda de los agentes, los feeds y las páginas en Markdown ya no calculan las facetas ni el rango de precios, que descartaban. `catalog->listing()` admite `facets => false`; las páginas de la tienda no cambian.
+- El filtrado por categoría resuelve la rama una sola vez, y el total, las marcas, los atributos y el rango de precios salen de una única lectura de los productos que casan. Las respuestas son las mismas; en catálogos grandes las páginas de categoría tardan bastante menos.
+
 ## Compra por agentes
 
 - Pedida una talla, la búsqueda del MCP y de la API solo da por exactos los productos que se pueden comprar ahora en esa talla, cada uno con su `variant_id`; si no hay ninguno, enseña lo parecido y lo dice. `get_product` admite también `product_id`.

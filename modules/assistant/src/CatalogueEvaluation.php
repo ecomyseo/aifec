@@ -73,7 +73,7 @@ final class CatalogueEvaluation
         $stats = ['products' => 0, 'phrases' => 0, 'relevant' => 0, 'prices_checked' => 0, 'price_errors' => 0,
             'shipping_quotes' => 0, 'shipping_errors' => 0, 'failures' => []];
         $catalog = $source->service('catalog');
-        $sample = $catalog->listing(['lang' => $source->lang(), 'in_stock' => true, 'per_page' => 40]);
+        $sample = $catalog->listing(['lang' => $source->lang(), 'in_stock' => true, 'per_page' => 40, 'facets' => false]);
         $assistant = $local->service('assistant');
         $shipping = $source->has('shipping') && $local->has('shipping');
         $shop = new ShopTools($local);

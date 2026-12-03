@@ -24,7 +24,7 @@ final class MerchantOffers
     public static function answer(App $app): Answer
     {
         $answer = new Answer();
-        $listing = $app->service('catalog')->listing(['lang' => $app->lang(), 'on_sale' => true, 'per_page' => Answer::MAX_CARDS]);
+        $listing = $app->service('catalog')->listing(['lang' => $app->lang(), 'on_sale' => true, 'per_page' => Answer::MAX_CARDS, 'facets' => false]);
         $ids = array_column($listing['items'] ?? [], 'id');
         $shop = new ShopTools($app);
         foreach ($shop->cardsFor($ids) as $item) {

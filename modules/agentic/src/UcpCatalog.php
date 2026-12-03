@@ -58,6 +58,7 @@ final class UcpCatalog
         }
         // UCP no distingue un resultado exacto de una alternativa en la respuesta de catálogo.
         $listingQuery['require_all_terms'] = true;
+        $listingQuery['facets'] = false;
         $listing = $this->app->service('catalog')->listing($listingQuery);
         $products = [];
         foreach ($listing['items'] as $card) {

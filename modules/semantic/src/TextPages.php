@@ -49,7 +49,7 @@ final class TextPages
             $entity = $type === 'category' ? $catalog->category($id) : $catalog->brand($id);
             if (is_array($entity)) {
                 $canonical = $s->abs(isset($entity['url']) ? (string) $entity['url'] : '');
-                $data = ['entity' => $entity, 'kind' => $type, 'canonical' => $canonical, 'listing' => $catalog->listing([$type . '_id' => $id, 'page' => $page])];
+                $data = ['entity' => $entity, 'kind' => $type, 'canonical' => $canonical, 'listing' => $catalog->listing([$type . '_id' => $id, 'page' => $page, 'facets' => false])];
             }
             $tags = array_merge($tags, self::catalogTags($type, $id));
         } elseif ($type === 'page' && $cms !== null) {

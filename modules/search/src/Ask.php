@@ -330,6 +330,9 @@ final class Ask
         if (isset($visitor['per_page'])) {
             $q['per_page'] = (int) $visitor['per_page'];
         }
+        if (isset($visitor['facets'])) {
+            $q['facets'] = (bool) $visitor['facets'];
+        }
         if ($this->ratingSort($plan, $visitor)) {
             $q['per_page'] = 96;
             $q['page'] = 1;
@@ -523,6 +526,7 @@ final class Ask
         $query['sort'] = 'relevance';
         $query['per_page'] = Meaning::MAX_RELATED;
         $query['page'] = 1;
+        $query['facets'] = false;
         $listing = $this->app->service('catalog')->listing($query);
         // El listado no conserva el orden de los identificadores: se vuelve a poner el de parecido.
         $position = array_flip($ids);
@@ -651,7 +655,7 @@ final class Ask
             $other['lang'] = $plan['lang'];
             $other['ai'] = false;
             // Sin «dejar el texto»: quitar un filtro no es dar por buena una frase cuyas palabras no aparecen en ningún sitio.
-            $result = $this->execute($other, ['per_page' => self::SIMILAR], false);
+            $result = $this->execute($other, ['per_page' => self::SIMILAR, 'facets' => false], false);
             if ($result['found'] && ($best === null || (int) $result['listing']['total'] > $best['total'])) {
                 $best = [
                     'key' => (string) $filter['key'], 'label' => (string) $filter['label'], 'remove_query' => (string) $filter['remove_query'],
@@ -694,7 +698,7 @@ final class Ask
         $plan = $this->plan($searched, $lang, $allowAi, $live);
         $run = $query === ''
             ? ['plan' => $plan, 'listing' => null, 'text' => null, 'found' => false, 'relaxed' => null, 'related' => null, 'dropped' => '']
-            : $this->run($plan, ['per_page' => $limit, 'page' => 1], $allowAi, $live);
+            : $this->run($plan, ['per_page' => $limit, 'page' => 1, 'facets' => false], $allowAi, $live);
         $plan = $run['plan'];
         $listing = $run['listing'];
         $total = $run['found'] ? (int) $listing['total'] : 0;

@@ -83,7 +83,7 @@ final class ReadController
         // «category_id» vale igual: así la llama la herramienta search_products del MCP (14/11/2026: un agente la usó en la API y
         // recibió el catálogo entero sin filtrar).
         $category = Agent::intParam($request, 'category', 0, 0, 2147483647) ?: Agent::intParam($request, 'category_id', 0, 0, 2147483647);
-        $query = ['lang' => $app->lang(), 'page' => $page, 'per_page' => $perPage];
+        $query = ['lang' => $app->lang(), 'page' => $page, 'per_page' => $perPage, 'facets' => false];
         if ($sort !== '') {
             $query['sort'] = $sort;
         }

@@ -41,7 +41,7 @@ final class ChoiceGuide
             if ($category === null) { return null; }
             $answer->remember['choice_guide'] = ['step' => 'budget', 'category' => $category];
             $answer->text = t('What is your maximum price per item?');
-            $list = $catalog->listing(['category_id' => $category, 'in_stock' => true, 'sort' => 'price_asc', 'per_page' => 12]);
+            $list = $catalog->listing(['category_id' => $category, 'in_stock' => true, 'sort' => 'price_asc', 'per_page' => 12, 'facets' => false]);
             $items = $list['items'];
             if ($items) {
                 foreach ([$items[0], $items[intdiv(count($items), 2)], end($items)] as $item) {
@@ -70,7 +70,7 @@ final class ChoiceGuide
         }
         $saved = ChatPreferences::budget($app);
         if ($saved > 0) { $max = $max === null ? $saved : min($max, $saved); }
-        $list = $catalog->listing(['category_id' => (int) $guide['category'], 'in_stock' => true, 'price_max' => $max, 'per_page' => 3]);
+        $list = $catalog->listing(['category_id' => (int) $guide['category'], 'in_stock' => true, 'price_max' => $max, 'per_page' => 3, 'facets' => false]);
         $shop = new ShopTools($app);
         foreach ($shop->cardsFor(array_column($list['items'], 'id')) as $item) {
             if (!empty($item['available']) && ($max === null || $item['price_cents'] <= $max)) { $answer->addCard($item); }

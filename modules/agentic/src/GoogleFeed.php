@@ -74,7 +74,7 @@ final class GoogleFeed
             $write(implode("\t", self::COLUMNS) . "\n");
             $page = 1;
             do {
-                $listing = $catalog->listing(['sort' => 'newest', 'page' => $page, 'per_page' => 96]);
+                $listing = $catalog->listing(['sort' => 'newest', 'page' => $page, 'per_page' => 96, 'facets' => false]);
                 $ids = array_map('intval', array_column($listing['items'], 'id'));
                 foreach ($catalog->products($ids) as $product) {
                     $images = $semantic->images($product, 11);

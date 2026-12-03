@@ -55,7 +55,7 @@ final class AcpFeed
             $only = (int) $param;
             $per = $request->get('per_page');
             $perPage = is_scalar($per) && ctype_digit((string) $per) && (int) $per >= 1 ? min(96, (int) $per) : 20;
-            $probe = $catalog->listing(['sort' => 'newest', 'page' => 1, 'per_page' => $perPage]);
+            $probe = $catalog->listing(['sort' => 'newest', 'page' => 1, 'per_page' => $perPage, 'facets' => false]);
             $pages = max(1, (int) ($probe['pages'] ?? 1));
             if ($only > $pages) {
                 throw \Aifec\Kernel\HttpError::notFound();
@@ -78,7 +78,7 @@ final class AcpFeed
         return Response::stream(static function (callable $write) use ($app, $semantic, $catalog, $policies, $search, $only, $perPage): void {
             $page = $only > 0 ? $only : 1;
             do {
-                $listing = $catalog->listing(['sort' => 'newest', 'page' => $page, 'per_page' => $perPage]);
+                $listing = $catalog->listing(['sort' => 'newest', 'page' => $page, 'per_page' => $perPage, 'facets' => false]);
                 $ids = array_map('intval', array_column($listing['items'], 'id'));
                 foreach ($catalog->products($ids) as $product) {
                     $images = $semantic->images($product, 11);

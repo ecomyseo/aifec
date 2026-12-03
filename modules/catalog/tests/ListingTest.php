@@ -594,3 +594,133 @@ test('listingIds da los mismos productos en el mismo orden que listing(), sin co
     $catalog->listingIds(['sort' => 'best', 'per_page' => 24]);
     same(1, $app->db()->queries - $before, 'una sola consulta');
 });
+
+/**
+ * Las cuentas de las facetas, aplanadas: faceta => [etiqueta => cuántos].
+ *
+ * @param array<string,mixed> $listing
+ *
+ * @return array<string,array<string,int>>
+ */
+function catalogFacetCounts(array $listing): array
+{
+    $out = [];
+    foreach ($listing['facets'] as $facet) {
+        foreach ($facet['values'] as $value) {
+            $out[$facet['code']][$value['label']] = $value['count'];
+        }
+    }
+
+    return $out;
+}
+
+test('con facets=false llegan los mismos productos, total y páginas, sin facetas ni rango y con menos consultas', function (): void {
+    $app = catalogApp();
+    $ids = catalogShop($app);
+    $catalog = aifecCatalog($app);
+    $queries = [
+        [],
+        ['per_page' => 2, 'page' => 2],
+        ['category_id' => $ids['sillas']],
+        ['category_id' => $ids['sillas'], 'sort' => 'price_desc'],
+        ['category_id' => $ids['inactiva']],
+        ['brand_id' => $ids['zeta'], 'price_max' => 100],
+        ['filters' => ['material' => ['roble']]],
+        ['q' => 'silla'],
+        ['ids' => [$ids['p3'], $ids['p1']]],
+    ];
+    foreach ($queries as $query) {
+        $label = (string) json_encode($query);
+        $catalog->listing($query);
+        $before = $app->db()->queries;
+        $full = $catalog->listing($query);
+        $withFacets = $app->db()->queries - $before;
+        $before = $app->db()->queries;
+        $light = $catalog->listing($query + ['facets' => false]);
+        $without = $app->db()->queries - $before;
+        check($full['total'] > 0 ? $without < $withFacets : $without <= $withFacets, 'menos consultas: ' . $without . ' frente a ' . $withFacets . ' con ' . $label);
+        same([], $light['facets'], $label);
+        same([0, 0], $light['price_range'], $label);
+        unset($full['facets'], $full['price_range'], $light['facets'], $light['price_range']);
+        same($full, $light, $label);
+    }
+});
+
+test('dentro de una categoría: orden, total, marcas, atributos y rango de precios salen de toda la rama', function (): void {
+    $app = catalogApp();
+    $ids = catalogShop($app);
+    $catalog = aifecCatalog($app);
+    // Silla Ergo cuelga de la subcategoría Oficina; Silla Pro, de la propia Sillas.
+    $all = $catalog->listing(['category_id' => $ids['sillas']]);
+    same(['Silla Pro', 'Silla Ergo'], catalogNames($all));
+    same(2, $all['total']);
+    $counts = catalogFacetCounts($all);
+    same(['Nórdica' => 2], $counts['brand']);
+    same(['Roble' => 1, 'Pino' => 1], $counts['material']);
+    same(['Rojo' => 1], array_filter($counts['color']));
+    same([5000, 6000], $all['price_range']);
+
+    $otherBrand = $catalog->listing(['category_id' => $ids['sillas'], 'brand_id' => $ids['zeta']]);
+    same(0, $otherBrand['total']);
+    same(['Nórdica' => 2, 'Zeta' => 0], catalogFacetCounts($otherBrand)['brand'], 'las marcas se cuentan sin el filtro de marca');
+    same([0, 0], $otherBrand['price_range']);
+
+    $cheap = $catalog->listing(['category_id' => $ids['sillas'], 'price_max' => 5500]);
+    same(['Silla Ergo'], catalogNames($cheap));
+    same(['Nórdica' => 1], catalogFacetCounts($cheap)['brand']);
+    same([5000, 6000], $cheap['price_range'], 'el rango, sin el filtro de precio');
+
+    $pine = $catalog->listing(['category_id' => $ids['sillas'], 'filters' => ['material' => ['pino']]]);
+    same(['Silla Pro'], catalogNames($pine));
+    same(['Roble' => 1, 'Pino' => 1], catalogFacetCounts($pine)['material'], 'el atributo elegido se cuenta sin su propio filtro');
+    same([6000, 6000], $pine['price_range']);
+
+    $none = $catalog->listing(['category_id' => $ids['inactiva']]);
+    same(0, $none['total']);
+    same([], $none['facets']);
+    same([], $catalog->listingIds(['category_id' => $ids['inactiva']]));
+});
+
+test('por relevancia en una categoría manda la menor posición que el producto tenga en la rama, y sale una sola vez', function (): void {
+    $app = catalogApp();
+    $ids = catalogShop($app);
+    $db = $app->db();
+    $db->insert('product_categories', ['product_id' => $ids['p1'], 'category_id' => $ids['sillas'], 'is_main' => 0, 'position' => 9]);
+    $db->update('product_categories', ['position' => 2], ['product_id' => $ids['p1'], 'category_id' => $ids['oficina']]);
+    $db->update('product_categories', ['position' => 5], ['product_id' => $ids['p2'], 'category_id' => $ids['sillas']]);
+    $catalog = $app->service('catalog');
+    $listing = $catalog->listing(['category_id' => $ids['sillas']]);
+    same(['Silla Ergo', 'Silla Pro'], catalogNames($listing));
+    same(2, $listing['total']);
+    same([$ids['p1'], $ids['p2']], $catalog->listingIds(['category_id' => $ids['sillas']]));
+    same([$ids['p2']], $catalog->listingIds(['category_id' => $ids['sillas'], 'per_page' => 1, 'page' => 2]));
+});
+
+test('con muchos productos las cuentas van por tandas y dan lo mismo', function (): void {
+    $app = catalogApp();
+    $ids = catalogShop($app);
+    $catalog = $app->service('catalog');
+    $queries = [
+        [],
+        ['category_id' => $ids['sillas']],
+        ['brand_id' => $ids['nordica']],
+        ['filters' => ['color' => ['rojo']]],
+        ['price_max' => 5500],
+        ['q' => 'silla'],
+    ];
+    $whole = [];
+    foreach ($queries as $query) {
+        $whole[] = $catalog->listing($query);
+    }
+    $method = new ReflectionMethod($catalog, 'listingService');
+    $method->setAccessible(true);
+    $service = $method->invoke($catalog);
+    $chunk = new ReflectionProperty($service, 'chunk');
+    $chunk->setAccessible(true);
+    foreach ([1, 2, 4] as $size) {
+        $chunk->setValue($service, $size);
+        foreach ($queries as $i => $query) {
+            same($whole[$i], $catalog->listing($query), 'tandas de ' . $size . ': ' . json_encode($query));
+        }
+    }
+});

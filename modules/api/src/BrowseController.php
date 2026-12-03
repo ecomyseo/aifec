@@ -1010,7 +1010,7 @@ final class BrowseController
             return [];
         }
         try {
-            $listing = $catalog->listing(['category_id' => $category, 'in_stock' => true, 'per_page' => 12]);
+            $listing = $catalog->listing(['category_id' => $category, 'in_stock' => true, 'per_page' => 12, 'facets' => false]);
         } catch (\Throwable $e) {
             return [];
         }
