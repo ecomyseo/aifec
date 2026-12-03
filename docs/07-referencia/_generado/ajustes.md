@@ -164,7 +164,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | gm_proximamente.url | gm-proximamente | Limits | text | "proximamente" | Base address of the form |
 | hello_aifec.default_country | hello-aifec | General | text | "" | Default country |
 | import.import_images | import | Defaults | toggle | true | Bring the images |
-| import.keep_names | import | Defaults | toggle | false | Keep the product names here |
+| import.keep_names | import | Defaults | toggle | false | Keep the product and category names here |
 | import.keep_urls | import | Defaults | toggle | true | Keep the old addresses |
 | import.overwrite_local | import | Defaults | toggle | false | Overwrite what was edited here |
 | import.step_records | import | Batches | number | 50 | Records per batch |

@@ -55,10 +55,17 @@ final class CategoriesWriter extends WriterBase
             'position' => isset($record['position']) ? (int) $record['position'] : 0, 'active' => isset($record['active']) && $record['active'] === false ? 0 : 1,
             'in_menu' => isset($record['in_menu']) && $record['in_menu'] === false ? 0 : 1, 'updated_at' => $now,
         ];
+        $keep = $row !== null && $this->keepsNames();
         if ($row === null) {
             $data['parent_id'] = $parent;
-        } elseif ($parent !== null) {
+        } elseif ($parent !== null && !$keep) {
             $data['parent_id'] = $parent;
+        }
+        // Lo que aquí se apagó sigue apagado.
+        if ($keep && (int) $row['active'] === 0) {
+            unset($data['active'], $data['in_menu']);
+        } elseif ($keep && (int) $row['in_menu'] === 0) {
+            unset($data['in_menu']);
         }
         if (isset($record['image']) && is_array($record['image'])) {
             $media = $ctx->image($record['image'], 'categories', $id);
@@ -73,9 +80,19 @@ final class CategoriesWriter extends WriterBase
             $db->update('categories', $data, ['id' => $localId]);
         }
         $names = $this->texts(isset($record['name']) && is_array($record['name']) ? $record['name'] : [], $ctx);
-        $this->saveTexts($localId, $record, $names, $ctx);
+        $this->saveTexts($localId, $record, $names, $ctx, $keep);
         $this->refreshPaths($localId);
-        $this->address($localId, $record, $names, $ctx);
+        if (!$keep) {
+            $this->address($localId, $record, $names, $ctx);
+        } elseif ((int) $row['active'] === 1) {
+            // Solo se da dirección al idioma que aún no la tiene: las que ya hay no cambian.
+            $missing = array_filter($names, function (string $lang) use ($localId): bool {
+                return $this->app->slugs()->path('category', $localId, $lang) === null;
+            }, ARRAY_FILTER_USE_KEY);
+            if ($missing !== []) {
+                $this->address($localId, ['old_paths' => []] + $record, $missing, $ctx);
+            }
+        }
         $ctx->remember('categories', $id, $localId, Neutral::hash($record));
         CategoryAdmin::recount($this->app);
         $this->app->invalidate(['catalog']);
@@ -109,6 +126,10 @@ final class CategoriesWriter extends WriterBase
         }
         $current = $row['parent_id'] !== null ? (int) $row['parent_id'] : null;
         if ($parent === $current) {
+            return;
+        }
+        // El sitio en el árbol decidido aquí no cambia, ni se vuelve a colgar nada de una categoría apagada.
+        if ($this->keepsNames() && ($current !== null || ($parent !== null && $this->isOff($parent)))) {
             return;
         }
         $this->quiet = true;
@@ -189,7 +210,7 @@ final class CategoriesWriter extends WriterBase
      * @param array<string,mixed>  $record
      * @param array<string,string> $names
      */
-    private function saveTexts(int $localId, array $record, array $names, WriteContext $ctx): void
+    private function saveTexts(int $localId, array $record, array $names, WriteContext $ctx, bool $keep = false): void
     {
         $db = $this->db();
         $descriptions = $this->texts(isset($record['description']) && is_array($record['description']) ? $record['description'] : [], $ctx);
@@ -205,6 +226,9 @@ final class CategoriesWriter extends WriterBase
             if ($db->find('category_i18n', ['category_id' => $localId, 'lang' => $lang]) === null) {
                 $db->insert('category_i18n', $text + ['category_id' => $localId, 'lang' => $lang]);
             } else {
+                if ($keep) {
+                    unset($text['name'], $text['meta_title']);
+                }
                 $db->update('category_i18n', $text, ['category_id' => $localId, 'lang' => $lang]);
             }
         }
@@ -297,6 +321,19 @@ final class CategoriesWriter extends WriterBase
                 }
             }
         }
+    }
+
+    /** Con import.keep_names, nombres, direcciones y árbol de lo que ya está aquí mandan sobre el origen. */
+    private function keepsNames(): bool
+    {
+        return $this->app->settings()->bool('import.keep_names', false);
+    }
+
+    private function isOff(int $id): bool
+    {
+        $row = $this->db()->find('categories', ['id' => $id]);
+
+        return $row !== null && (int) $row['active'] === 0;
     }
 
     /** ¿Es $candidate una descendiente de $id? (Para no hacer un bucle.) */

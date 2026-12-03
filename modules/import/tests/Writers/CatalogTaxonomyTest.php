@@ -196,6 +196,48 @@ test('una categoría editada aquí choca y no se toca; overwrite_local la pisa',
     same(3, (int) wrValue($app, 'SELECT position FROM {categories} WHERE id = ?', [$id]));
 });
 
+test('con import.keep_names, volver a importar no cambia el nombre, la dirección ni el sitio de una categoría, ni enciende la apagada aquí', function (): void {
+    $app = writersApp(['import.keep_names' => true]);
+    $ctx = writersContext($app);
+    $writer = new CategoriesWriter($app);
+    $mk = static function (string $id, ?string $parent, string $name, string $slug, array $extra = []): array {
+        return wr('categories', $extra + ['id' => $id, 'parent_id' => $parent, 'name' => ['es' => $name], 'slug' => ['es' => $slug], 'old_paths' => [], 'meta_title' => [], 'meta_description' => []]);
+    };
+    $records = [$mk('portal', null, 'Inicio', 'inicio'), $mk('balls', 'portal', 'Balones', 'balones')];
+    $ids = [];
+    foreach ($records as $record) {
+        $ids[$record['id']] = (int) $writer->write($record, $ctx)['id'];
+    }
+    foreach ($records as $record) {
+        $writer->link($record, $ctx);
+    }
+    same($ids['portal'], (int) wrValue($app, 'SELECT parent_id FROM {categories} WHERE id = ?', [$ids['balls']]), 'la primera vez se cuelga como en el origen');
+
+    // Aquí: la portada se apaga y se queda sin dirección; la hija sube arriba con otro nombre y otra dirección.
+    $app->db()->update('categories', ['active' => 0, 'in_menu' => 0], ['id' => $ids['portal']]);
+    $app->slugs()->remove('category', $ids['portal']);
+    $app->db()->update('categories', ['parent_id' => null, 'path' => (string) $ids['balls'], 'depth' => 0], ['id' => $ids['balls']]);
+    $app->db()->update('category_i18n', ['name' => 'Balones de fútbol', 'meta_title' => 'Título de aquí'], ['category_id' => $ids['balls'], 'lang' => 'es']);
+    $app->slugs()->set('category', $ids['balls'], 'es', 'categoria/balones-de-futbol');
+
+    $over = writersContext($app, ['overwrite_local' => true]);
+    $again = [$mk('portal', null, 'Inicio', 'inicio', ['position' => 3]), $mk('balls', 'portal', 'BALONES', 'balones', ['position' => 5, 'meta_title' => ['es' => 'Otro']])];
+    foreach ($again as $record) {
+        same(TypeWriter::UPDATED, $writer->write($record, $over)['result']);
+    }
+    foreach ($again as $record) {
+        $writer->link($record, $over);
+    }
+
+    $row = $app->db()->find('categories', ['id' => $ids['balls']]);
+    same([null, 5, (string) $ids['balls']], [$row['parent_id'], (int) $row['position'], $row['path']]);
+    $text = $app->db()->find('category_i18n', ['category_id' => $ids['balls'], 'lang' => 'es']);
+    same(['Balones de fútbol', 'Título de aquí'], [$text['name'], $text['meta_title']]);
+    same('categoria/balones-de-futbol', $app->slugs()->path('category', $ids['balls'], 'es'));
+    same(0, (int) wrValue($app, 'SELECT active FROM {categories} WHERE id = ?', [$ids['portal']]), 'sigue apagada');
+    same(null, $app->slugs()->path('category', $ids['portal'], 'es'), 'y sin dirección: la antigua puede redirigir');
+});
+
 test('un padre que no vino, o que es una de sus descendientes, deja la categoría arriba y se apunta', function (): void {
     $app = writersApp();
     $ctx = writersContext($app);
