@@ -99,14 +99,40 @@ test('con todos los módulos de protocolo, cada robot de IA y los buscadores pue
     ];
     $bots = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Googlebot', 'UnRobotCualquiera'];
     foreach ($bots as $bot) {
+        $training = in_array($bot, ['GPTBot', 'ClaudeBot', 'Google-Extended'], true);
         foreach ($paths as $path) {
-            check(seoRobotMay($body, $bot, $path), $bot . ' puede abrir ' . $path);
+            $cart = strpos($path, '/buy-with-links/') === 0;
+            same(!($training && $cart), seoRobotMay($body, $bot, $path), $bot . ' y ' . $path);
         }
+        check(seoRobotMay($body, $bot, '/buy-with-links'), $bot . ' puede abrir la guía');
         // Y lo privado sigue cerrado para todos.
         foreach (['/admin', '/carrito', '/finalizar-compra', '/mi-cuenta', '/buscar?q=x'] as $private) {
             check(!seoRobotMay($body, $bot, $private), $bot . ' no puede abrir ' . $private);
         }
     }
+});
+
+test('los rastreadores de entrenamiento y de posicionamiento no piden carritos; asistentes, buscadores y desconocidos, sí', function (): void {
+    $active = ['seo', 'orders', 'mail', 'media', 'jobs', 'api'];
+    $app = seoApp(['seo', 'orders', 'api'], ['modules.active' => $active]);
+    $body = (new TestClient($app))->get('/robots.txt')->body;
+    foreach (['meta-externalagent', 'GPTBot', 'CCBot', 'Applebot-Extended', 'SemrushBot', 'AhrefsBot', 'MJ12bot', 'DotBot'] as $bot) {
+        check(!seoRobotMay($body, $bot, '/buy-with-links/new/3'), $bot . ' sin carritos');
+        check(seoRobotMay($body, $bot, '/producto/silla'), $bot . ' sigue leyendo las fichas');
+    }
+    foreach (['ChatGPT-User', 'Claude-User', 'Googlebot', 'UnRobotCualquiera'] as $bot) {
+        check(seoRobotMay($body, $bot, '/buy-with-links/new/3'), $bot . ' puede abrir la compra con enlaces');
+    }
+    check(!seoRobotMay($body, 'AhrefsBot', '/carrito'), 'y lo privado sigue cerrado');
+    // Sin compra con enlaces no hay grupo ni regla que añadir.
+    $off = (new TestClient(seoApp(['seo', 'orders', 'api'], ['modules.active' => $active, 'api.links' => false])))->get('/robots.txt')->body;
+    notContains('SEO crawlers', $off);
+    notContains('Disallow: /buy-with-links/', $off);
+    // A quien el comerciante cierra en su texto libre no se le reabre nada.
+    $own = seoApp(['seo', 'orders', 'api'], ['modules.active' => $active, 'seo.robots_extra' => "User-agent: AhrefsBot\nDisallow: /"]);
+    $body = (new TestClient($own))->get('/robots.txt')->body;
+    check(!seoRobotMay($body, 'AhrefsBot', '/api/v1/products'), 'AhrefsBot sigue cerrado del todo');
+    check(!seoRobotMay($body, 'SemrushBot', '/buy-with-links/new/3'), 'los demás, sin carritos');
 });
 
 test('sin el módulo de un protocolo, o con él apagado, no se anuncia su ruta', function (): void {

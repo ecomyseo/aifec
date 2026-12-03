@@ -80,6 +80,32 @@ final class Robots
     }
 
     /**
+     * Los rastreadores que no compran para nadie: los de entrenamiento (con sus nombres de robots.txt) y los de posicionamiento
+     * (clase «seo» de VisitLog::BOTS). A estos se les cierran las direcciones que crean carritos.
+     *
+     * @return string[]
+     */
+    public static function seoCrawlers(): array
+    {
+        $agents = [];
+        foreach (VisitLog::BOTS as $token => $info) {
+            if ($info[2] === 'seo') {
+                $agents[] = (string) $token;
+            }
+        }
+
+        return $agents;
+    }
+
+    /** Los nombres de robot que el texto libre del comerciante trae en un «User-agent», en minúsculas. */
+    private static function namedAgents(string $extra): array
+    {
+        preg_match_all('/^User-agent: (\S+)$/mi', $extra, $m);
+
+        return array_map('strtolower', $m[1]);
+    }
+
+    /**
      * ¿Qué familias están bloqueadas? Una familia se bloquea si «seo.bots» (familia => allow|disallow) o su propio ajuste
      * «seo.bots.<familia>» dicen «disallow». Por defecto no se bloquea ninguna.
      *
@@ -291,6 +317,9 @@ final class Robots
 
         $blocked = self::blocked($app);
         $agents = self::agents();
+        // Las direcciones que crean un carrito. La guía («/buy-with-links», sin barra) sigue abierta: gana la regla más larga.
+        $cartLinks = in_array('Allow: ' . $app->url()->plain('/buy-with-links'), $protocolAllow, true)
+            ? 'Disallow: ' . $app->url()->plain('/buy-with-links/') : '';
         $names = ['search' => 'Search engines', 'assistant' => 'AI assistants', 'training' => 'AI training'];
         foreach (self::FAMILIES as $family) {
             if ($agents[$family] === [] && $family !== 'training') {
@@ -315,6 +344,9 @@ final class Robots
                 if ($family === 'assistant' && self::resumeAllow($app) !== '') {
                     $lines[] = trim(self::resumeAllow($app));
                 }
+                if ($family === 'training' && $cartLinks !== '') {
+                    $lines[] = $cartLinks;
+                }
                 foreach ($rules as $rule) {
                     $lines[] = $rule;
                 }
@@ -322,6 +354,19 @@ final class Robots
         }
 
         $extra = self::sanitizeExtra($settings->str('seo.robots_extra'));
+        // Los de posicionamiento necesitan grupo propio para cerrarles los carritos sin cerrárselos a un agente desconocido, que
+        // cae en «*». El que el comerciante nombra en su texto libre se queda como lo ha dejado él.
+        $seo = $cartLinks === '' ? [] : array_filter(self::seoCrawlers(), static function (string $agent) use ($extra): bool {
+            return !in_array(strtolower($agent), self::namedAgents($extra), true);
+        });
+        if ($seo !== []) {
+            $lines[] = '';
+            $lines[] = '# SEO crawlers: no cart links';
+            foreach ($seo as $agent) {
+                $lines[] = 'User-agent: ' . $agent;
+            }
+            $lines = array_merge($lines, $protocolAllow, [$cartLinks], $rules);
+        }
         if ($extra !== '') {
             $lines[] = '';
             $lines[] = '# Extra rules';
