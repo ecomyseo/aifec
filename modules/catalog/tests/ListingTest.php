@@ -574,3 +574,23 @@ test('el listado en inglés: tarjetas con la traducción y el respaldo al princi
     same('/en/producto/chair', $result['items'][0]['url']);
     same('Relevance', $result['sorts']['relevance']);
 });
+
+test('listingIds da los mismos productos en el mismo orden que listing(), sin contar ni calcular facetas', function (): void {
+    $app = catalogApp();
+    $ids = catalogShop($app);
+    $catalog = $app->service('catalog');
+    $queries = [
+        ['sort' => 'best', 'per_page' => 24],
+        ['sort' => 'best', 'per_page' => 2, 'page' => 2],
+        ['sort' => 'price_asc', 'category_id' => $ids['sillas']],
+        ['sort' => 'best', 'category_id' => 999999],
+    ];
+    foreach ($queries as $query) {
+        $listing = $catalog->listing($query);
+        same(array_map('intval', array_column($listing['items'], 'id')), $catalog->listingIds($query), (string) json_encode($query));
+    }
+    check(count($catalog->listingIds(['sort' => 'best'])) >= 3, 'hay productos');
+    $before = $app->db()->queries;
+    $catalog->listingIds(['sort' => 'best', 'per_page' => 24]);
+    same(1, $app->db()->queries - $before, 'una sola consulta');
+});

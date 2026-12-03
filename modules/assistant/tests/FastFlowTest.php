@@ -575,3 +575,20 @@ test('store_info con un borrador sin publicar no cuenta como página: no se cita
     same('', $r['returns']);
     check(!isset($r['pages']), 'sin páginas');
 });
+
+test('store_info con «all» lleva solo el principio de las páginas; al preguntar por el tema, el texto entero', function (): void {
+    $app = assistantApp([], ['modules' => ['cms']]);
+    assistantShop($app);
+    $text = str_repeat('Condición de la tienda que ocupa sitio. ', 200) . 'Frase final de las condiciones.';
+    $page = cmsInsertPage($app, ['title' => 'Condiciones', 'status' => 'published', 'blocks' => fastBlocks('<p>' . $text . '</p>')]);
+    $app->settings()->set('cms.legal', ['terms' => $page]);
+
+    $all = $app->service('tools')->call('store_info', []);
+    check(isset($all['pages'][0]), (string) json_encode($all));
+    check(!isset($all['pages'][0]['full']), 'sin el texto entero');
+    notContains('Frase final de las condiciones', (string) json_encode($all));
+    contains('Condición de la tienda', $all['pages'][0]['text']);
+
+    $terms = $app->service('tools')->call('store_info', ['topic' => 'terms']);
+    contains('Frase final de las condiciones', $terms['pages'][0]['full'], 'preguntando por las condiciones, enteras');
+});

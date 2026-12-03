@@ -20,7 +20,8 @@ final class Prompt
      * eliminan las propias marcas y cualquier secuencia «<<<» o «>>>», para que no pueda cerrar
      * el bloque ni imitar otro.
      *
-     * @param string|null $id solo para las pruebas: identificador fijo en vez de uno aleatorio
+     * @param string|null $id identificador en vez de uno aleatorio: en las pruebas, o derivado con una clave secreta cuando el
+     *                        mismo encargo tiene que escribir el mismo texto (la caché de la IA). Nunca uno que se pueda adivinar
      */
     public static function fence(string $label, string $untrusted, ?string $id = null): string
     {

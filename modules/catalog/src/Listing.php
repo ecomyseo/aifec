@@ -126,6 +126,38 @@ final class Listing
     }
 
     /**
+     * Solo los identificadores de una página del listado, con los mismos filtros y el mismo orden que run(), pero sin contar,
+     * sin tarjetas, sin facetas ni rango de precios: para quien no pinta el listado. Con búsqueda («q») pasa por run().
+     *
+     * @param array<string,mixed> $query como en run()
+     *
+     * @return int[]
+     */
+    public function ids(array $query): array
+    {
+        $filtered = $this->app->hooks()->apply('listing.query', $query);
+        $n = $this->normalize(is_array($filtered) ? $filtered : $query);
+        if ($n['q'] !== '') {
+            return array_map('intval', array_column($this->run($query)['items'], 'id'));
+        }
+        $sorts = $this->sorts($n['lang']);
+        $sort = isset($sorts[$n['sort']]) || in_array($n['sort'], self::HOUSE_SORTS, true) ? $n['sort'] : 'relevance';
+        $db = $this->app->db();
+        $ctx = ['n' => $n, 'now' => $this->app->clock()->sql(), 'search_ids' => null, 'category_path' => null];
+        if ($n['category_id'] > 0) {
+            $row = $db->row('SELECT id, path FROM {categories} WHERE id = ? AND active = 1', [$n['category_id']]);
+            $ctx['category_path'] = $row !== null ? Categories::pathOf($row) : false;
+        }
+        $params = [];
+        $where = $this->where($ctx, [], $params);
+        $order = $this->order($sort, $ctx, $params);
+        $params[] = $n['per_page'];
+        $params[] = ($n['page'] - 1) * $n['per_page'];
+
+        return array_map('intval', $db->column('SELECT p.id FROM {products} p WHERE ' . $where . ' ORDER BY ' . $order . ' LIMIT ? OFFSET ?', $params));
+    }
+
+    /**
      * Los órdenes que se pueden pedir, con su texto. El filtro listing.sorts (array $sorts) puede añadir más.
      *
      * @return array<string,string>

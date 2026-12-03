@@ -165,6 +165,18 @@ final class Catalog
     }
 
     /**
+     * Solo los identificadores de una página del listado: mismos filtros y orden que listing(), sin el resto del trabajo.
+     *
+     * @param array<string,mixed> $query como en listing()
+     *
+     * @return int[]
+     */
+    public function listingIds(array $query): array
+    {
+        return $this->listingService()->ids($query);
+    }
+
+    /**
      * Las categorías cuya página enseña algún producto (propio o de sus subcategorías).
      *
      * @return array<int,true> identificador => true

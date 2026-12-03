@@ -103,7 +103,7 @@ final class ShopTools
                 'writes' => false,
             ],
             'store_info' => [
-                'description' => 'About the shop itself and its policies: what the shop is and sells in its own words (about), returns (the deadline and the text of the returns page, with its link), shipping and terms pages, accepted payment methods, how the invoice reaches the customer (invoices), contact details and opening hours. Call it for any question about the shop that is not about a product. Say you do not know only when this returns nothing for the topic.',
+                'description' => 'About the shop itself and its policies: what the shop is and sells in its own words (about), returns (the deadline and the text of the returns page, with its link), shipping and terms pages, accepted payment methods, how the invoice reaches the customer (invoices), contact details and opening hours. Call it for any question about the shop that is not about a product. With topic all the pages carry only their beginning: ask for returns, shipping or terms to get the whole text. Say you do not know only when this returns nothing for the topic.',
                 'schema' => $object([
                     'topic' => ['type' => 'string', 'enum' => ['all', 'about', 'returns', 'shipping', 'terms', 'payment', 'contact', 'hours'], 'default' => 'all', 'description' => 'What to tell about the shop; all gives everything'],
                 ]),
@@ -1109,13 +1109,7 @@ final class ShopTools
     {
         $lang = $this->app->lang();
         $catalog = $this->app->service('catalog');
-        $listing = $catalog->listing(['lang' => $lang, 'sort' => 'best', 'page' => 1, 'per_page' => 24]);
-        $ids = [];
-        foreach (isset($listing['items']) && is_array($listing['items']) ? $listing['items'] : [] as $card) {
-            if (is_array($card) && isset($card['id'])) {
-                $ids[] = (int) $card['id'];
-            }
-        }
+        $ids = $catalog->listingIds(['lang' => $lang, 'sort' => 'best', 'page' => 1, 'per_page' => 24]);
         if ($ids === []) {
             return [];
         }
@@ -1528,6 +1522,15 @@ final class ShopTools
             }
         }
         if ($pages !== []) {
+            // Con «all» va el principio de cada página: sus textos enteros eran casi toda la respuesta (51 KB, 03/12/2026). Al
+            // preguntar por un tema (returns, shipping, terms) sigue yendo entero.
+            if ($topic === 'all') {
+                $pages = array_map(static function (array $page): array {
+                    unset($page['full']);
+
+                    return $page;
+                }, $pages);
+            }
             $out['pages'] = $pages;
         }
         if ($topic === 'all' || $topic === 'payment') {

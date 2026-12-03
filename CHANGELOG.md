@@ -33,6 +33,9 @@
 ## Rendimiento
 
 - El asistente entrega sus hojas y guiones con menos peso en la primera carga.
+- La comprobación de la IA en la búsqueda («¿esto encaja con lo pedido?») vuelve a usar la caché: repetir una consulta ya no llama otra vez al modelo.
+- `list_categories` saca las categorías más vendidas sin calcular un listado completo con sus filtros.
+- `store_info` con `topic` «all» lleva solo el principio de las páginas legales; el texto entero va al preguntar por devoluciones, envíos o condiciones.
 
 # AIFEC 1.4.2
 

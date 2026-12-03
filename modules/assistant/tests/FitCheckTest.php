@@ -83,3 +83,22 @@ test('FitCheck: lo pedido por su nombre no se pregunta; lo demás lo decide la I
     $tools->call('search_products', ['query' => 'madera maciza']);
     same($before, count($ai->fitAsked), 'con el ajuste apagado no se pregunta');
 });
+
+test('FitCheck: la misma consulta escribe el mismo encargo (la caché de la IA acierta) y otra lleva otra valla', function (): void {
+    $app = assistantApp();
+    $ids = assistantShop($app);
+    $ai = assistantAi($app);
+    $check = new FitCheck($app);
+    $out = ['answer_kind' => 'exact', 'items' => [['id' => $ids['mesa'], 'name' => 'Mesa de roble']]];
+    $check->apply('madera maciza', $out);
+    $check->apply('madera maciza', $out);
+    $check->apply('madera noble', $out);
+    $text = static function (int $i) use ($ai): string {
+        return (string) json_encode($ai->fitAsked[$i]['request']['messages']);
+    };
+    same(serialize($ai->fitAsked[0]['request']['messages']), serialize($ai->fitAsked[1]['request']['messages']), 'idéntico las dos veces');
+    same(1, preg_match('/DATA what_the_person_asked_for ([0-9a-f]{16})/', $text(0), $first), $text(0));
+    same(1, preg_match('/DATA what_the_person_asked_for ([0-9a-f]{16})/', $text(2), $other), $text(2));
+    check($first[1] !== $other[1], 'otra consulta, otra valla');
+    check($first[1] !== substr(hash('sha256', 'assistant.fit|madera maciza'), 0, 16), 'no se puede adivinar sin la clave del sitio');
+});
