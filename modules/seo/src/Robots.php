@@ -106,6 +106,33 @@ final class Robots
     }
 
     /**
+     * Las reglas que el texto libre del comerciante dedica a «*» (también las que escribe sin «User-agent»). Un robot con grupo
+     * propio no lee el de «*», así que hay que repetírselas.
+     *
+     * @return string[]
+     */
+    private static function generalRules(string $extra): array
+    {
+        $rules = [];
+        $general = false;
+        $naming = false;
+        foreach (explode("\n", $extra) as $line) {
+            if (preg_match('/^User-agent: (\S+)$/', $line, $m) === 1) {
+                // Varios «User-agent» seguidos comparten grupo.
+                $general = ($naming && $general) || $m[1] === '*';
+                $naming = true;
+            } elseif (preg_match('/^(Allow|Disallow|Crawl-delay):/', $line) === 1) {
+                $naming = false;
+                if ($general) {
+                    $rules[] = $line;
+                }
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
      * ¿Qué familias están bloqueadas? Una familia se bloquea si «seo.bots» (familia => allow|disallow) o su propio ajuste
      * «seo.bots.<familia>» dicen «disallow». Por defecto no se bloquea ninguna.
      *
@@ -365,7 +392,7 @@ final class Robots
             foreach ($seo as $agent) {
                 $lines[] = 'User-agent: ' . $agent;
             }
-            $lines = array_merge($lines, $protocolAllow, [$cartLinks], $rules);
+            $lines = array_merge($lines, $protocolAllow, [$cartLinks], $rules, self::generalRules($extra));
         }
         if ($extra !== '') {
             $lines[] = '';

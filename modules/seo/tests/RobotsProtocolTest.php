@@ -135,6 +135,24 @@ test('los rastreadores de entrenamiento y de posicionamiento no piden carritos; 
     check(!seoRobotMay($body, 'SemrushBot', '/buy-with-links/new/3'), 'los demás, sin carritos');
 });
 
+test('las líneas extra generales del comerciante las siguen cumpliendo los rastreadores de posicionamiento', function (): void {
+    $active = ['seo', 'orders', 'mail', 'media', 'jobs', 'api'];
+    // Sin «User-agent», con «*» solo y con «*» compartiendo grupo; lo dicho a otro robot no se le pega a nadie.
+    $extra = "Disallow: /ofertas\n# nota\nUser-agent: OtroRobot\nDisallow: /solo-otro\nUser-agent: *\nUser-agent: OtroMas\nDisallow: /outlet\n"
+        . "Crawl-delay: 5\nUser-agent: AhrefsBot\nDisallow: /solo-ahrefs";
+    $app = seoApp(['seo', 'orders', 'api'], ['modules.active' => $active, 'seo.robots_extra' => $extra]);
+    $body = (new TestClient($app))->get('/robots.txt')->body;
+    foreach (['SemrushBot', 'MJ12bot', 'UnRobotCualquiera'] as $bot) {
+        check(!seoRobotMay($body, $bot, '/ofertas'), $bot . ' sin las ofertas');
+        check(!seoRobotMay($body, $bot, '/outlet'), $bot . ' sin el outlet');
+        check(seoRobotMay($body, $bot, '/solo-otro'), $bot . ' no hereda lo de otro robot');
+        check(seoRobotMay($body, $bot, '/solo-ahrefs'), $bot . ' no hereda lo de AhrefsBot');
+    }
+    check(!seoRobotMay($body, 'SemrushBot', '/buy-with-links/new/3'), 'y sigue sin carritos');
+    $group = explode("\n\n", explode('# SEO crawlers: no cart links', $body)[1])[0];
+    contains('Crawl-delay: 5', $group);
+});
+
 test('sin el módulo de un protocolo, o con él apagado, no se anuncia su ruta', function (): void {
     $active = ['seo', 'orders', 'mail', 'media', 'jobs', 'agentic'];
     $ucpOnly = (new TestClient(seoApp(['seo', 'orders', 'agentic'], ['modules.active' => $active, 'agentic.ucp_enabled' => true])))->get('/robots.txt')->body;
