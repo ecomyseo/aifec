@@ -19,7 +19,8 @@ use Aifec\Util\Str;
  *
  * La columna path guarda los identificadores desde la raíz hasta la propia categoría («3/12/40»); si algún escritor
  * no incluye el identificador propio, aquí se añade. Una categoría desactivada no sale en ningún sitio.
- * Todo se guarda en la caché con la etiqueta «catalog» (y «category:<id>» la ficha).
+ * La ficha de cada una se guarda con «category:<id>», «catalog.shared» y «catalog.counts» (cambian sus recuentos de
+ * productos); el árbol, solo con «catalog.shared». Guardar un producto sin mover recuentos no tira ninguna.
  */
 final class Categories
 {
@@ -38,18 +39,52 @@ final class Categories
      */
     public function category(int $id, string $lang): ?array
     {
+        $found = $this->many([$id], $lang);
+
+        return isset($found[$id]) ? $found[$id] : null;
+    }
+
+    /**
+     * Las fichas de varias categorías a la vez (solo las activas): id => ficha, en el orden pedido. Las que no están en la
+     * caché se cargan juntas, con las mismas consultas que costaría una sola.
+     *
+     * @param int[] $ids
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function many(array $ids, string $lang): array
+    {
         $cache = $this->app->cache();
-        $key = 'category:' . $id . ':' . $lang;
-        $hit = $cache->get($key);
-        if (is_array($hit)) {
-            return $hit;
+        $found = [];
+        $missing = [];
+        $wanted = [];
+        foreach ($ids as $id) {
+            $id = (int) $id;
+            if ($id <= 0 || isset($wanted[$id])) {
+                continue;
+            }
+            $wanted[$id] = true;
+            $hit = $cache->get('category:' . $id . ':' . $lang);
+            if (is_array($hit)) {
+                $found[$id] = $hit;
+            } else {
+                $missing[] = $id;
+            }
         }
-        $data = $this->build($id, $lang);
-        if ($data !== null) {
-            $cache->set($key, $data, 3600, ['category:' . $id, 'catalog']);
+        if ($missing !== []) {
+            foreach ($this->build($missing, $lang) as $id => $data) {
+                $cache->set('category:' . $id . ':' . $lang, $data, 3600, ['category:' . $id, 'catalog.shared', 'catalog.counts']);
+                $found[$id] = $data;
+            }
+        }
+        $out = [];
+        foreach ($wanted as $id => $unused) {
+            if (isset($found[$id])) {
+                $out[$id] = $found[$id];
+            }
         }
 
-        return $data;
+        return $out;
     }
 
     /**
@@ -94,31 +129,78 @@ final class Categories
             return $out;
         };
         $tree = $build(0);
-        $cache->set($key, $tree, 3600, ['catalog']);
+        $cache->set($key, $tree, 3600, ['catalog.shared']);
 
         return $tree;
     }
 
     /**
-     * @return array<string,mixed>|null
+     * Las fichas de las categorías activas que haya entre las pedidas, con un número fijo de consultas.
+     *
+     * @param int[] $ids
+     *
+     * @return array<int,array<string,mixed>>
      */
-    private function build(int $id, string $lang): ?array
+    private function build(array $ids, string $lang): array
     {
         $db = $this->app->db();
-        $row = $db->row('SELECT * FROM {categories} WHERE id = ? AND active = 1', [$id]);
-        if ($row === null) {
-            return null;
+        $params = [];
+        $marks = $db->in($ids, $params);
+        $rows = $db->select('SELECT * FROM {categories} WHERE active = 1 AND id IN (' . $marks . ')', $params);
+        if ($rows === []) {
+            return [];
         }
-        $path = self::pathOf($row);
-        $ancestorIds = array_map('intval', explode('/', $path));
+        $found = [];
+        $paths = [];
+        $needed = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $found[$id] = $row;
+            $paths[$id] = array_map('intval', explode('/', self::pathOf($row)));
+            foreach ($paths[$id] as $ancestorId) {
+                $needed[$ancestorId] = true;
+            }
+            $needed[$id] = true;
+        }
+        $params = [];
+        $marks = $db->in(array_keys($found), $params);
+        $children = [];
+        $mediaIds = [];
+        foreach ($db->select('SELECT * FROM {categories} WHERE parent_id IN (' . $marks . ') AND active = 1 ORDER BY position, id', $params) as $child) {
+            $children[(int) $child['parent_id']][] = $child;
+            $needed[(int) $child['id']] = true;
+            if (self::mediaId($child) > 0) {
+                $mediaIds[self::mediaId($child)] = true;
+            }
+        }
+        foreach ($found as $row) {
+            if (self::mediaId($row) > 0) {
+                $mediaIds[self::mediaId($row)] = true;
+            }
+        }
+        $names = $this->names(array_keys($needed), $lang);
+        $this->preload(array_keys($needed), $lang);
+        $images = Images::many($this->app, array_keys($mediaIds));
+        $out = [];
+        foreach ($found as $id => $row) {
+            $out[$id] = $this->shape($row, $paths[$id], isset($children[$id]) ? $children[$id] : [], $names, $images, $lang);
+        }
 
-        $children = $db->select('SELECT * FROM {categories} WHERE parent_id = ? AND active = 1 ORDER BY position, id', [$id]);
-        $childIds = array_map(static function (array $r): int {
-            return (int) $r['id'];
-        }, $children);
+        return $out;
+    }
 
-        $names = $this->names(array_values(array_unique(array_merge($ancestorIds, $childIds, [$id]))), $lang);
-        $this->preload(array_values(array_unique(array_merge($ancestorIds, $childIds, [$id]))), $lang);
+    /**
+     * @param array<string,mixed>                $row
+     * @param int[]                              $ancestorIds
+     * @param array<int,array<string,mixed>>     $children
+     * @param array<int,array<string,string>>    $names
+     * @param array<int,array<string,mixed>>     $images
+     *
+     * @return array<string,mixed>
+     */
+    private function shape(array $row, array $ancestorIds, array $children, array $names, array $images, string $lang): array
+    {
+        $id = (int) $row['id'];
         $url = $this->app->url();
 
         $crumbs = [];
@@ -128,21 +210,10 @@ final class Categories
             }
         }
 
-        $mediaIds = [];
-        if (isset($row['media_id']) && $row['media_id'] !== null && (int) $row['media_id'] > 0) {
-            $mediaIds[(int) $row['media_id']] = true;
-        }
-        foreach ($children as $child) {
-            if (isset($child['media_id']) && $child['media_id'] !== null && (int) $child['media_id'] > 0) {
-                $mediaIds[(int) $child['media_id']] = true;
-            }
-        }
-        $images = Images::many($this->app, array_keys($mediaIds));
-
         $childList = [];
         foreach ($children as $child) {
             $childId = (int) $child['id'];
-            $mediaId = isset($child['media_id']) && $child['media_id'] !== null ? (int) $child['media_id'] : 0;
+            $mediaId = self::mediaId($child);
             $childList[] = [
                 'id' => $childId,
                 'name' => isset($names[$childId]) ? $names[$childId]['name'] : '',
@@ -153,7 +224,7 @@ final class Categories
         }
 
         $text = isset($names[$id]) ? $names[$id] : ['name' => '', 'description' => '', 'facts' => '', 'meta_title' => '', 'meta_description' => ''];
-        $mediaId = isset($row['media_id']) && $row['media_id'] !== null ? (int) $row['media_id'] : 0;
+        $mediaId = self::mediaId($row);
         $description = $text['description'];
         $plain = Texts::plain($description);
 
@@ -172,6 +243,14 @@ final class Categories
                 'description' => $text['meta_description'] !== '' ? $text['meta_description'] : Str::limit($plain, 154),
             ],
         ];
+    }
+
+    /**
+     * @param array<string,mixed> $row fila de categories
+     */
+    private static function mediaId(array $row): int
+    {
+        return isset($row['media_id']) && $row['media_id'] !== null && (int) $row['media_id'] > 0 ? (int) $row['media_id'] : 0;
     }
 
     /**

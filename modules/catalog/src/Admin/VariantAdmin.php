@@ -13,6 +13,7 @@ namespace Aifec\Modules\Catalog\Admin;
 
 use Aifec\Db\Db;
 use Aifec\Kernel\App;
+use Aifec\Modules\Catalog\ProductChange;
 use Aifec\Modules\Catalog\Attributes;
 
 /**
@@ -259,7 +260,7 @@ final class VariantAdmin
         $db = $app->db();
         $active = (int) $db->value('SELECT COUNT(*) FROM {variants} WHERE product_id = ? AND active = 1', [$productId]);
         $db->update('products', ['has_variants' => $active > 0 ? 1 : 0, 'updated_at' => $app->clock()->sql()], ['id' => $productId]);
-        $app->invalidate(['product:' . $productId, 'catalog']);
+        ProductChange::saved($app, [$productId]);
     }
 
     /**

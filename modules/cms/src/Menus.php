@@ -92,6 +92,7 @@ final class Menus
             $parent = isset($row['parent_id']) && $row['parent_id'] !== null ? (int) $row['parent_id'] : 0;
             $children[$parent][] = $row;
         }
+        $this->preload($rows, $lang);
         $tree = [];
         foreach (isset($children[0]) ? $children[0] : [] as $row) {
             $item = $this->resolve($row, $lang);
@@ -110,6 +111,32 @@ final class Menus
         }
 
         return $tree;
+    }
+
+    /**
+     * Las categorías y los productos que enlaza el menú, cargados de una vez: resolve() los encuentra ya en la caché.
+     *
+     * @param array<int,array<string,mixed>> $rows
+     */
+    private function preload(array $rows, string $lang): void
+    {
+        $refs = ['category' => [], 'product' => []];
+        foreach ($rows as $row) {
+            $type = (string) $row['type'];
+            if (isset($refs[$type]) && isset($row['ref']) && (int) $row['ref'] > 0) {
+                $refs[$type][] = (int) $row['ref'];
+            }
+        }
+        if (($refs['category'] === [] && $refs['product'] === []) || !$this->app->has('catalog')) {
+            return;
+        }
+        $catalog = $this->app->service('catalog');
+        if ($refs['category'] !== []) {
+            $catalog->categoriesById($refs['category'], $lang);
+        }
+        if ($refs['product'] !== []) {
+            $catalog->cards($refs['product'], $lang);
+        }
     }
 
     /**

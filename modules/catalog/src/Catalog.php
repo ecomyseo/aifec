@@ -208,6 +208,18 @@ final class Catalog
     }
 
     /**
+     * Varias categorías a la vez (solo las activas). Las que no están en la caché se cargan juntas.
+     *
+     * @param int[] $ids
+     *
+     * @return array<int,array<string,mixed>> id => categoría, en el orden pedido
+     */
+    public function categoriesById(array $ids, ?string $lang = null): array
+    {
+        return $this->categories->many($ids, $this->lang($lang));
+    }
+
+    /**
      * @return array<int,array<string,mixed>>
      */
     public function tree(?string $lang = null): array
@@ -349,7 +361,8 @@ final class Catalog
                 $entry = $this->data->entry($bundle, $lang, $full);
                 $ttl = $this->data->ttl($bundle['row']);
                 if ($ttl !== null) {
-                    $cache->set($prefix . $id . ':' . $lang, $entry, $ttl, ['product:' . $id, 'catalog', 'tax']);
+                    // No llevan «catalog»: guardar otro producto no tiene por qué tirar esta ficha. Ver App::invalidate().
+                    $cache->set($prefix . $id . ':' . $lang, $entry, $ttl, ['product:' . $id, 'catalog.shared', 'tax']);
                 }
                 $found[$id] = $entry;
             }

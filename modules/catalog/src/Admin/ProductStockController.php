@@ -13,6 +13,7 @@ namespace Aifec\Modules\Catalog\Admin;
 
 use Aifec\Admin\Admin;
 use Aifec\Kernel\App;
+use Aifec\Modules\Catalog\ProductChange;
 use Aifec\Kernel\Request;
 use Aifec\Kernel\Response;
 use Aifec\Modules\Catalog\Attributes;
@@ -171,14 +172,11 @@ final class ProductStockController
             }
         }
 
-        $tags = [];
         foreach ($changed as $productId => $diff) {
-            $tags[] = 'product:' . $productId;
             Admin::audit($this->app, 'quick_edit', 'products', (string) $productId, $this->name($productId), $diff);
         }
-        if ($tags !== []) {
-            $tags[] = 'catalog';
-            $this->app->invalidate($tags);
+        if ($changed !== []) {
+            ProductChange::saved($this->app, array_keys($changed));
         }
         if ($saved > 0) {
             Admin::flash($this->app, 'ok', tn('{n} change saved.', '{n} changes saved.', $saved));

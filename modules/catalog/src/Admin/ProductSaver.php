@@ -13,6 +13,7 @@ namespace Aifec\Modules\Catalog\Admin;
 
 use Aifec\Db\Db;
 use Aifec\Kernel\App;
+use Aifec\Modules\Catalog\ProductChange;
 use Aifec\Media\MediaException;
 use Aifec\Modules\Catalog\PublicFiles;
 
@@ -627,7 +628,7 @@ final class ProductSaver
 
             return $newId;
         });
-        $app->invalidate(['product:' . $copy, 'catalog']);
+        ProductChange::saved($app, [$copy]);
 
         return $copy;
     }

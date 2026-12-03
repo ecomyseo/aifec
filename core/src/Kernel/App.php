@@ -606,11 +606,28 @@ final class App
     /**
      * Invalida lo guardado en caché (datos y páginas) que lleve alguna de estas etiquetas.
      *
+     * «catalog» quiere decir que ha cambiado algo compartido: arrastra «catalog.shared», con la que se guardan las
+     * fichas y tarjetas de producto, las categorías y el árbol. Si solo han cambiado unos productos concretos, se usa
+     * invalidateOnly() y lo de los demás sigue valiendo.
+     *
      * @param string[] $tags
      */
     public function invalidate(array $tags): void
     {
-        $this->cache()->flushTags($tags);
+        if (in_array('catalog', $tags, true)) {
+            $tags[] = 'catalog.shared';
+        }
+        $this->invalidateOnly($tags);
+    }
+
+    /**
+     * Invalida exactamente estas etiquetas, sin arrastrar ninguna otra.
+     *
+     * @param string[] $tags
+     */
+    public function invalidateOnly(array $tags): void
+    {
+        $this->cache()->flushTags(array_values(array_unique($tags)));
     }
 
     // ------------------------------------------------------------------ arranque

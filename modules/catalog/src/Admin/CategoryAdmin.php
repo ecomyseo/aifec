@@ -300,9 +300,10 @@ final class CategoryAdmin
 
     /**
      * Pone en product_count los productos publicados de cada categoría, contando los de sus descendientes.
-     * Pública para que el panel de productos la llame al guardar uno.
+     * Pública para que el panel de productos la llame al guardar uno. Si algún recuento cambia, se tira la caché de los
+     * listados y de las categorías; con $keepCards, quien ya sabe qué productos ha tocado conserva las fichas de los demás.
      */
-    public static function recount(App $app): void
+    public static function recount(App $app, bool $keepCards = false): void
     {
         $db = $app->db();
         $cats = $db->select('SELECT id, path, product_count FROM {categories}');
@@ -331,7 +332,11 @@ final class CategoryAdmin
             }
         }
         if ($changed) {
-            $app->invalidate(['catalog']);
+            if ($keepCards) {
+                $app->invalidateOnly(['catalog', 'catalog.counts']);
+            } else {
+                $app->invalidate(['catalog']);
+            }
         }
     }
 

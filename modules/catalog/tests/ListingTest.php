@@ -632,9 +632,12 @@ test('con facets=false llegan los mismos productos, total y páginas, sin faceta
     foreach ($queries as $query) {
         $label = (string) json_encode($query);
         $catalog->listing($query);
+        // Las facetas se guardan en la caché: los dos se miden con ella recién tirada (las tarjetas siguen guardadas).
+        $app->invalidateOnly(['catalog']);
         $before = $app->db()->queries;
         $full = $catalog->listing($query);
         $withFacets = $app->db()->queries - $before;
+        $app->invalidateOnly(['catalog']);
         $before = $app->db()->queries;
         $light = $catalog->listing($query + ['facets' => false]);
         $without = $app->db()->queries - $before;

@@ -13,6 +13,7 @@ namespace Aifec\Modules\Erp;
 
 use Aifec\Commerce\Money;
 use Aifec\Kernel\App;
+use Aifec\Modules\Catalog\ProductChange;
 use Aifec\Modules\Tools\Amounts;
 
 /**
@@ -128,13 +129,13 @@ final class CatalogWrites
         $now = $this->app->clock()->sql();
         if ($product !== null) {
             $db->update('products', $set + ['updated_at' => $now], ['id' => (int) $product['id']]);
-            $this->app->invalidate(['product:' . (int) $product['id'], 'catalog']);
+            ProductChange::saved($this->app, [(int) $product['id']]);
         } else {
             if (array_diff(array_keys($set), ['price', 'compare_price']) !== []) {
                 return $out + ['message' => 'A variant only has price and compare_price'];
             }
             $db->update('variants', $set + ['updated_at' => $now], ['id' => (int) $variant['id']]);
-            $this->app->invalidate(['product:' . (int) $variant['product_id'], 'catalog']);
+            ProductChange::saved($this->app, [(int) $variant['product_id']]);
         }
 
         return ['status' => 'done', 'sku' => $sku];

@@ -20,12 +20,16 @@ use Aifec\Search\Tokenizer;
  * Cuesta un número FIJO de consultas por página: una para contar, una para los identificadores de la página y las de
  * cargar las tarjetas (las mismas con 5 que con 40 productos), más las de las facetas. Con facetas, la de contar lee
  * de una vez los identificadores que casan, y las cuentas y el rango de precios salen de esa lista sin repetir los
- * filtros; quien no las pinta las salta con «facets» => false. La rama de una categoría se resuelve una sola vez. Los precios y las
+ * filtros; quien no las pinta las salta con «facets» => false. Las facetas y el rango de las combinaciones habituales se
+ * guardan en la caché (ver sidebarKey()). La rama de una categoría se resuelve una sola vez. Los precios y las
  * ofertas se comparan «tal como se escriben», sobre el precio vigente. Los filtros por atributo valen para los
  * atributos de lista (select, multiselect, color), tanto los del producto como los de sus variantes activas.
  */
 final class Listing
 {
+    /** Segundos que se guardan las facetas y el rango de precios: acota lo que tarda en notarse una oferta que empieza o acaba. */
+    private const FACETS_TTL = 300;
+
     /** Órdenes que el listado entiende pero la tienda no ofrece en su desplegable. */
     private const HOUSE_SORTS = ['oldest', 'id_asc', 'id_desc', 'name_desc'];
 
@@ -103,6 +107,8 @@ final class Listing
             }
         }
 
+        $sidebar = $found !== null ? $this->sidebar($ctx, $lang, $found) : ['facets' => [], 'price_range' => [0, 0]];
+
         return [
             'items' => $items,
             'total' => $total,
@@ -111,9 +117,71 @@ final class Listing
             'per_page' => $perPage,
             'sort' => $sort,
             'sorts' => $sorts,
-            'facets' => $found !== null ? $this->facets($ctx, $lang, $found) : [],
-            'price_range' => $found !== null ? $this->priceRange($ctx, $found) : [0, 0],
+            'facets' => $sidebar['facets'],
+            'price_range' => $sidebar['price_range'],
         ];
+    }
+
+    /**
+     * Las facetas y el rango de precios de los productos que casan: de la caché si se pueden guardar.
+     *
+     * @param array<string,mixed> $c
+     * @param int[]               $found
+     *
+     * @return array{facets:array<int,array<string,mixed>>,price_range:array{0:int,1:int}}
+     */
+    private function sidebar(array $c, string $lang, array $found): array
+    {
+        $key = $this->sidebarKey($c['n'], $lang, $found);
+        if ($key !== null) {
+            $hit = $this->app->cache()->get($key);
+            if (is_array($hit) && isset($hit['facets'], $hit['price_range'])) {
+                return $hit;
+            }
+        }
+        $data = ['facets' => $this->facets($c, $lang, $found), 'price_range' => $this->priceRange($c, $found)];
+        if ($key !== null) {
+            $this->app->cache()->set($key, $data, self::FACETS_TTL, ['catalog', 'tax']);
+        }
+
+        return $data;
+    }
+
+    /**
+     * La clave de la copia, o null si esta combinación no se guarda. Solo las que se repiten y no pueden crecer sin fin con
+     * lo que escriba un visitante: sin búsqueda, etiqueta ni precios a medida, y como mucho un filtro con un valor que
+     * exista escrito tal cual. Con «solo en existencias» más marca o atributo tampoco: sus cuentas cambian con cada venta.
+     * La clave lleva los productos que casan, así que si cambia el conjunto cambia la clave.
+     *
+     * @param array<string,mixed> $n     consulta normalizada
+     * @param int[]               $found
+     */
+    private function sidebarKey(array $n, string $lang, array $found): ?string
+    {
+        if ($found === [] || $n['q'] !== '' || $n['tag'] !== '' || $n['ids'] !== null || $n['price_min'] !== null
+            || $n['price_max'] !== null || count($n['filters']) > 1 || ($n['in_stock'] && ($n['brand_id'] > 0 || $n['filters'] !== []))) {
+            return null;
+        }
+        foreach ($n['filters'] as $code => $values) {
+            if (count($values) !== 1 || !$this->knownValue((string) $code, $values[0], $lang)) {
+                return null;
+            }
+        }
+        sort($found);
+        $query = [$lang, max(0, $n['category_id']), max(0, $n['brand_id']), $n['filters'], $n['on_sale'], $n['in_stock'], $n['featured']];
+
+        return 'facets:' . md5(serialize($query) . implode(',', $found));
+    }
+
+    private function knownValue(string $code, string $value, string $lang): bool
+    {
+        foreach ($this->attributes->all($lang) as $attr) {
+            if ($attr['code'] === $code) {
+                return in_array($value, array_column($attr['values'], 'code'), true);
+            }
+        }
+
+        return false;
     }
 
     /**

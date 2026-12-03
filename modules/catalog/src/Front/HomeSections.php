@@ -262,8 +262,11 @@ final class HomeSections
         $nodes = array_slice($nodes, 0, $asked ? self::MAX : self::CATEGORIES);
         $chosen = [];
         $missing = [];
+        $loaded = $catalog->categoriesById(array_map(static function (array $node): int {
+            return (int) $node['id'];
+        }, $nodes));
         foreach ($nodes as $root) {
-            $category = $catalog->category((int) $root['id']);
+            $category = isset($loaded[(int) $root['id']]) ? $loaded[(int) $root['id']] : null;
             if ($category === null) {
                 continue;
             }

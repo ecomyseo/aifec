@@ -122,7 +122,8 @@ return [
         // Alta, ficha, guardado y borrado son los del recurso; las variantes y la edición rápida de existencias son pantallas propias (routes.php).
         'products' => [
             'table' => 'products', 'title' => 'Products', 'singular' => 'Product', 'label_field' => 'name', 'cap' => 'catalog',
-            'tags' => ['catalog'],
+            // Sin la etiqueta «catalog», que tiraría las fichas de todos: lo que cambia al guardar o borrar lo tira ProductAdmin.
+            'tags' => [],
             'i18n' => ['table' => 'product_i18n', 'fk' => 'product_id', 'lang' => 'lang'],
             'list' => static function (App $app): array {
                 return ProductAdmin::listConfig($app);

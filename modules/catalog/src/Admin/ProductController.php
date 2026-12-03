@@ -41,7 +41,7 @@ final class ProductController
         }
         $name = (string) $this->app->db()->value('SELECT name FROM {product_i18n} WHERE product_id = ? AND lang = ?', [$copy, $this->app->defaultLang()]);
         Admin::audit($this->app, 'duplicate', 'products', (string) $copy, $name, ['from' => [(string) $id, (string) $copy]]);
-        CategoryAdmin::recount($this->app);
+        CategoryAdmin::recount($this->app, true);
         Admin::flash($this->app, 'ok', t('Product duplicated. This is the copy, still a draft.'));
 
         return Response::redirect(Admin::resourceUrl($this->app, 'products', $copy));

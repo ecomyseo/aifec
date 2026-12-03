@@ -13,6 +13,7 @@ namespace Aifec\Modules\Catalog\Admin;
 
 use Aifec\Admin\Admin;
 use Aifec\Kernel\App;
+use Aifec\Modules\Catalog\ProductChange;
 
 /**
  * Sus piezas las usa el recurso «products» de admin.php (list, form, before_save, after_save, before_delete, after_delete,
@@ -237,8 +238,8 @@ final class ProductAdmin
                 Admin::flash($app, 'bad', t('The categories, images and other data of the product could not be saved, so they stay as they were. Try again.'));
             }
         }
-        CategoryAdmin::recount($app);
-        $app->invalidate(['product:' . $id, 'catalog']);
+        CategoryAdmin::recount($app, true);
+        ProductChange::saved($app, [$id]);
     }
 
     // ------------------------------------------------------------------ borrar
@@ -322,12 +323,8 @@ final class ProductAdmin
             $params[] = $now;
         }
         $n = $db->run($sql . ' WHERE id IN (' . $db->in($ids, $params) . ')', $params);
-        $tags = ['catalog'];
-        foreach ($ids as $id) {
-            $tags[] = 'product:' . $id;
-        }
-        $app->invalidate($tags);
-        CategoryAdmin::recount($app);
+        CategoryAdmin::recount($app, true);
+        ProductChange::saved($app, $ids);
 
         return $n;
     }

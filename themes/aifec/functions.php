@@ -351,8 +351,10 @@ if (!function_exists('aifec_theme_home_sections')) {
         if ($roots !== []) {
             $categories = [];
             $catalog = $app->service('catalog');
+            // Todas de una vez: una a una son varias consultas por categoría.
+            $loaded = $catalog->categoriesById(array_column($roots, 'id'));
             foreach ($roots as $root) {
-                $category = $catalog->category($root['id']);
+                $category = isset($loaded[$root['id']]) ? $loaded[$root['id']] : null;
                 $image = is_array($category) && isset($category['image']) && is_array($category['image']) && !empty($category['image']['url']) ? $category['image'] : null;
                 $categories[] = $root + ['image' => $image];
             }
