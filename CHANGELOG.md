@@ -1,4 +1,24 @@
-# Sin publicar
+# AIFEC 1.4.3
+
+Los listados que consultan la API, el MCP, los agentes y los feeds responden bastante antes; los agentes de compra encuentran mejor la talla pedida y contestan las preguntas de la tienda; la caja permite dictar los datos por voz; cada sección de la portada se puede modificar; y se refuerza la seguridad tras la auditoría del 1 de diciembre.
+
+**Al actualizar:** hay una migración nueva (`assistant/0010_agent_calls`). El ZIP de instalación lleva solo el tema `base`: una tienda ya instalada conserva sus temas y no hay que borrar sus carpetas. Los temas extra van en ZIP aparte junto a esta versión; para llevar sus cambios a uno que ya tienes sin haberlo modificado, sustituye su carpeta en `themes/` por la del ZIP.
+
+## Caja y envíos
+
+- Botón «Dictar» en «Rellénalo de una vez»: el navegador escribe lo que oye y, donde no sabe, la grabación va al nivel económico de la IA de la tienda, con tope diario y por dirección (ajustes «Dictado por voz en la caja» y «Dictados con IA al día»; necesita HTTPS). Los números dichos en palabras llegan en cifras, se ve cuándo está escuchando, «Limpiar» deshace lo rellenado y la capa de datos cuenta su uso (`dictation_start` y `quick_fill`).
+- El envío del carrito se calcula por país y provincia, sin pedir el código postal; el código postal solo se comprueba donde la tienda tiene su tabla de prefijos.
+- El aviso de que no se puede enviar a un destino se actualiza al cambiar la dirección y pide revisar el código postal.
+
+## Portada
+
+- «Diseño» → «Portada» → «Modificar» cambia en cada sección el título, cuántos elementos se ven, el orden y los elegidos a mano.
+
+## Importación desde PrestaShop
+
+- Con «Conservar aquí los nombres de producto y categoría» (`import.keep_names`, apagado de serie), volver a importar no cambia nombres, títulos para buscadores ni direcciones de lo que ya está, ni mueve o vuelve a encender categorías.
+- Un país sin selector de provincia entra entero en su zona de envío.
+- Plugin nuevo `prestashop-sync`, desactivado de serie: mantiene al día un catálogo traído de una tienda PrestaShop (existencias, precios y datos, productos nuevos y borrados, textos con IA y pedidos). Cada función tiene su interruptor.
 
 ## Listados más rápidos
 
@@ -49,6 +69,7 @@
 - La comprobación de la IA en la búsqueda («¿esto encaja con lo pedido?») vuelve a usar la caché: repetir una consulta ya no llama otra vez al modelo.
 - `list_categories` saca las categorías más vendidas sin calcular un listado completo con sus filtros.
 - `store_info` con `topic` «all» lleva solo el principio de las páginas legales; el texto entero va al preguntar por devoluciones, envíos o condiciones.
+- `llms.txt` ya no recorre todo el catálogo al generarse: el recuento de los feeds sale solo si ya está calculado.
 
 # AIFEC 1.4.2
 
