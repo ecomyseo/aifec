@@ -1,5 +1,9 @@
 # Sin publicar
 
+## Temas
+
+- El tema gmartos tiene la lupa del buscador en la cabecera de ordenador.
+
 ## Rendimiento
 
 - Las páginas guardadas en caché se comprimen una vez, al guardarlas, y salen ya comprimidas a quien admite gzip. Medido con la portada de una tienda en marcha: 262.473 bytes pasan a 29.577 y se ahorran unos 3,5 ms de compresión en cada visita; la copia en disco ocupa un 11 % más.
