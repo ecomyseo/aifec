@@ -92,6 +92,10 @@ final class CssMinifier
 
     private static function value(string $v, bool $units): string
     {
+        // Sin paréntesis no puede haber ninguna función intocable: no se recorre el valor letra a letra.
+        if (strpos($v, '(') === false) {
+            return self::plain($v, $units);
+        }
         $out = '';
         $buffer = '';
         $len = strlen($v);
@@ -129,6 +133,10 @@ final class CssMinifier
     /** Números y colores de un trozo de valor sin funciones intocables. */
     private static function plain(string $v, bool $units): string
     {
+        // Todo lo que se reescribe lleva una cifra o una almohadilla.
+        if (strpbrk($v, '0123456789#') === false) {
+            return $v;
+        }
         $edge = '(?<![\w.\\\\#%-])';
         // Colores: #aabbcc → #abc y #aabbccdd → #abcd.
         $v = (string) preg_replace('~#([0-9a-fA-F])\1([0-9a-fA-F])\2([0-9a-fA-F])\3(?:([0-9a-fA-F])\4)?(?![\w-])~', '#$1$2$3$4', $v);

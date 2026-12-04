@@ -100,6 +100,44 @@ test('inlineCss: quita comentarios y espacios, respeta las cadenas, y no escribe
     check(strpos(ThemeVars::styleTag($app, 'x', 'reviews', 'reviews.css'), '<link rel="stylesheet"') === 0, 'un tipo que no existe se enlaza');
 });
 
+test('inlineCss con carpeta de caché: la hoja se minifica una vez, se guarda y se rehace sola cuando cambia', function (): void {
+    $dir = tmpDir('aifec-css');
+    $cache = tmpDir('aifec-css-cache');
+    $sheet = $dir . '/a.css';
+    file_put_contents($sheet, '.a { color : red ; }');
+    $forget = static function (): void {
+        // La memoria de la petición se vacía: lo que viene es como otra visita.
+        $memory = new ReflectionProperty(ThemeVars::class, 'inlined');
+        $memory->setAccessible(true);
+        $memory->setValue(null, []);
+    };
+    same('.a{color:red}', ThemeVars::inlineCss($sheet, ThemeVars::INLINE_CSS_MAX, true, $cache));
+    $stored = glob($cache . '/css-*.php') ?: [];
+    same(1, count($stored), 'el resultado queda guardado');
+
+    // La visita siguiente sale de lo guardado, sin volver a minificar.
+    $saved = include $stored[0];
+    $saved['css'] = '.guardado{}';
+    file_put_contents($stored[0], "<?php\nreturn " . var_export($saved, true) . ";\n");
+    if (function_exists('opcache_invalidate')) {
+        opcache_invalidate($stored[0], true);
+    }
+    $forget();
+    same('.guardado{}', ThemeVars::inlineCss($sheet, ThemeVars::INLINE_CSS_MAX, true, $cache));
+
+    file_put_contents($sheet, '.b { color : blue ; }');
+    clearstatcache();
+    $forget();
+    same('.b{color:blue}', ThemeVars::inlineCss($sheet, ThemeVars::INLINE_CSS_MAX, true, $cache), 'la hoja cambiada se rehace');
+
+    // Una hoja que no se puede escribir en la página sigue sin escribirse, también desde lo guardado.
+    file_put_contents($dir . '/imp.css', '@import "x.css";');
+    $forget();
+    same(null, ThemeVars::inlineCss($dir . '/imp.css', ThemeVars::INLINE_CSS_MAX, true, $cache));
+    $forget();
+    same(null, ThemeVars::inlineCss($dir . '/imp.css', ThemeVars::INLINE_CSS_MAX, true, $cache));
+});
+
 test('todas las hojas de los temas y de los módulos de la tienda caben dentro de la página', function (): void {
     $root = Autoload::root();
     $sheets = array_merge(glob($root . '/themes/*/assets/css/theme.css') ?: [], [$root . '/modules/reviews/assets/reviews.css', $root . '/modules/consent/assets/consent.css', $root . '/modules/assistant/assets/assistant.css']);

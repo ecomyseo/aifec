@@ -25,6 +25,7 @@ declare(strict_types=1);
 namespace Aifec\Front;
 
 use Aifec\Kernel\App;
+use Aifec\Kernel\Cache;
 use Aifec\Kernel\CssMinifier;
 
 final class ThemeVars
@@ -167,7 +168,7 @@ final class ThemeVars
             foreach ($dirs[$kind] as $dir) {
                 $path = $app->root() . '/' . $dir . '/' . $slug . '/assets/' . ltrim($file, '/');
                 if (is_file($path)) {
-                    $css = self::inlineCss($path, self::INLINE_CSS_MAX, $app->settings()->bool('assets.minify_css', true));
+                    $css = self::inlineCss($path, self::INLINE_CSS_MAX, $app->settings()->bool('assets.minify_css', true), $app->site()->path('cache'));
                     break;
                 }
             }
@@ -184,21 +185,39 @@ final class ThemeVars
     /**
      * El contenido de una hoja listo para ir dentro de <style>: sin comentarios ni espacios de más (las cadenas entre
      * comillas no se tocan). null si no conviene escribirla en la página.
+     *
+     * Minificar una hoja cuesta milisegundos: con `$cacheDir` el resultado se guarda en un fichero PHP (OPcache lo deja en
+     * memoria) y solo se rehace si cambian la hoja o el minificador.
      */
-    public static function inlineCss(string $file, int $max = self::INLINE_CSS_MAX, bool $minify = true): ?string
+    public static function inlineCss(string $file, int $max = self::INLINE_CSS_MAX, bool $minify = true, ?string $cacheDir = null): ?string
     {
         $cacheKey = $file . ($minify ? '' : '|raw');
         if (array_key_exists($cacheKey, self::$inlined)) {
             return self::$inlined[$cacheKey];
         }
+        $store = null;
+        $stamp = '';
+        if ($minify && $cacheDir !== null && is_file($file)) {
+            $store = $cacheDir . '/css-' . md5($file) . '.php';
+            $stamp = filemtime($file) . ':' . filesize($file) . ':' . $max . ':' . filemtime(dirname(__DIR__) . '/Kernel/CssMinifier.php');
+            $saved = Cache::import($store);
+            if (is_array($saved) && ($saved['stamp'] ?? null) === $stamp && array_key_exists('css', $saved)) {
+                return self::$inlined[$cacheKey] = $saved['css'];
+            }
+        }
         $css = is_file($file) && filesize($file) <= $max ? file_get_contents($file) : false;
         if (!is_string($css) || $css === '' || stripos($css, '</style') !== false || stripos($css, '@import') !== false
             || preg_match('#url\(\s*+["\']?+(?!data:|https?://|/)#i', $css) === 1) {
-            return self::$inlined[$cacheKey] = null;
+            $css = null;
+        } elseif ($minify) {
+            // Con el interruptor «Minificar el CSS» apagado, la hoja va tal cual está.
+            $css = CssMinifier::minify($css);
+        }
+        if ($store !== null) {
+            Cache::export($store, ['stamp' => $stamp, 'css' => $css]);
         }
 
-        // Con el interruptor «Minificar el CSS» apagado, la hoja va tal cual está.
-        return self::$inlined[$cacheKey] = $minify ? CssMinifier::minify($css) : $css;
+        return self::$inlined[$cacheKey] = $css;
     }
 
     /** Las etiquetas <script defer> del guion del tema activo y de sus padres. */
