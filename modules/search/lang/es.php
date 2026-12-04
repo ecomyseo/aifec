@@ -213,6 +213,7 @@ return [
     // Por significado
     'There are no results for {what}. Without «{filter}» there is {n}.|There are no results for {what}. Without «{filter}» there are {n}.' => 'No hay resultados para {what}. Sin «{filter}» hay {n}.|No hay resultados para {what}. Sin «{filter}» hay {n}.',
     'We have nothing with those words. This may help you:' => 'No tenemos nada con esas palabras. Esto puede servirte:',
+    'Nothing we sell has all of “{q}” in its name or features. This is the closest.' => 'No vendemos nada que reúna «{q}» en su nombre o características. Esto es lo más parecido.',
     'We have no product that is {q}. These only mention it in their description.' => 'No tenemos ningún producto que sea {q}. Estos solo lo mencionan en su descripción.',
     'Related products' => 'Productos relacionados',
     'Exact results' => 'Resultados exactos',

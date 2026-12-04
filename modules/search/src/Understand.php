@@ -89,7 +89,7 @@ final class Understand
      */
     private static function tokenize(string $query): array
     {
-        $re = '/\p{N}+(?:[.,]\p{N}+)*|[\p{L}\p{M}]+(?:[-._][\p{L}\p{M}\p{N}]+)*|€/u';
+        $re = '/\p{N}+(?:[.,]\p{N}+)*|[\p{L}\p{M}][\p{L}\p{M}\p{N}]*(?:[-._][\p{L}\p{M}\p{N}]+)*|€/u';
         if ($query === '' || preg_match_all($re, $query, $m, PREG_OFFSET_CAPTURE) === false) {
             return [];
         }
@@ -565,8 +565,18 @@ final class Understand
             if ($this->search->analyzer($st['lang'])->tokens($word) === []) {
                 continue;
             }
-            $src = $this->take($st, $i, $len + 1);
             $surface = $st['orig'][$st['eff'][$next]['src'][0]]['s'];
+            $typed = [];
+            for ($k = $i; $k <= $next; ++$k) {
+                $typed[] = $st['orig'][$st['eff'][$k]['src'][0]]['s'];
+            }
+            // «Analítica sin cookies» o un nombre acabado en «sin contraseña»: si algún producto se llama así, quien lo escribe pide
+            // eso, no que se le quiten los productos que dicen la palabra.
+            if ($this->search->namedLike(implode(' ', $typed), $st['lang'])) {
+                $i = $next;
+                continue;
+            }
+            $src = $this->take($st, $i, $len + 1);
             $st['without'][] = ['word' => $word, 'label' => mb_strtolower($surface, 'UTF-8'), 'src' => $src];
             $i = $next;
         }

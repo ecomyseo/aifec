@@ -237,8 +237,9 @@ final class SearchController
             }
         }
         $answer = $found && $shop === null ? $ask->answers()->count($plan, (int) $listing['total'], $lang, $fixes) : '';
-        if ($answer !== '' && !empty($run['text']['mention'])) {
-            $answer = $ask->answers()->mentioned($q, $lang) . ' ' . $answer;
+        $warning = $answer !== '' ? $ask->answers()->warning($run['text'], $q, $lang) : '';
+        if ($warning !== '') {
+            $answer = $warning . ' ' . $answer;
         }
         $understood = [
             'q' => $q,
@@ -692,9 +693,10 @@ final class SearchController
             return $data;
         }
 
-        if ($state['shop'] === null && !empty($run['text']['mention'])) {
+        $warning = $state['shop'] === null ? $ask->answers()->warning($run['text'], $q, $lang) : '';
+        if ($warning !== '') {
             // La ventana pinta «understood» encima de los productos: ahí va el aviso.
-            $data['understood'] = trim($ask->answers()->mentioned($q, $lang) . ' ' . $data['understood']);
+            $data['understood'] = trim($warning . ' ' . $data['understood']);
         }
 
         $range = isset($listing['price_range']) && is_array($listing['price_range']) ? array_values($listing['price_range']) : [];

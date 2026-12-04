@@ -413,7 +413,10 @@ final class Search
             // La palabra escrita se compara con la forma que se enseña Y con la raíz: «perfum» está a dos letras de «perfumes» (la
             // forma guardada) pero a una de «perfume» (14/11/2026: «perfum» no encontraba ningún perfume).
             if ($near === null || (!self::closeWord((string) $group['chunk'], (string) $near['surface']) && !self::closeWord((string) $group['chunk'], (string) $near['term']))) {
-                continue;
+                $near = $this->swapped($lang, (string) $group['chunk']);
+                if ($near === null) {
+                    continue;
+                }
             }
             $groups[$index]['alts'][0][0] = $near['term'];
             $fixes[$group['chunk']] = $near;
@@ -526,6 +529,8 @@ final class Search
         $rows = $this->docRows(array_keys($matched));
         $refIndex = (int) array_search('ref', Fields::ALL, true);
         $ranked = [];
+        $phrase = $this->analyzer($lang)->normalize($q);
+        $phrase = strpos($phrase, ' ') !== false ? $phrase : '';
         // ¿La primera palabra (en castellano, casi siempre la cosa que se pide) está en algún campo de peso de alguna ficha?
         $headStrong = false;
         foreach ($matched as $docId => $unused) {
@@ -571,6 +576,8 @@ final class Search
                 'adj' => $row['in_stock'] ? $score : $score * self::STOCK_FACTOR,
                 'sales' => $row['sales'], 'exact' => $isExact, 'strong' => $strong || $isExact, 'in_stock' => (bool) $row['in_stock'],
                 'all_strong' => $allStrong,
+                // Quien escribe «zapatillas skechers uno» o «analítica sin cookies» y hay un nombre que lo dice así, pide ese.
+                'said' => $phrase !== '' && self::says($row['name'], $phrase),
             ];
         }
         // Lo que solo casa por la descripción larga no se mezcla con lo que casa de verdad (13/11/2026: «perfume» traía un
@@ -596,6 +603,9 @@ final class Search
         usort($ranked, static function (array $a, array $b): int {
             if ($a['exact'] !== $b['exact']) {
                 return $a['exact'] ? -1 : 1;
+            }
+            if ($a['said'] !== $b['said']) {
+                return $a['said'] ? -1 : 1;
             }
             $x = round($a['adj'], 9);
             $y = round($b['adj'], 9);
@@ -640,6 +650,7 @@ final class Search
         // Si faltaba además alguna palabra, no se da por encontrado; si la ficha las dice todas, se enseña avisando.
         $byMention = false;
         if ($confident && !$hasExact && $type === 'product' && count($groups) >= 2 && $weak && !$headStrong
+            && self::namesTheThing($q, (string) $groups[0]['chunk'], $lang)
             && !$this->looksMistyped($lang, $groups[0], $info)) {
             $confident = !$relaxed;
             $byMention = !$relaxed;
@@ -657,6 +668,9 @@ final class Search
         // enseña, pero avisando (una prenda que «se lava en lavadora» no es una lavadora).
         if ($type === 'product' && !$hasExact && ($strongOnes === [] || $byMention)) {
             $result['mention'] = true;
+        } elseif ($type === 'product' && !$hasExact && $weak && count($groups) >= 2) {
+            // Ningún producto reúne todo lo pedido en su nombre o sus características: se enseña lo más parecido, diciéndolo.
+            $result['partial'] = true;
         }
         if ($explain) {
             $result['explain'] = [];
@@ -848,7 +862,7 @@ final class Search
     private function docRows(array $docIds): array
     {
         $db = $this->app->db();
-        $columns = array_merge(['id', 'entity_id', 'sales', 'in_stock'], Fields::lengthColumns());
+        $columns = array_merge(['id', 'entity_id', 'sales', 'in_stock', 'name_norm'], Fields::lengthColumns());
         $out = [];
         foreach (array_chunk($docIds, self::CHUNK) as $chunk) {
             $params = [];
@@ -858,7 +872,7 @@ final class Search
                 foreach (Fields::ALL as $field) {
                     $len[$field] = (int) $row['len_' . $field];
                 }
-                $out[(int) $row['id']] = ['entity_id' => (int) $row['entity_id'], 'sales' => (int) $row['sales'], 'in_stock' => (int) $row['in_stock'] === 1, 'len' => $len];
+                $out[(int) $row['id']] = ['name' => (string) $row['name_norm'], 'entity_id' => (int) $row['entity_id'], 'sales' => (int) $row['sales'], 'in_stock' => (int) $row['in_stock'] === 1, 'len' => $len];
             }
         }
 
@@ -923,6 +937,20 @@ final class Search
         return false;
     }
 
+    /** ¿Empieza la frase por esta palabra y no es un verbo? («algo para escuchar música»: lo pedido no es «escuchar»). */
+    private static function namesTheThing(string $q, string $head, string $lang): bool
+    {
+        $words = preg_split('/\s+/u', trim(Words::fold($q)));
+        $head = Words::fold($head);
+
+        return isset($words[0]) && $words[0] === $head && !($lang === 'es' && self::infinitive($head));
+    }
+
+    private static function infinitive(string $word): bool
+    {
+        return preg_match('/^\p{L}{5,}[aei]r(se)?$/u', $word) === 1;
+    }
+
     public static function closeWord(string $typed, string $surface): bool
     {
         $a = \Aifec\Util\Str::slug($typed, 60);
@@ -935,6 +963,11 @@ final class Search
             return false;
         }
         $length = mb_strlen($a, 'UTF-8');
+        // Un plural mal formado («stickyes») o un verbo del que el catálogo tiene otra forma («traducir», «traducen»).
+        if ($a === $b . 's' || $a === $b . 'es'
+            || (self::infinitive($a) && $length >= 7 && abs($length - strlen($b)) <= 1 && strncmp($a, $b, $length - 2) === 0)) {
+            return true;
+        }
         $distance = Fuzzy::distance($a, $b);
         if ($distance > ($length <= 6 ? 1 : 2)) {
             return false;
@@ -1012,6 +1045,32 @@ final class Search
         return $a !== null && $b !== null && abs($a[0] - $b[0]) <= 1 && abs($a[1] - $b[1]) <= 1.0;
     }
 
+    /** ¿Lleva algún producto estas palabras, seguidas y así, en su nombre? */
+    public function namedLike(string $phrase, string $lang): bool
+    {
+        $needle = $this->analyzer($lang)->normalize($phrase);
+        if ($needle === '') {
+            return false;
+        }
+        $rows = $this->app->db()->select(
+            'SELECT name_norm FROM {search_docs} WHERE type = ? AND lang = ? AND name_norm LIKE ? LIMIT 50',
+            ['product', $lang, '%' . str_replace(['%', '_'], ' ', $needle) . '%']
+        );
+        foreach ($rows as $row) {
+            if (self::says((string) $row['name_norm'], $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** ¿Está la frase en el texto como palabras enteras? */
+    private static function says(string $text, string $phrase): bool
+    {
+        return preg_match('/(?<![\p{L}\p{N}])' . preg_quote($phrase, '/') . '(?![\p{L}\p{N}])/u', $text) === 1;
+    }
+
     /** ¿Lo escrito es, entero, una referencia del catálogo («Adidas KJ4855»)? */
     public function isReference(string $q, string $lang): bool
     {
@@ -1024,6 +1083,40 @@ final class Search
         $found = $this->terms($lang, [$whole]);
 
         return isset($found[$whole]) && $found[$whole]['df'] > 0;
+    }
+
+    /**
+     * Dos letras cambiadas de sitio en una palabra larga («depotrivas»). La raíz que se saca de lo mal escrito ya no se parece
+     * a la buena («depotriv» y «deport»), así que se deshace el cambio sobre la palabra entera.
+     *
+     * @return array{term:string,surface:string,id:int,df:int}|null
+     */
+    private function swapped(string $lang, string $typed): ?array
+    {
+        $letters = preg_split('//u', mb_strtolower($typed, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY);
+        $count = count($letters);
+        if ($count < 6 || $count > 30 || preg_match('/^\p{L}+$/u', $typed) !== 1) {
+            return null;
+        }
+        for ($i = 1; $i < $count - 1; ++$i) {
+            if ($letters[$i] === $letters[$i + 1]) {
+                continue;
+            }
+            $try = $letters;
+            [$try[$i], $try[$i + 1]] = [$try[$i + 1], $try[$i]];
+            $word = implode('', $try);
+            // Solo vale la palabra que algún producto lleva tal cual en su nombre: la raíz sola daría demasiadas coincidencias.
+            if (!$this->namedLike($word, $lang)) {
+                continue;
+            }
+            $tokens = $this->analyzer($lang)->tokens($word);
+            $found = count($tokens) === 1 ? $this->terms($lang, [$tokens[0]]) : [];
+            if ($found !== [] && $found[$tokens[0]]['df'] > 0) {
+                return ['term' => $tokens[0], 'surface' => $word] + $found[$tokens[0]];
+            }
+        }
+
+        return null;
     }
 
     public function spellingChoices(string $word, string $lang): array

@@ -123,6 +123,9 @@ final class Ask
         if ($this->search->isReference($query, $lang)) {
             return $this->literal($plan);
         }
+        if (self::describesTheOther($plan)) {
+            return $this->literal($plan);
+        }
         if ($allowAi && $plan['words'] >= 5 && $plan['text'] !== '') {
             $plan = $this->withAi($plan, $live);
         }
@@ -674,6 +677,21 @@ final class Ask
     }
 
     /**
+     * «Crema para botas de cuero»: el cuero es de las botas, no de la crema que se pide.
+     *
+     * @param array<string,mixed> $plan
+     */
+    private static function describesTheOther(array $plan): bool
+    {
+        $types = array_unique(array_column($plan['filters'], 'type'));
+        if ($plan['lang'] !== 'es' || $types !== ['attribute']) {
+            return false;
+        }
+
+        return preg_match('/^\p{L}.*\spara\s+(?:(?:el|la|los|las|un|una|mis?|tus?)\s+)?\p{L}+\s+de\s+\p{L}+$/iu', trim((string) $plan['query'])) === 1;
+    }
+
+    /**
      * La frase leída al pie de la letra: todo es texto y no hay ningún filtro.
      *
      * @param array<string,mixed> $plan
@@ -773,8 +791,9 @@ final class Ask
         } elseif ($query !== '') {
             if ($run['found']) {
                 $answer = $this->answers->count($plan, $total, $lang);
-                if (!empty($run['text']['mention'])) {
-                    $answer = $this->answers->mentioned($query, $lang) . ' ' . $answer;
+                $warning = $this->answers->warning($run['text'], $query, $lang);
+                if ($warning !== '') {
+                    $answer = $warning . ' ' . $answer;
                 }
                 $kind = 'exact';
             } elseif ($run['relaxed'] !== null) {
