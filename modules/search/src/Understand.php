@@ -750,13 +750,15 @@ final class Understand
         }
 
         // Lo que queda de la frase, tal como se escribió (una referencia como «SIL-001» llega entera).
-        $left = [];
+        $text = '';
+        $end = -1;
         foreach ($st['orig'] as $i => $token) {
             if (!isset($st['used'][$i]) && $token['s'] !== '€') {
-                $left[] = $token['s'];
+                // Lo que iba pegado («3x2», «20x30») sigue pegado: separarlo busca una «x» suelta que ningún producto tiene.
+                $text .= ($text === '' || $token['o'] === $end ? '' : ' ') . $token['s'];
+                $end = $token['o'] + $token['l'];
             }
         }
-        $text = implode(' ', $left);
         if ($this->search->analyzer($lang)->tokens($text) === [] && preg_match('/[\p{N}]/u', $text) !== 1) {
             $text = '';
         }

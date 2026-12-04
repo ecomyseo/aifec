@@ -159,6 +159,7 @@ test('una palabra con cifras en medio no se parte', function (): void {
     [$app] = literalShop();
     $plan = searchService($app)->asker()->plan('conector b2b', 'es', false);
     contains('b2b', mb_strtolower($plan['text']));
+    same('conector 3x2', searchService($app)->asker()->plan('conector 3x2', 'es', false)['text']);
 });
 
 test('«sin X» que un producto lleva en su nombre no excluye nada', function (): void {
