@@ -1,3 +1,25 @@
+# Sin publicar
+
+## Rendimiento
+
+- Las páginas guardadas en caché se comprimen una vez, al guardarlas, y salen ya comprimidas a quien admite gzip. Medido con la portada de una tienda en marcha: 262.473 bytes pasan a 29.577 y se ahorran unos 3,5 ms de compresión en cada visita; la copia en disco ocupa un 11 % más.
+- Minificar la hoja de estilos que va dentro de la página se hace una vez y se guarda hasta que la hoja cambia. Con la hoja del tema base (30.565 bytes), en una máquina de desarrollo: de entre 7,8 y 9,3 ms a unos 0,5 ms.
+- Los feeds para agentes de compra piden los productos por tandas: con 25 productos de prueba pasan de 30 y 127 consultas a 13 en cada feed.
+
+## Caché
+
+- Dos procesos que cambian cosas a la vez ya no se deshacen la invalidación el uno al otro.
+- Lo que se guarda mientras otro proceso cambia un dato nace caducado, en vez de dar por buena la versión anterior.
+- Lo que reescribe la consola se nota aunque la OPcache del servidor web siga con la copia compilada anterior.
+
+## Agentes
+
+- En una página con bloques sacados de la caché ya no se repiten los nombres de las herramientas WebMCP.
+
+## Diagnóstico
+
+- La cabecera `Server-Timing` dice, junto al número de consultas, cuántas son de escritura (`db;desc="21 q, 0 w"`).
+
 # AIFEC 1.4.3
 
 Los listados que consultan la API, el MCP, los agentes y los feeds responden bastante antes; los agentes de compra encuentran mejor la talla pedida y contestan las preguntas de la tienda; la caja permite dictar los datos por voz; cada sección de la portada se puede modificar; y se refuerza la seguridad tras la auditoría del 1 de diciembre.

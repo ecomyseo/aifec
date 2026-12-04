@@ -20,6 +20,7 @@ Son tiempos de dentro del proceso PHP, en una máquina de desarrollo con SQLite:
 
 Qué se guarda y qué no:
 
+- Junto a cada copia se guarda ya comprimida con gzip (a partir de 1.024 bytes) y sale así a quien lo admite, con `Vary: Accept-Encoding`. Con `zlib.output_compression` encendido en PHP se entrega sin comprimir y comprime PHP.
 - Solo se guardan las páginas que el controlador marca como guardables (portada, fichas, categorías, páginas de contenido…) y solo si la respuesta no pone cookies. La portada se guarda 300 segundos; el buscador, 60.
 - No salen de la caché: las personas con el panel abierto, las que tienen la sesión de cliente abierta, las que traen algo pendiente de pintar en el servidor (un aviso tras una acción) y las que llevan una cabecera `Authorization`. Tampoco quien llega desde un asistente de IA: hay que apuntar de dónde viene.
 - Los parámetros de seguimiento (`utm_*`, `gclid`, `fbclid`, `msclkid`…) no multiplican las copias: no cuentan para la clave. Una dirección con más de cuatro parámetros o con una consulta de más de 160 caracteres no se guarda.
@@ -42,13 +43,13 @@ Qué se guarda y qué no:
 Cada respuesta que genera la aplicación trae la cabecera `Server-Timing`, que reparte el tiempo por tramos. Con `curl -I` o las herramientas de desarrollo del navegador la lees. Un ejemplo real de una página sin caché (primera petición):
 
 ```
-Server-Timing: app;dur=139.9, db;desc="21 q", manifests;dur=1.0, schema;dur=15.4,
+Server-Timing: app;dur=139.9, db;desc="21 q, 0 w", manifests;dur=1.0, schema;dur=15.4,
   settings;dur=45.5, theme;dur=0.7, modules;dur=30.9, ready;dur=0.5, route;dur=0.7,
   action;dur=42.9, finish;dur=2.4
 ```
 
 - `app`: milisegundos totales de la aplicación.
-- `db;desc="21 q"`: número de consultas a la base de datos.
+- `db;desc="21 q, 0 w"`: número de consultas a la base de datos y cuántas de ellas son de escritura. Mirar la tienda sin sesión ni carrito no debería escribir datos de la tienda.
 - `settings`, `modules`, `theme`, `schema`, `manifests`: el arranque (ajustes, módulos, tema, comprobación del esquema, manifiestos).
 - `route` y `action`: encontrar la ruta y ejecutar el controlador. `finish`: cerrar la respuesta (aquí se guarda la copia).
 
