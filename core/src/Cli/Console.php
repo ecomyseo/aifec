@@ -13,6 +13,7 @@ namespace Aifec\Cli;
 
 use Aifec\Kernel\App;
 use Aifec\Kernel\AssetServer;
+use Aifec\Kernel\Preload;
 use Aifec\Kernel\SiteResolver;
 
 /**
@@ -212,6 +213,10 @@ final class Console
                     // El arranque ya aplica lo pendiente: lo suyo también cuenta, o esta orden nunca enseñaría nada.
                     $applied = array_values(array_unique(array_merge($app->bootMigrations(), $app->migrate(true))));
                     $io->line($applied === [] ? 'Nothing to migrate.' : 'Applied: ' . implode(', ', $applied));
+                    // «migrate» es un paso de toda actualización: lo precargado seguiría siendo el código anterior.
+                    if (Preload::inUse(dirname($app->site()->dataDir))) {
+                        $io->line(Preload::NOTICE . '.');
+                    }
 
                     return 0;
                 },

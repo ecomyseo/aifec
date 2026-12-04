@@ -39,7 +39,7 @@ La tabla generada tiene tres columnas:
 | **Qué hace** | Una frase en inglés, y a continuación el modo de uso: `<…>` es un argumento obligatorio, `[…]` es opcional y `a\|b` es una elección. |
 | **Módulo** | Quién declara la orden: `core` (el núcleo) o el módulo o plugin que la aporta. |
 
-La lista depende de lo que esté **cargado**. Una orden de un plugin solo sale si el plugin está activo. Y hay órdenes que no pertenecen a ningún sitio (crear, borrar y configurar sitios) y las aporta el instalador.
+La lista depende de lo que esté **cargado**. Una orden de un plugin solo sale si el plugin está activo. Y hay órdenes que no pertenecen a ningún sitio (crear, borrar y configurar sitios, y escribir la [precarga de OPcache](../08-operacion/10-rendimiento.md)) y las aporta el instalador.
 
 ## Dar una orden a tu plugin
 

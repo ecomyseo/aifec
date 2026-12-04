@@ -12,21 +12,24 @@ declare(strict_types=1);
 namespace Aifec\Install;
 
 use Aifec\Cli\Console;
+use Aifec\Kernel\App;
+use Aifec\Kernel\Preload;
 use Aifec\Kernel\SiteResolver;
 use Aifec\Security\Random;
 
 /**
- * Órdenes de consola GLOBALES: no pertenecen a un sitio (crean, borran o configuran sitios), así que
- * `Console::run` las busca aquí antes de resolver ninguno y les pasa dónde están el código y los datos.
+ * Órdenes de consola GLOBALES: no pertenecen a un sitio (crean, borran o configuran sitios, o valen para todos a la vez),
+ * así que `Console::run` las busca aquí antes de resolver ninguno y les pasa dónde están el código y los datos.
  *
  *   php aifec site:create <id> --url=https://… [--path=/demos/moda] [--host=tienda.es] [--name="Mi tienda"] …
  *   php aifec site:delete <id> --yes [--drop-tables]
  *   php aifec site:config <id> clave=valor …
+ *   php aifec opcache:preload
  */
 final class Commands
 {
     /** Claves de config.php que site:config puede cambiar. */
-    private const CONFIG_KEYS = ['url', 'locale', 'timezone', 'debug', 'demo', 'master', 'modules_only'];
+    private const CONFIG_KEYS = ['url', 'locale', 'timezone', 'debug', 'demo', 'master', 'modules_only', 'apcu'];
 
     /**
      * @return array<string,array{help:string,run:callable}>
@@ -47,12 +50,70 @@ final class Commands
                 },
             ],
             'site:config' => [
-                'help' => 'Changes keys of a site config: site:config <id> url=… locale=… timezone=… debug=0|1 demo=0|1 master=0|1 modules_only=a,b',
+                'help' => 'Changes keys of a site config: site:config <id> url=… locale=… timezone=… debug=0|1 demo=0|1 master=0|1 modules_only=a,b apcu=0|1',
                 'run' => static function (array $context, array $args, Console $io): int {
                     return self::config($context, $args, $io);
                 },
             ],
+            'opcache:preload' => [
+                'help' => 'Writes the OPcache preload script with the classes of the core and of the active modules of every site',
+                'run' => static function (array $context, array $args, Console $io): int {
+                    return self::preload($context, $args, $io);
+                },
+            ],
         ];
+    }
+
+    /**
+     * Un solo guion para toda la instalación: PHP-FPM precarga una vez para todos los sitios.
+     *
+     * @param array<string,string>     $context
+     * @param array<int|string,mixed>  $args
+     */
+    private static function preload(array $context, array $args, Console $io): int
+    {
+        $ids = array_values(array_unique(array_column(SiteResolver::all($context['data']), 'id')));
+        if ($ids === []) {
+            $io->error('No site installed yet.');
+
+            return 2;
+        }
+        $modules = [];
+        foreach ($ids as $id) {
+            $site = SiteResolver::load($context['data'], (string) $id);
+            if ($site === null) {
+                continue;
+            }
+            try {
+                $app = new App($site, $context['root'], ['public_dir' => self::opt($args, 'public', $context['root'] . '/public')]);
+                $app->makeCurrent();
+                $app->boot();
+                foreach ($app->modules()->loaded() as $module) {
+                    $path = $app->modules()->path((string) $module);
+                    if ($path !== null) {
+                        $modules[$path] = true;
+                    }
+                }
+            } catch (\Throwable $e) {
+                $io->error('Site "' . $id . '" did not start, nothing was written: ' . $e->getMessage());
+
+                return 1;
+            }
+        }
+        $files = Preload::files($context['root'], array_keys($modules));
+        $target = Preload::path($context['data']);
+        if (!Preload::write($context['data'], $files)) {
+            $io->error('Could not write ' . $target);
+
+            return 1;
+        }
+        $io->line('Preload script written: ' . $target . ' (' . count($files) . ' files)');
+        $io->line('Set in php.ini of PHP-FPM:');
+        $io->line('  opcache.preload=' . $target);
+        $io->line('  opcache.preload_user=<the user PHP-FPM runs as>');
+        $io->line('Restart PHP-FPM now, and again after every update or module change (run this command first).');
+
+        return 0;
     }
 
     /**
@@ -208,7 +269,7 @@ final class Commands
                     }
                     continue;
                 }
-                if ($key === 'debug' || $key === 'demo') {
+                if ($key === 'debug' || $key === 'demo' || $key === 'apcu') {
                     $config[$key] = self::bool($value, $key);
                     $report[] = $key . ' = ' . ($config[$key] ? 'true' : 'false');
                     continue;

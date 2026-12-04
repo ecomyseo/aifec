@@ -15,6 +15,7 @@ use Aifec\Db\Migrator;
 use Aifec\Db\Schema;
 use Aifec\Kernel\App;
 use Aifec\Kernel\ModuleManager;
+use Aifec\Kernel\Preload;
 
 /**
  * El gestor de módulos y plugins: lista, activa, desactiva, desinstala, concede capacidades, instala desde un ZIP y
@@ -245,7 +246,7 @@ final class Plugins
         $this->app->settings()->set('modules.active', array_values(array_unique($list)));
         $this->app->cache()->flush();
 
-        return $this->done($this->app->i18n()->t('«{id}» is active', ['id' => $id]));
+        return $this->done($this->withPreloadNotice($this->app->i18n()->t('«{id}» is active', ['id' => $id]), $m));
     }
 
     /**
@@ -278,7 +279,22 @@ final class Plugins
         $this->app->settings()->set('modules.active', array_values(array_diff($active, [$id])));
         $this->app->cache()->flush();
 
-        return $this->done($this->app->i18n()->t('«{id}» is off', ['id' => $id]));
+        return $this->done($this->withPreloadNotice($this->app->i18n()->t('«{id}» is off', ['id' => $id]), $m));
+    }
+
+    /**
+     * Si la instalación usa la precarga de OPcache y cambia un módulo de los que vienen con AIFEC (los únicos que se
+     * precargan), PHP-FPM tiene que rehacerla: se dice junto al resultado.
+     *
+     * @param array<string,mixed> $m el manifiesto
+     */
+    private function withPreloadNotice(string $message, array $m): string
+    {
+        if ($m['kind'] === 'plugin' || !Preload::inUse(dirname($this->app->site()->dataDir))) {
+            return $message;
+        }
+
+        return $message . '. ' . $this->app->i18n()->t('OPcache preload is in use: run «php aifec opcache:preload» and restart PHP-FPM');
     }
 
     /**

@@ -22,6 +22,9 @@ namespace Aifec\Kernel;
  * fichero lleva además un sello de su escritura: si OPcache sigue con la copia compilada anterior (lo que reescribe la
  * consola no invalida la OPcache de PHP-FPM), se nota y se vuelve a compilar.
  *
+ * Delante puede ir un primer nivel en memoria (CacheStore; APCu): guarda lo leído con el sello del fichero del que salió, así
+ * que el fichero sigue mandando y lo que escriba o borre cualquier otro proceso se nota en la lectura siguiente.
+ *
  * Solo admite valores que se puedan escribir como código PHP: escalares, null y arrays de ellos.
  */
 final class Cache
@@ -31,6 +34,9 @@ final class Cache
 
     /** @var Clock */
     private $clock;
+
+    /** @var CacheStore|null primer nivel en memoria */
+    private $first;
 
     /** @var array<string,int>|null versiones de las etiquetas */
     private $tags;
@@ -44,10 +50,17 @@ final class Cache
     /** La «etiqueta» que cambia al vaciar la caché: la llevan todas las entradas. */
     private const GENERATION = '@';
 
-    public function __construct(string $dir, Clock $clock)
+    public function __construct(string $dir, Clock $clock, ?CacheStore $first = null)
     {
         $this->dir = rtrim(str_replace('\\', '/', $dir), '/');
         $this->clock = $clock;
+        $this->first = $first;
+    }
+
+    /** La caché de un sitio; con APCu delante si el sitio lo pide (config.php «apcu») y este proceso lo tiene encendido. */
+    public static function forSite(Site $site, Clock $clock): self
+    {
+        return new self($site->path('cache'), $clock, $site->get('apcu') && ApcuStore::available() ? new ApcuStore() : null);
     }
 
     /**
@@ -64,7 +77,7 @@ final class Cache
         if (!is_file($file)) {
             return $default;
         }
-        $entry = self::load($file);
+        $entry = $this->first === null ? self::load($file) : $this->throughFirst($file);
         if (!is_array($entry) || !array_key_exists('v', $entry)) {
             return $default;
         }
@@ -93,7 +106,11 @@ final class Cache
             $versions[$tag] = $this->tagVersion($tag);
         }
         $entry = ['e' => $ttl > 0 ? $this->clock->now() + $ttl : 0, 't' => $versions, 'v' => $value];
-        $this->write($this->file($key), $entry);
+        $file = $this->file($key);
+        $stamp = $this->write($file, $entry);
+        if ($this->first !== null && $stamp !== null) {
+            $this->keep($file, $stamp, $entry);
+        }
         $this->memory[$key] = $value;
     }
 
@@ -124,6 +141,9 @@ final class Cache
         if (is_file($file)) {
             @unlink($file);
             self::forget($file);
+        }
+        if ($this->first !== null) {
+            $this->first->remove($file);
         }
     }
 
@@ -264,11 +284,46 @@ final class Cache
     }
 
     /**
-     * @param mixed $value
+     * La entrada del primer nivel si sigue siendo la del fichero; si no, la del fichero, que sube al primer nivel.
+     *
+     * @return mixed
      */
-    private function write(string $file, $value): void
+    private function throughFirst(string $file)
     {
-        self::export($file, $value);
+        $stamp = self::stampOf($file);
+        $entry = $stamp === '' ? null : $this->first->fetch($file, $stamp);
+        if ($entry !== null) {
+            return $entry;
+        }
+        $entry = self::load($file, $seen);
+        // Se guarda con el sello de lo que se ha leído de verdad: si OPcache diera una copia vieja, no coincidiría con el del fichero.
+        if ($seen !== '' && is_array($entry) && isset($entry['e'], $entry['t']) && array_key_exists('v', $entry)) {
+            $this->keep($file, $seen, $entry);
+        }
+
+        return $entry;
+    }
+
+    /**
+     * @param array<string,mixed> $entry
+     */
+    private function keep(string $file, string $stamp, array $entry): void
+    {
+        $expires = (int) $entry['e'];
+        $left = $expires === 0 ? 0 : $expires - $this->clock->now();
+        if ($expires === 0 || $left > 0) {
+            $this->first->store($file, $stamp, $entry, $left);
+        }
+    }
+
+    /**
+     * @param mixed $value
+     *
+     * @return string|null el sello con el que ha quedado escrito; null si no se pudo escribir
+     */
+    private function write(string $file, $value): ?string
+    {
+        return self::put($file, $value);
     }
 
     /**
@@ -280,27 +335,38 @@ final class Cache
      */
     public static function export(string $file, $value): bool
     {
+        return self::put($file, $value) !== null;
+    }
+
+    /**
+     * @param mixed $value
+     *
+     * @return string|null el sello de esta escritura; null si no se pudo escribir
+     */
+    private static function put(string $file, $value): ?string
+    {
         $dir = dirname($file);
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            return false;
+            return null;
         }
         $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        $code = "<?php\n\$afStamp = '" . bin2hex(random_bytes(8)) . "';\nreturn " . var_export($value, true) . ";\n";
+        $stamp = bin2hex(random_bytes(8));
+        $code = "<?php\n\$afStamp = '" . $stamp . "';\nreturn " . var_export($value, true) . ";\n";
         if (@file_put_contents($tmp, $code, LOCK_EX) === false) {
-            return false;
+            return null;
         }
         // En Windows no se puede cambiar de nombre sobre un fichero que otro proceso tiene abierto en ese instante.
         for ($try = 1; !@rename($tmp, $file); ++$try) {
             if ($try >= 20) {
                 @unlink($tmp);
 
-                return false;
+                return null;
             }
             usleep(2000);
         }
         self::forget($file);
 
-        return true;
+        return $stamp;
     }
 
     private static function forget(string $file): void
@@ -314,21 +380,32 @@ final class Cache
      * Incluye un fichero de datos. Si OPcache puede ir por detrás del disco (validate_timestamps apagado, o dentro de su
      * margen de revalidación) y el sello compilado no es el del fichero, lo vuelve a compilar.
      *
+     * @param string|null $seen sale con el sello de la copia que se ha ejecutado (vacío si no lo lleva)
+     *
      * @return mixed
      */
-    private static function load(string $file)
+    private static function load(string $file, ?string &$seen = null)
     {
         $afStamp = '';
         $value = @include $file;
         if (self::compiledMayLag()) {
-            $head = (string) @file_get_contents($file, false, null, 0, 36);
-            if (strncmp($head, "<?php\n\$afStamp = '", 18) === 0 && substr($head, 18, 16) !== $afStamp) {
+            $onDisk = self::stampOf($file);
+            if ($onDisk !== '' && $onDisk !== $afStamp) {
                 self::forget($file);
                 $value = @include $file;
             }
         }
+        $seen = (string) $afStamp;
 
         return $value;
+    }
+
+    /** El sello que lleva la cabecera del fichero; vacío si no lo lleva o no se puede leer. */
+    private static function stampOf(string $file): string
+    {
+        $head = (string) @file_get_contents($file, false, null, 0, 36);
+
+        return strncmp($head, "<?php\n\$afStamp = '", 18) === 0 ? substr($head, 18, 16) : '';
     }
 
     private static function compiledMayLag(): bool

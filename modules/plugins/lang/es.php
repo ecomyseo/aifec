@@ -230,4 +230,5 @@ return [
     'Leaves the setting «{key}» behind after uninstalling' => 'Deja el ajuste «{key}» sin borrar al desinstalar',
     'Changes the setting «{key}»' => 'Cambia el ajuste «{key}»',
     'Removes the setting «{key}», which is not its own' => 'Borra el ajuste «{key}», que no es suyo',
+    'OPcache preload is in use: run «php aifec opcache:preload» and restart PHP-FPM' => 'La precarga de OPcache está en uso: ejecuta «php aifec opcache:preload» y reinicia PHP-FPM',
 ];

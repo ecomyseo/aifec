@@ -6,7 +6,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 
 | Fichero | Contenido | Filas |
 | --- | --- | --- |
-| [consola.md](consola.md) | Órdenes de consola | 70 |
+| [consola.md](consola.md) | Órdenes de consola | 78 |
 | [ajustes.md](ajustes.md) | Ajustes | 356 |
 | [rutas.md](rutas.md) | Rutas | 463 |
 | [permisos.md](permisos.md) | Permisos | 97 |

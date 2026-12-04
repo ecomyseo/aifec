@@ -278,7 +278,7 @@ final class App
     public function cache(): Cache
     {
         if (!isset($this->services['cache'])) {
-            $this->services['cache'] = new Cache($this->site->path('cache'), $this->clock());
+            $this->services['cache'] = Cache::forSite($this->site, $this->clock());
         }
 
         return $this->services['cache'];

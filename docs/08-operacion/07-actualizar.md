@@ -46,6 +46,8 @@ Cache cleared.
 
 Cada publicación estrena una carpeta de versión (`public/assets/…/<versión>/`), así que las páginas que ya estaban en el navegador no se rompen. Si PHP tiene OPcache con `validate_timestamps` apagado, reinicia PHP-FPM para que lea el código nuevo.
 
+Si usas la [precarga de OPcache](10-rendimiento.md), reiniciar es obligatorio: pasa `php aifec opcache:preload` y reinicia PHP-FPM antes de quitar el mantenimiento. Hasta entonces PHP sigue ejecutando las clases anteriores.
+
 6. **Comprueba.**
 
 ```
@@ -65,7 +67,7 @@ No hay una orden de deshacer: las migraciones solo van hacia delante. Volver atr
 1. Pon el modo mantenimiento.
 2. Devuelve el código anterior (la carpeta que renombraste en el paso 3).
 3. Restaura la base de datos de la copia del paso 1 ([Copias y restaurar](06-copias-y-restaurar.md)).
-4. `php aifec cache:clear` y `php aifec assets:publish`, y quita el mantenimiento.
+4. `php aifec cache:clear` y `php aifec assets:publish` (con precarga de OPcache, además `php aifec opcache:preload` y reinicia PHP-FPM; si la versión anterior no tiene esa orden, quita antes la línea `opcache.preload`), y quita el mantenimiento.
 
 Los pedidos y los cambios hechos después de la copia se pierden: por eso se pone el modo mantenimiento **antes** de la copia, si la tienda vende mucho. Con código viejo y base nueva el sistema puede dar errores de columnas que no existen, así que no vuelvas solo el código.
 

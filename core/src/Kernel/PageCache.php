@@ -94,7 +94,7 @@ final class PageCache
         if ($key === null || !is_dir($site->path('cache'))) {
             return null;
         }
-        $cache = new Cache($site->path('cache'), $clock);
+        $cache = Cache::forSite($site, $clock);
         $entry = $cache->get($key);
         if (!is_array($entry) || !isset($entry['b'], $entry['h'])) {
             return null;

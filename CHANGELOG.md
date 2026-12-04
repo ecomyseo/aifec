@@ -21,6 +21,8 @@
 - Minificar la hoja de estilos que va dentro de la página se hace una vez y se guarda hasta que la hoja cambia. Con la hoja del tema base (30.565 bytes), en una máquina de desarrollo: de entre 7,8 y 9,3 ms a unos 0,5 ms.
 - Los feeds para agentes de compra piden los productos por tandas: con 25 productos de prueba pasan de 30 y 127 consultas a 13 en cada feed.
 - La página de resultados del buscador se guarda 300 segundos en la caché de páginas y mirarla ya no escribe en la base de datos: cada visita, también las servidas desde la caché, se anota en un fichero y la tarea nueva `search.tally` la suma al registro cada 5 minutos. Las estadísticas del panel suman lo pendiente al abrirlas; «lo más buscado» de la tienda lleva ese retraso.
+- Un sitio puede poner APCu delante de la caché de ficheros (`php aifec site:config <id> apcu=1`; apagado de serie). El fichero sigue mandando: lo que cambie la consola o el cron se nota en la petición siguiente. La ganancia no está medida.
+- Orden nueva `php aifec opcache:preload`: escribe el guion de precarga de OPcache con las clases del núcleo y de los módulos activos. Mientras exista, `migrate` y la activación de módulos recuerdan pasarla otra vez y reiniciar PHP-FPM.
 
 ## Caché
 

@@ -8,6 +8,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | --- | --- | --- |
 | aifec:audit | AIFEC audit: the shop score and the checks, then measures the products: aifec:audit [--queue] | semantic |
 | assets:publish | Copies static assets to the public folder | core |
+| assistant:evaluate | Checks catalogue relevance, prices and delivery on an isolated SQLite copy | assistant |
 | backup | Creates a backup of this site and checks it: backup [--mode=full\|db] | tools |
 | backup:restore | Restores a backup (after making a copy of what is there): backup:restore &lt;file&gt; [--yes] [--only=db\|files] [--other-site] | tools |
 | backup:verify | Checks a backup without restoring it: backup:verify &lt;file&gt; | tools |
@@ -28,6 +29,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | erp:deliveries | Shows the pending and failed messages to the ERP | erp |
 | erp:export | Runs an ERP export now: erp:export &lt;profile id or name&gt; | erp |
 | erp:import | Reads the pending files of an ERP import: erp:import &lt;profile id or name&gt; | erp |
+| feeds:excluded | Lists by ID the products left out of the ACP and Google feeds, with the reason (same rule as llms.txt and the diagnosis) | semantic |
 | help | Lists the available commands | core |
 | i18n:check | Checks that every text of a folder has a translation: i18n:check &lt;core\|modules/x\|plugins/x\|themes/x&gt; [lang] [--unused] | core |
 | import:cancel | Cancels a migration that has not finished: import:cancel [id] | import |
@@ -48,6 +50,7 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | mcp:call | Calls an MCP tool the way a client would: mcp:call &lt;tool&gt; '&lt;json arguments&gt;' [session id] | mcp |
 | migrate | Applies pending database migrations | core |
 | modules | Lists modules and plugins and whether they are loaded | core |
+| opcache:preload | Writes the OPcache preload script with the classes of the core and of the active modules of every site | core |
 | package:apply | Applies the pages, menus and theme of a package to an existing site; it never deletes anything: package:apply &lt;package&gt; [--only=pages,menus,theme] [--dry-run] (the site: --site=&lt;id&gt;, the master by default) | sites |
 | plugin:create | Creates a plugin from a template: plugin:create &lt;id&gt; [--name=…] [--features=setting,screen,listener,slot,block,job,command,payment,carrier\|all] | plugins |
 | plugin:disable | Turns a module or plugin off: plugin:disable &lt;id&gt; | plugins |
@@ -56,11 +59,13 @@ Generado con `php aifec docs:reference`. No lo edites a mano.
 | plugin:install | Installs a plugin from a ZIP (it is not turned on): plugin:install &lt;file.zip&gt; | plugins |
 | plugin:uninstall | Uninstalls a turned-off plugin: plugin:uninstall &lt;id&gt; [--keep-data] | plugins |
 | search:reindex | Rebuilds the search index: search:reindex [product\|page\|post] [--queue] | search |
+| security:audit | Runs the security audit and exits with 1 if something is wrong | security |
+| security:update-check | Asks GitHub for the latest version of AIFEC | security |
 | seo:indexnow | Tells Bing and the other IndexNow search engines about the product pages: seo:indexnow [--recent] [--dry-run] (--recent: only the ones changed in the last 24 hours) | seo |
 | setting:get | Shows a setting: setting:get &lt;key&gt; | core |
 | setting:set | Changes a setting: setting:set &lt;key&gt; &lt;value&gt; (true, false, numbers and JSON are understood; --text keeps it as text) | core |
 | shipping:rate | Gives a carrier a rate for a zone: shipping:rate &lt;carrier code&gt; "&lt;zone name&gt;" &lt;price in cents&gt; [--min=0] [--max=40000] [--basis=weight\|price] | shipping |
-| site:config | Changes keys of a site config: site:config &lt;id&gt; url=… locale=… timezone=… debug=0\|1 demo=0\|1 master=0\|1 modules_only=a,b | core |
+| site:config | Changes keys of a site config: site:config &lt;id&gt; url=… locale=… timezone=… debug=0\|1 demo=0\|1 master=0\|1 modules_only=a,b apcu=0\|1 | core |
 | site:create | Creates a site: site:create &lt;id&gt; --url=https://… [--path=/demos/moda] [--host=] [--name=] [--email=] [--admin-email= --admin-name= --admin-password=] [--lang=es] [--timezone=] [--db=sqlite\|mysql --db-host= --db-port= --db-name= --db-user= --db-pass= --db-prefix=] [--demo] [--master] [--modules=a,b] | core |
 | site:delete | Deletes a site and its folder: site:delete &lt;id&gt; --yes [--drop-tables] | core |
 | sites | Lists the sites of this installation | core |

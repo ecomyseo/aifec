@@ -30,6 +30,40 @@ Qué se guarda y qué no:
 
 **Etiquetas.** Cada copia lleva etiquetas (`catalog`, `cms`, `settings`, `home`, `product:<id>`…). Cuando algo cambia, el sistema invalida las etiquetas afectadas y solo se rehacen esas páginas: al editar un producto se renueva su ficha y los listados, no toda la tienda. No tienes que vaciar nada a mano. Si quieres hacerlo igualmente, en «Sistema» → «Caché y mantenimiento» están «Vaciar la caché de datos» y «Vaciar la caché de páginas», o por consola `php aifec cache:clear`.
 
+## APCu delante de la caché de ficheros
+
+La caché de datos y de páginas vive en ficheros. Si PHP-FPM tiene la extensión `apcu`, un sitio puede poner su memoria compartida delante:
+
+```
+php aifec site:config main apcu=1
+```
+
+Viene apagado. Con él, lo que ya se ha leído una vez se sirve desde memoria. El fichero sigue mandando: cada lectura mira su sello, así que lo que escriban, borren o vacíen la consola, el cron u otro proceso se nota en la petición siguiente, sin vaciar APCu a mano. Sin la extensión, o con APCu apagado en PHP, el sitio lee los ficheros como siempre. La consola no comparte la memoria de PHP-FPM y no usa APCu (salvo con `apc.enable_cli`).
+
+La ganancia depende del servidor y no está medida: mide antes y después, y déjalo apagado si no se nota. La memoria la fija `apc.shm_size` (32 MB de serie); cuando se llena, lo que no cabe se lee del fichero. Para apagarlo: `apcu=0`.
+
+## Precarga de OPcache
+
+PHP puede compilar las clases al arrancar y tenerlas listas para todas las peticiones. La orden escribe el guion con las clases del núcleo y de los módulos de serie activos en cualquiera de los sitios, sin la consola, el instalador, las pruebas ni los plugins de terceros:
+
+```
+php aifec opcache:preload
+```
+
+Escribe `<datos>/preload.php` y enseña las dos líneas que hay que poner en el `php.ini` de PHP-FPM:
+
+```
+opcache.preload=<datos>/preload.php
+opcache.preload_user=<el usuario con el que corre PHP-FPM>
+```
+
+Después hay que reiniciar PHP-FPM. Antes de activarla, ten en cuenta:
+
+- **Tras actualizar AIFEC o activar o desactivar módulos**, pasa otra vez la orden y reinicia PHP-FPM. Hasta entonces PHP sigue ejecutando las clases que cargó al arrancar, aunque `validate_timestamps` esté encendido. `migrate` y la activación de módulos lo recuerdan mientras exista el guion.
+- La precarga es **de todo el servicio de PHP-FPM**, no de una web: no la uses en un servicio que compartan dos instalaciones de AIFEC (tienen clases con el mismo nombre).
+- PHP no tiene precarga en Windows.
+- Un fichero que falte o no compile se anota en el registro de errores de PHP y no impide arrancar. Para quitarla, borra las dos líneas, reinicia PHP-FPM y borra `<datos>/preload.php`.
+
 ## Recursos y imágenes
 
 - Los estilos y guiones se publican con su versión en la ruta y salen con caché de un año (`Cache-Control: public, max-age=31536000, immutable`). `php aifec assets:publish` los copia a `public/assets/`. Sin publicar, funcionan igual, pero cada petición pasa por PHP. Con los ficheros publicados, los sirve directamente nginx o Apache.

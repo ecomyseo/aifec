@@ -225,11 +225,11 @@ test('las órdenes son globales: salen en la ayuda aunque no haya ningún sitio,
     $data = tmpDir('aifec-inst-data');
     [$code, $out] = aifecInstConsole($root, $data, ['help']);
     same(0, $code);
-    foreach (['site:create', 'site:delete', 'site:config'] as $name) {
+    foreach (['site:create', 'site:delete', 'site:config', 'opcache:preload'] as $name) {
         contains($name, $out);
     }
     $all = Commands::all();
-    same(['site:create', 'site:delete', 'site:config'], array_keys($all));
+    same(['site:create', 'site:delete', 'site:config', 'opcache:preload'], array_keys($all));
     foreach ($all as $name => $command) {
         check($command['help'] !== '' && is_callable($command['run']), $name);
     }
