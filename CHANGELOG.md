@@ -9,6 +9,7 @@
 - Lo que no se vende ya no se presenta como encontrado: lo que solo sale de pasada se deja vacío o se avisa, igual que lo que solo aparece en una descripción o lo que no reúne todo lo pedido en el nombre o las características.
 - Menos vacíos falsos: se entienden mejor las erratas (también dos letras cambiadas de sitio), los plurales y formas verbales mal escritos, el nombre de una categoría, las referencias escritas con la marca, las palabras con cifras en medio y los nombres que llevan «sin …».
 - El producto que dice la frase tal cual sale el primero, y los sinónimos de serie se han ampliado y depurado.
+- Un valor de atributo que no lleva ningún producto del buscador ya no se convierte en filtro: sus palabras se buscan como las demás, en vez de dejar la consulta sin resultados.
 
 ## Temas
 

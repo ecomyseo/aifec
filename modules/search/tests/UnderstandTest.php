@@ -322,6 +322,7 @@ test('el vocabulario se construye una vez y se invalida cuando cambia el catálo
     $none = askUnderstood($app, 'silla violeta');
     check(!isset($none['attr:color']), 'violeta todavía no existe');
     aifecAttribute($app, 'color', 'Color', ['violeta' => 'Violeta']);
+    aifecProduct($app, ['name' => 'Silla violeta', 'attributes' => ['color' => 'violeta']]);
     $app->invalidate(['catalog']);
     $after = askUnderstood($app, 'silla violeta');
     same('Color: Violeta', $after['attr:color'], 'al cambiar el catálogo, el vocabulario se rehace');
