@@ -45,6 +45,12 @@ final class Db
     /** @var int consultas ejecutadas (diagnóstico) */
     public $queries = 0;
 
+    /** @var int sentencias que escriben (altas, cambios, bajas y esquema) */
+    public $writes = 0;
+
+    /** @var array<string,int> tabla (con prefijo) => veces que se ha escrito en ella */
+    public $written = [];
+
     public function __construct(\PDO $pdo, string $driver, string $prefix = 'af_')
     {
         if ($driver !== 'sqlite' && $driver !== 'mysql') {
@@ -405,7 +411,12 @@ final class Db
     private function statement(string $sql, array $params): \PDOStatement
     {
         ++$this->queries;
-        $stmt = $this->pdo->prepare($this->sql($sql));
+        $sql = $this->sql($sql);
+        if (preg_match('/^\s*(?:INSERT|UPDATE|DELETE|REPLACE|TRUNCATE|ALTER|CREATE|DROP|RENAME)\b(?:\s+(?:OR\s+\w+|IGNORE|INTO|FROM|TABLE|TEMPORARY|UNIQUE|INDEX|IF\s+NOT\s+EXISTS|IF\s+EXISTS)\b)*\s+`?(\w*)/i', $sql, $m) === 1) {
+            ++$this->writes;
+            $this->written[$m[1]] = ($this->written[$m[1]] ?? 0) + 1;
+        }
+        $stmt = $this->pdo->prepare($sql);
         foreach ($params as $key => $value) {
             $name = is_int($key) ? $key + 1 : (strpos($key, ':') === 0 ? $key : ':' . $key);
             if ($value === null) {

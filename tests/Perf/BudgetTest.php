@@ -101,7 +101,7 @@ test('presupuesto: el resumen del carrito sin carrito no hace ninguna consulta n
     same(['count' => 0, 'lines' => []], json_decode($response->body, true));
     same(0, $queries);
     same(false, $next->dbConnected(), 'sin conexión a la base de datos');
-    contains('db;desc="0 q"', $response->headers['Server-Timing']);
+    contains('db;desc="0 q, 0 w"', $response->headers['Server-Timing']);
 });
 
 test('presupuesto: las cachés del arranque no se rehacen en cada visita (ni carpetas, ni ajustes, ni idiomas)', function (): void {

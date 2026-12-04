@@ -18,6 +18,10 @@ namespace Aifec\Kernel;
  * («product:12», «catalog»); al invalidar una etiqueta, todas las entradas que la llevan dejan de valer
  * sin recorrer el disco: cada etiqueta tiene un número de versión y la entrada guarda el que vio al escribirse.
  *
+ * Las versiones se suben bajo un cerrojo y releyendo el fichero, para que dos procesos no se deshagan la subida. Cada
+ * fichero lleva además un sello de su escritura: si OPcache sigue con la copia compilada anterior (lo que reescribe la
+ * consola no invalida la OPcache de PHP-FPM), se nota y se vuelve a compilar.
+ *
  * Solo admite valores que se puedan escribir como código PHP: escalares, null y arrays de ellos.
  */
 final class Cache
@@ -33,6 +37,12 @@ final class Cache
 
     /** @var array<string,mixed> lo ya leído en esta petición */
     private $memory = [];
+
+    /** @var bool|null ¿puede OPcache seguir ejecutando la copia anterior de un fichero reescrito? */
+    private static $mayLag;
+
+    /** La «etiqueta» que cambia al vaciar la caché: la llevan todas las entradas. */
+    private const GENERATION = '@';
 
     public function __construct(string $dir, Clock $clock)
     {
@@ -54,7 +64,7 @@ final class Cache
         if (!is_file($file)) {
             return $default;
         }
-        $entry = @include $file;
+        $entry = self::load($file);
         if (!is_array($entry) || !array_key_exists('v', $entry)) {
             return $default;
         }
@@ -78,12 +88,12 @@ final class Cache
      */
     public function set(string $key, $value, int $ttl = 0, array $tags = []): void
     {
-        $versions = [];
+        $versions = [self::GENERATION => $this->tagVersion(self::GENERATION)];
         foreach ($tags as $tag) {
             $versions[$tag] = $this->tagVersion($tag);
         }
         $entry = ['e' => $ttl > 0 ? $this->clock->now() + $ttl : 0, 't' => $versions, 'v' => $value];
-        $this->write($this->file($key), "<?php\nreturn " . var_export($entry, true) . ";\n");
+        $this->write($this->file($key), $entry);
         $this->memory[$key] = $value;
     }
 
@@ -113,7 +123,7 @@ final class Cache
         $file = $this->file($key);
         if (is_file($file)) {
             @unlink($file);
-            $this->invalidate($file);
+            self::forget($file);
         }
     }
 
@@ -127,12 +137,35 @@ final class Cache
         if ($tags === []) {
             return;
         }
-        $this->loadTags();
-        foreach ($tags as $tag) {
-            $this->tags[$tag] = (isset($this->tags[$tag]) ? $this->tags[$tag] : 0) + 1;
-        }
-        $this->write($this->dir . '/tags.php', "<?php\nreturn " . var_export($this->tags, true) . ";\n");
+        $this->locked(function () use ($tags): void {
+            // Se relee del disco ya con el cerrojo: lo cargado al empezar la petición puede ir por detrás de otro proceso.
+            $current = $this->readTags(true);
+            foreach ($tags as $tag) {
+                $current[$tag] = (isset($current[$tag]) ? (int) $current[$tag] : 0) + 1;
+            }
+            $this->write($this->dir . '/tags.php', $current);
+            if ($this->tags === null) {
+                $this->tags = $current;
+
+                return;
+            }
+            // Esta petición solo se pone al día en lo que ella ha cambiado: el resto sigue como en su foto (snapshot).
+            foreach ($tags as $tag) {
+                $this->tags[$tag] = $current[$tag];
+            }
+        });
         $this->memory = [];
+    }
+
+    /**
+     * Fija las versiones de las etiquetas antes de leer ningún dato (al empezar una petición): lo que se guarde después las
+     * lleva y, si otro proceso cambia algo mientras se pinta, la copia nace caducada en vez de dar por bueno lo viejo.
+     */
+    public function snapshot(): void
+    {
+        $this->memory = [];
+        $this->tags = null;
+        $this->loadTags();
     }
 
     /** Vacía la caché entera del sitio. */
@@ -140,7 +173,26 @@ final class Cache
     {
         $this->memory = [];
         $this->tags = null;
-        self::removeDir($this->dir, false);
+        if (!is_dir($this->dir)) {
+            return;
+        }
+        $this->locked(function (): void {
+            $items = scandir($this->dir);
+            foreach (is_array($items) ? $items : [] as $item) {
+                // El cerrojo se queda: borrarlo dejaría a dos procesos con cerrojos distintos.
+                if ($item === '.' || $item === '..' || $item === 'tags.lock') {
+                    continue;
+                }
+                $path = $this->dir . '/' . $item;
+                if (is_dir($path) && !is_link($path)) {
+                    self::removeDir($path);
+                } else {
+                    @unlink($path);
+                }
+            }
+            // Generación nueva: lo que escriba una petición que ya estaba en marcha no vuelve a valer.
+            $this->write($this->dir . '/tags.php', [self::GENERATION => random_int(1, PHP_INT_MAX)]);
+        });
     }
 
     public function tagVersion(string $tag): int
@@ -157,12 +209,51 @@ final class Cache
 
     private function loadTags(): void
     {
-        if ($this->tags !== null) {
-            return;
+        if ($this->tags === null) {
+            $this->tags = $this->readTags(false);
         }
+    }
+
+    /**
+     * @return array<string,int>
+     */
+    private function readTags(bool $recompile): array
+    {
         $file = $this->dir . '/tags.php';
-        $tags = is_file($file) ? @include $file : [];
-        $this->tags = is_array($tags) ? $tags : [];
+        if (!is_file($file)) {
+            return [];
+        }
+        if ($recompile) {
+            self::forget($file);
+        }
+        $tags = self::load($file);
+
+        // Un fichero de versiones estropeado no puede dar por bueno lo guardado: generación nueva.
+        return is_array($tags) ? $tags : [self::GENERATION => random_int(1, PHP_INT_MAX)];
+    }
+
+    /** Ejecuta la función con el cerrojo de las versiones (un fichero aparte, porque tags.php se cambia de nombre). */
+    private function locked(callable $fn): void
+    {
+        if (!is_dir($this->dir)) {
+            @mkdir($this->dir, 0775, true);
+        }
+        $lock = $this->dir . '/tags.lock';
+        $handle = @fopen($lock, 'c');
+        if ($handle === false) {
+            $handle = @fopen($lock, 'r'); // de otro usuario del sistema: leerlo basta para el cerrojo
+        }
+        if ($handle !== false) {
+            @flock($handle, LOCK_EX);
+        }
+        try {
+            $fn();
+        } finally {
+            if ($handle !== false) {
+                @flock($handle, LOCK_UN);
+                fclose($handle);
+            }
+        }
     }
 
     private function file(string $key): string
@@ -172,29 +263,12 @@ final class Cache
         return $this->dir . '/data/' . substr($hash, 0, 2) . '/' . $hash . '.php';
     }
 
-    private function write(string $file, string $code): void
+    /**
+     * @param mixed $value
+     */
+    private function write(string $file, $value): void
     {
-        $dir = dirname($file);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
-        }
-        $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (@file_put_contents($tmp, $code, LOCK_EX) === false) {
-            return;
-        }
-        if (!@rename($tmp, $file)) {
-            @unlink($tmp);
-
-            return;
-        }
-        $this->invalidate($file);
-    }
-
-    private function invalidate(string $file): void
-    {
-        if (function_exists('opcache_invalidate')) {
-            @opcache_invalidate($file, true);
-        }
+        self::export($file, $value);
     }
 
     /**
@@ -211,19 +285,61 @@ final class Cache
             return false;
         }
         $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (@file_put_contents($tmp, "<?php\nreturn " . var_export($value, true) . ";\n", LOCK_EX) === false) {
+        $code = "<?php\n\$afStamp = '" . bin2hex(random_bytes(8)) . "';\nreturn " . var_export($value, true) . ";\n";
+        if (@file_put_contents($tmp, $code, LOCK_EX) === false) {
             return false;
         }
-        if (!@rename($tmp, $file)) {
-            @unlink($tmp);
+        // En Windows no se puede cambiar de nombre sobre un fichero que otro proceso tiene abierto en ese instante.
+        for ($try = 1; !@rename($tmp, $file); ++$try) {
+            if ($try >= 20) {
+                @unlink($tmp);
 
-            return false;
+                return false;
+            }
+            usleep(2000);
         }
+        self::forget($file);
+
+        return true;
+    }
+
+    private static function forget(string $file): void
+    {
         if (function_exists('opcache_invalidate')) {
             @opcache_invalidate($file, true);
         }
+    }
 
-        return true;
+    /**
+     * Incluye un fichero de datos. Si OPcache puede ir por detrás del disco (validate_timestamps apagado, o dentro de su
+     * margen de revalidación) y el sello compilado no es el del fichero, lo vuelve a compilar.
+     *
+     * @return mixed
+     */
+    private static function load(string $file)
+    {
+        $afStamp = '';
+        $value = @include $file;
+        if (self::compiledMayLag()) {
+            $head = (string) @file_get_contents($file, false, null, 0, 36);
+            if (strncmp($head, "<?php\n\$afStamp = '", 18) === 0 && substr($head, 18, 16) !== $afStamp) {
+                self::forget($file);
+                $value = @include $file;
+            }
+        }
+
+        return $value;
+    }
+
+    private static function compiledMayLag(): bool
+    {
+        if (self::$mayLag === null) {
+            self::$mayLag = function_exists('opcache_invalidate')
+                && filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOLEAN)
+                && (!filter_var(ini_get('opcache.validate_timestamps'), FILTER_VALIDATE_BOOLEAN) || (int) ini_get('opcache.revalidate_freq') > 0);
+        }
+
+        return self::$mayLag;
     }
 
     /**
@@ -239,7 +355,7 @@ final class Cache
         // Un fichero machacado con texto sin PHP se escribiría en la salida al incluirlo: se recoge y se tira.
         ob_start();
         try {
-            $value = @include $file;
+            $value = self::load($file);
         } catch (\Throwable $e) {
             $value = null;
         } finally {

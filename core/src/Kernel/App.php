@@ -978,6 +978,9 @@ final class App
         $this->marks = [];
         $this->markAt = $t0;
         try {
+            // Las versiones de la caché, antes de la primera lectura: un cambio que llegue mientras se pinta la página
+            // deja caducada la copia que salga de aquí.
+            $this->cache()->snapshot();
             $this->boot();
             $response = $this->dispatch($request);
             $this->mark('action');
@@ -1310,7 +1313,8 @@ final class App
         $this->mark('finish');
         $ms = (microtime(true) - $t0) * 1000;
         $queries = isset($this->services['db']) ? $this->db()->queries : 0;
-        $timing = 'app;dur=' . number_format($ms, 1, '.', '') . ', db;desc="' . $queries . ' q"';
+        $writes = isset($this->services['db']) ? $this->db()->writes : 0;
+        $timing = 'app;dur=' . number_format($ms, 1, '.', '') . ', db;desc="' . $queries . ' q, ' . $writes . ' w"';
         foreach ($this->marks as $name => $spent) {
             $timing .= ', ' . $name . ';dur=' . number_format($spent, 1, '.', '');
         }
