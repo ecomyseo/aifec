@@ -1292,6 +1292,10 @@ final class App
             if ($this->booted) {
                 $filtered = $this->hooks()->apply('response', $response, $request, $this);
                 if ($filtered instanceof Response) {
+                    // Quien cambia la respuesta por otra (la versión en texto para un robot) no se lleva los apuntes.
+                    if ($filtered !== $response && $filtered->tally === []) {
+                        $filtered->tally = $response->tally;
+                    }
                     $response = $filtered;
                 }
                 $this->hooks()->fire('request.end', $request, $response, $this);
@@ -1301,6 +1305,9 @@ final class App
                 }
                 if ($response->cacheTtl > 0) {
                     $response->headers['X-Cache'] = PageCache::store($this, $request, $response, $started) ? 'MISS' : 'BYPASS';
+                }
+                if ($response->tally !== [] && $request->method !== 'HEAD') {
+                    Tally::add($this->site, $response->tally, $this->clock());
                 }
             }
         } catch (\Throwable $e) {

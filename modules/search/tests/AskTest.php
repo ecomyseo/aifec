@@ -208,7 +208,7 @@ test('la página enseña las fichas de lo entendido y la respuesta directa', fun
     contains('3 resultados para', $r->body);
     same(['Silla de oficina ergonómica', 'Silla de oficina básica', 'Silla de oficina agotada'], askCardNames($r->body));
     same(1, substr_count($r->body, '<h1'));
-    same(0, $r->cacheTtl);
+    same(\Aifec\Modules\Search\SearchController::PAGE_TTL, $r->cacheTtl);
 });
 
 test('al quitar una ficha de la página cambia el resultado', function (): void {

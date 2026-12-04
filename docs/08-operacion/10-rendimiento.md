@@ -21,7 +21,9 @@ Son tiempos de dentro del proceso PHP, en una máquina de desarrollo con SQLite:
 Qué se guarda y qué no:
 
 - Junto a cada copia se guarda ya comprimida con gzip (a partir de 1.024 bytes) y sale así a quien lo admite, con `Vary: Accept-Encoding`. Con `zlib.output_compression` encendido en PHP se entrega sin comprimir y comprime PHP.
-- Solo se guardan las páginas que el controlador marca como guardables (portada, fichas, categorías, páginas de contenido…) y solo si la respuesta no pone cookies. La portada se guarda 300 segundos; el buscador, 60.
+- Solo se guardan las páginas que el controlador marca como guardables (portada, fichas, categorías, páginas de contenido…) y solo si la respuesta no pone cookies. La portada y la página de resultados del buscador se guardan 300 segundos; las sugerencias, 60.
+- La página de resultados solo se guarda cuando ya no va a cambiar sola: no la que no encuentra nada, la que busca en otra tienda, la que espera a la IA ni la que aún no se ha podido ordenar por significado. Cambiar el catálogo, los impuestos o los sinónimos la renueva.
+- Mirar los resultados no escribe en la base de datos: la búsqueda se anota en `var/logs/tally-search.jsonl`, también cuando la página sale de la caché, y la tarea `search.tally` la suma al registro cada 5 minutos. Las pantallas de estadísticas suman lo pendiente antes de enseñarlo; «lo más buscado» de la tienda lleva ese retraso.
 - No salen de la caché: las personas con el panel abierto, las que tienen la sesión de cliente abierta, las que traen algo pendiente de pintar en el servidor (un aviso tras una acción) y las que llevan una cabecera `Authorization`. Tampoco quien llega desde un asistente de IA: hay que apuntar de dónde viene.
 - Los parámetros de seguimiento (`utm_*`, `gclid`, `fbclid`, `msclkid`…) no multiplican las copias: no cuentan para la clave. Una dirección con más de cuatro parámetros o con una consulta de más de 160 caracteres no se guarda.
 - Lo personal (el número de artículos del carrito) no va en el HTML: lo pinta el navegador leyendo una cookie, así que la misma copia vale para todos.

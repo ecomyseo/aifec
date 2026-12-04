@@ -22,6 +22,8 @@ namespace Aifec\Kernel;
  * navegador leyendo una cookie, así que la misma copia vale para todos.
  *
  * Junto a la copia se guarda ya comprimida: se comprime una vez por copia, no una vez por visita.
+ *
+ * Con la copia van también los apuntes de la página (Response::tally): servirla desde aquí los vuelve a apuntar.
  */
 final class PageCache
 {
@@ -109,6 +111,9 @@ final class PageCache
         }
         $response = new Response($request->method === 'HEAD' ? '' : $body, 200, $headers);
         $response->headers['X-Cache'] = 'HIT';
+        if (isset($entry['n']) && $request->method === 'GET') {
+            Tally::add($site, (array) $entry['n'], $clock);
+        }
 
         return $response;
     }
@@ -132,6 +137,9 @@ final class PageCache
             }
         }
         $entry = ['b' => $response->body, 'h' => $headers];
+        if ($response->tally !== []) {
+            $entry['n'] = $response->tally;
+        }
         if (strlen($response->body) >= self::COMPRESS_FROM && !isset($headers['Content-Encoding']) && function_exists('gzencode')) {
             $compressed = gzencode($response->body, 6);
             if ($compressed !== false && strlen($compressed) < strlen($response->body)) {

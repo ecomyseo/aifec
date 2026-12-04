@@ -89,6 +89,12 @@ final class Search
     /** @var int versión de la etiqueta «search» de la caché con la que se recordó lo anterior */
     private $memoVersion = -1;
 
+    /** @var int veces que se ordenó sin el vector de la consulta porque aún no está calculado */
+    private $unranked = 0;
+
+    /** @var array<string,bool> cuáles de las respuestas recordadas se ordenaron así */
+    private $memoUnranked = [];
+
     /** @var int ámbitos de evaluación que solo pueden usar información ya calculada */
     private $withoutAiDepth = 0;
 
@@ -327,16 +333,31 @@ final class Search
         }
         $key = $lang . '|' . $type . '|' . $limit . '|' . ($explain ? '1' : '0') . '|' . ($requireAllTerms ? '1' : '0') . '|' . $q;
         if (isset($this->memo[$key])) {
+            if (!empty($this->memoUnranked[$key])) {
+                ++$this->unranked;
+            }
+
             return $this->memo[$key];
         }
+        $before = $this->unranked;
         $natural = $type === 'product' && $lang === 'es' ? (new Tokenizer('es'))->conversationalProductTerms($q) : null;
         $result = $this->run($natural === null ? $q : implode(' ', $natural), $lang, $type, $limit, $explain, $natural !== null, $requireAllTerms);
         if (count($this->memo) >= self::MEMO_MAX) {
             $this->memo = [];
         }
         $this->memo[$key] = $result;
+        $this->memoUnranked[$key] = $this->unranked > $before;
 
         return $result;
+    }
+
+    /**
+     * Cuántas veces hasta ahora se ha ordenado un resultado a falta del vector de la consulta (que calcula después el trabajo
+     * «search.embed»). Si sube durante una búsqueda, su orden aún va a cambiar y no conviene guardarlo.
+     */
+    public function unranked(): int
+    {
+        return $this->unranked;
     }
 
     /**
@@ -1101,6 +1122,7 @@ final class Search
         $key = $this->queryVectorKey($q, $lang);
         $vector = $this->app->cache()->get($key);
         if (!is_array($vector) || $vector === []) {
+            ++$this->unranked;
             if ($this->allowsAiSideEffects() && $this->app->has('jobs')) {
                 $this->app->service('jobs')->push('search.embed', ['q' => $q, 'lang' => $lang], ['unique' => 'search.embed:' . md5($key)]);
             }

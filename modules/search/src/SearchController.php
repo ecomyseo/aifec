@@ -33,10 +33,16 @@ use Aifec\Modules\Catalog\Front\Support;
  * guardadas. Si la IA aún puede ayudar con esa frase, la página sale con un hueco (data-af-search-more) y un guion pide después
  * /buscar/significado.json, que sí la llama (solo desde la propia tienda, con límite por visitante y dentro del tope de gasto).
  * Sin JavaScript, el hueco lleva a la misma búsqueda con «significado=1», que llama a la IA dentro de la petición.
- * Ninguna se indexa ni se guarda en la caché de página (las sugerencias, 60 s en el servidor).
+ * Ninguna se indexa. La página de resultados se guarda 300 s en la caché de página cuando ya no va a cambiar: ha encontrado
+ * productos, la IA no tiene nada pendiente, el orden no espera el vector de la consulta y no contesta con datos de la tienda.
+ * Las sugerencias se guardan 60 s en el servidor. Ninguna de las dos escribe el registro de búsquedas: la página deja un apunte
+ * (QueryLog::defer) que cuenta también cuando sale de la caché.
  */
 final class SearchController
 {
+    /** Segundos que se guarda en la caché de página una página de resultados (lo mismo que un listado del catálogo). */
+    public const PAGE_TTL = 300;
+
     /** Largo máximo de lo que se busca. */
     private const MAX_SEARCH = 80;
 
@@ -99,15 +105,19 @@ final class SearchController
         $live = $asked && !AiUnderstand::hopeless($q) && $this->search()->asker()->ai()->available() && $this->meaningAllowed($request);
         $state = $this->state($request, $q, $live);
         // Solo la primera página sin filtros cuenta como una búsqueda: pasar de página o filtrar no es buscar otra vez.
-        if ($this->counts($state)) {
-            $sum = $this->summary($state);
-            $log = $this->search()->log();
-            $log->record($q, $state['lang'], $sum['total'], $sum['missed'], $sum['outcome']);
-            $log->recordFilters($state['lang'], $this->search()->asker()->kinds($state['run']['plan']));
-        }
+        // Antes de pintar: view() deja en la consulta el orden y la página que usó el listado.
+        $counts = $this->counts($state);
         $view = $this->view($state, $asked);
+        $response = $app->render($view['template'], $view['data']);
+        if ($counts) {
+            $this->search()->log()->defer($response, $q, $state['lang'], $this->summary($state), $this->search()->asker()->kinds($state['run']['plan']));
+        }
+        // Solo se guarda la que ya no va a cambiar sola. Sin resultados no: cualquiera podría llenar el disco inventando frases.
+        if (!$asked && $state['run']['found'] && $state['shop'] === null && !$state['pending'] && !$state['unranked']) {
+            $response->cacheable(self::PAGE_TTL, ['search', 'catalog', 'tax']);
+        }
 
-        return $app->render($view['template'], $view['data']);
+        return $response;
     }
 
     /**
@@ -140,22 +150,22 @@ final class SearchController
         if (self::fingerprint($before) === self::fingerprint($after)) {
             return self::meaningJson(['better' => false]);
         }
-        // Antes de pintar: view() deja en la consulta el orden y la página que usó el listado.
+        // Antes de pintar, como en results().
         $counts = $this->counts($after);
         $view = $this->view($after, false);
         $html = self::mainOf($this->app->view()->render($view['template'], $view['data']));
         if ($html === '') {
             return self::meaningJson(['better' => false]);
         }
+        $response = self::meaningJson(['better' => true, 'html' => $html, 'said' => $this->said($after)]);
         if ($counts) {
-            // La página ya la apuntó sin la IA: se corrige cómo acabó, sin contarla dos veces, y se suman los filtros nuevos.
-            $sum = $this->summary($after);
-            $log = $this->search()->log();
-            $log->amend($q, $after['lang'], $sum['total'], $sum['missed'], $sum['outcome']);
-            $log->recordFilters($after['lang'], array_values(array_diff($ask->kinds($after['run']['plan']), $ask->kinds($before['run']['plan']))));
+            // La página ya la apuntó sin la IA: se corrige cómo acabó, sin contarla dos veces, y se suman los filtros nuevos. Va
+            // por el mismo apunte que la página para que llegue después de ella.
+            $kinds = array_values(array_diff($ask->kinds($after['run']['plan']), $ask->kinds($before['run']['plan'])));
+            $this->search()->log()->defer($response, $q, $after['lang'], $this->summary($after), $kinds, true);
         }
 
-        return self::meaningJson(['better' => true, 'html' => $html, 'said' => $this->said($after)]);
+        return $response;
     }
 
     /**
@@ -164,7 +174,7 @@ final class SearchController
      *
      * @param array<string,mixed> $extra lo que se impone a la consulta del catálogo (la ventana pide menos por página)
      *
-     * @return array<string,mixed> q, lang, query (ListingQuery), allow_ai, shop, run, pending
+     * @return array<string,mixed> q, lang, query (ListingQuery), allow_ai, shop, run, pending, unranked
      */
     private function state(Request $request, string $q, bool $live, array $extra = []): array
     {
@@ -176,6 +186,7 @@ final class SearchController
         $shop = $ask->answers()->shop($q, $lang);
         $useAi = $allowAi && $shop === null;
         $before = $ask->ai()->skipped();
+        $unranked = $this->search()->unranked();
         $plan = $ask->plan($q, $lang, $useAi, $live);
         $query = ListingQuery::fromRequest($request);
         $query->q = $q;
@@ -184,6 +195,7 @@ final class SearchController
         return [
             'q' => $q, 'lang' => $lang, 'query' => $query, 'allow_ai' => $allowAi, 'shop' => $shop, 'run' => $run,
             'pending' => $useAi && $ask->ai()->skipped() > $before,
+            'unranked' => $this->search()->unranked() > $unranked,
         ];
     }
 

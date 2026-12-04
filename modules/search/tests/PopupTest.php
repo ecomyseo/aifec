@@ -28,6 +28,8 @@ function searchPopupJson(TestClient $web, string $query): array
 
 function searchPopupLogged(App $app): int
 {
+    searchService($app)->log()->flush();
+
     return (int) $app->db()->value('SELECT COUNT(*) FROM {search_log}');
 }
 

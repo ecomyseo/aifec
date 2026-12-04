@@ -226,6 +226,7 @@ return [
 
     // Tareas
     'Removes search log rows older than 90 days' => 'Borra del registro de búsquedas lo anterior a 90 días',
+    'Adds up the searches that the result pages noted down' => 'Suma al registro las búsquedas que anotaron las páginas de resultados',
     // Menú: «Buscador» con sus pestañas.
     'Search engine' => 'Buscador',
     'Queries' => 'Consultas',

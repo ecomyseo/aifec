@@ -5,6 +5,7 @@
 - Las páginas guardadas en caché se comprimen una vez, al guardarlas, y salen ya comprimidas a quien admite gzip. Medido con la portada de una tienda en marcha: 262.473 bytes pasan a 29.577 y se ahorran unos 3,5 ms de compresión en cada visita; la copia en disco ocupa un 11 % más.
 - Minificar la hoja de estilos que va dentro de la página se hace una vez y se guarda hasta que la hoja cambia. Con la hoja del tema base (30.565 bytes), en una máquina de desarrollo: de entre 7,8 y 9,3 ms a unos 0,5 ms.
 - Los feeds para agentes de compra piden los productos por tandas: con 25 productos de prueba pasan de 30 y 127 consultas a 13 en cada feed.
+- La página de resultados del buscador se guarda 300 segundos en la caché de páginas y mirarla ya no escribe en la base de datos: cada visita, también las servidas desde la caché, se anota en un fichero y la tarea nueva `search.tally` la suma al registro cada 5 minutos. Las estadísticas del panel suman lo pendiente al abrirlas; «lo más buscado» de la tienda lleva ese retraso.
 
 ## Caché
 

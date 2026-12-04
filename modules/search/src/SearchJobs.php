@@ -23,7 +23,8 @@ use Aifec\Modules\Jobs\PermanentFailure;
  *   search.reindex  una tanda de 100 entidades; si queda algo, encola la siguiente;
  *   search.expand   pide a la IA formas en que la gente buscaría un producto y las guarda (solo con «search.ai_expand»);
  *   search.embed    calcula el vector de una consulta para la próxima vez (solo con «search.vectors»);
- *   search.purge    (tarea diaria) borra del registro lo anterior a 90 días.
+ *   search.purge    (tarea diaria) borra del registro lo anterior a 90 días;
+ *   search.tally    (cada 5 minutos) suma al registro las búsquedas que dejaron apuntadas las páginas de resultados.
  */
 final class SearchJobs
 {
@@ -130,6 +131,12 @@ final class SearchJobs
         $search->storeQueryVector($q, $lang, $vectors[0]);
 
         return 'Vector stored';
+    }
+
+    /** Cada pocos minutos: suma al registro lo que las páginas de resultados dejaron apuntado. */
+    public static function tally(App $app): string
+    {
+        return 'Added ' . self::search($app)->log()->flush() . ' searches';
     }
 
     /** Tarea diaria: borra del registro de búsquedas lo antiguo. */

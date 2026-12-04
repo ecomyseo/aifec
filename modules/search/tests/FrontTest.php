@@ -63,7 +63,7 @@ test('sin palabra: el formulario, sin indexar y sin caché de página', function
     same(0, $r->cacheTtl);
 });
 
-test('con palabra: lo que casa por relevancia, con la plantilla del catálogo, noindex, canónica y sin caché', function (): void {
+test('con palabra: lo que casa por relevancia, con la plantilla del catálogo, noindex, canónica y en caché de página', function (): void {
     $app = searchApp();
     searchShop($app);
     $web = new TestClient($app);
@@ -75,8 +75,8 @@ test('con palabra: lo que casa por relevancia, con la plantilla del catálogo, n
     contains('<meta name="robots" content="noindex, follow">', $r->body);
     contains('<link rel="canonical" href="https://tienda.test/buscar?q=silla">', $r->body);
     contains('3 productos', $r->body);
-    same(0, $r->cacheTtl);
-    check(!isset($r->headers['X-Cache']), 'sin marca de caché');
+    same(\Aifec\Modules\Search\SearchController::PAGE_TTL, $r->cacheTtl);
+    same('MISS', $r->headers['X-Cache']);
     notContains('data-af-search-nothing', $r->body);
     searchCheckPage($r->body, 'resultados');
 });
@@ -138,6 +138,7 @@ test('lo más buscado con resultado sale como salida cuando no se encuentra nada
     $web->get('/buscar?q=silla');
     $web->get('/buscar?q=silla');
     $web->get('/buscar?q=mesa');
+    searchService($app)->log()->flush();
     $r = $web->get('/buscar?q=zapatillas');
     contains('Búsquedas populares', $r->body);
     contains('href="/buscar?q=silla"', $r->body);

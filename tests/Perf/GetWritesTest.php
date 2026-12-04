@@ -46,7 +46,7 @@ test('ni un anónimo ni un robot escriben en la base de datos al mirar la tienda
         'robot' => ['user-agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
     ];
     $pages = ['/', '/categoria/oficina', '/producto/silla-ergo-pro', '/carrito', '/carrito/summary.json', '/nuestra-tienda',
-        '/sitemap.xml', '/llms.txt', '/acp/feed.jsonl', '/acp/feed-google.tsv'];
+        '/sitemap.xml', '/llms.txt', '/acp/feed.jsonl', '/acp/feed-google.tsv', '/buscar?q=silla'];
     $wrote = [];
     foreach ($visitors as $who => $headers) {
         foreach ($pages as $uri) {

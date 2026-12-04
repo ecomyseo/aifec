@@ -35,6 +35,9 @@ final class Response
     /** @var string[] etiquetas para invalidar la copia («product:12», «catalog») */
     public $cacheTags = [];
 
+    /** @var array<int,array{0:string,1:array<string,mixed>}> lo que la página apunta para sumarlo después (ver Tally) */
+    public $tally = [];
+
     /** @var string|null fichero que se envía tal cual (descargas); el cuerpo queda vacío */
     public $file;
 
@@ -166,6 +169,19 @@ final class Response
     {
         $this->cacheTtl = max(0, $ttl);
         $this->cacheTags = $tags;
+
+        return $this;
+    }
+
+    /**
+     * Apunta algo que se sumará después (ver Tally), sin escribir en la base de datos mientras se mira la tienda. El apunte
+     * viaja con la copia de la caché de página: cuando la página sale de ella, se vuelve a apuntar.
+     *
+     * @param array<string,mixed> $data nada de quien visita
+     */
+    public function tally(string $channel, array $data): self
+    {
+        $this->tally[] = [$channel, $data];
 
         return $this;
     }

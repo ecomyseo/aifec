@@ -20,6 +20,11 @@ return [
         'search.embed' => [SearchJobs::class, 'embed'],
     ],
     'cron' => [
+        'search.tally' => [
+            'every' => 300,
+            'run' => [SearchJobs::class, 'tally'],
+            'description' => 'Adds up the searches that the result pages noted down',
+        ],
         'search.purge' => [
             'every' => 'daily@04:10',
             'run' => [SearchJobs::class, 'purge'],

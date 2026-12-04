@@ -19,6 +19,7 @@ Algunas tareas de serie y su horario (las horas son **las del sitio**, según su
 |---|---|---|
 | `mail.send` | cada minuto | Envía el correo en cola |
 | `orders.expire` | cada 5 minutos | Cancela los pedidos que nunca se pagaron |
+| `search.tally` | cada 5 minutos | Suma al registro las búsquedas que anotaron las páginas de resultados |
 | `reviews.ask` | cada hora | Pide la valoración a quien compró hace unos días |
 | `tools.backup` | cada día a las 03:10 | Copia nocturna de la base de datos |
 | `tools.logs` | cada día a las 03:25 | Borra los ficheros del registro demasiado antiguos |

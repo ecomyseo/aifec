@@ -622,10 +622,12 @@ test('P104 · Search::ask() con «ai» => «cached» (lo que debe pedir el asist
 test('P104 · el registro: la página apunta la búsqueda; la ayuda corrige cómo acabó sin contarla dos veces y suma los filtros de la IA', function (): void {
     [$app, $fake, $ids, $web] = searchLaterShop();
     searchLaterPage($web, SEARCH_LATER_Q);
+    searchService($app)->log()->flush();
     $row = $app->db()->row('SELECT hits, found, missed, outcome FROM {search_log}');
     same(1, (int) $row['hits']);
     same('none', (string) $row['outcome']);
     searchLaterAsk($web, SEARCH_LATER_Q);
+    searchService($app)->log()->flush();
     $row = $app->db()->row('SELECT hits, found, missed, outcome FROM {search_log}');
     same(1, (int) $row['hits'], 'una sola búsqueda');
     same('exact', (string) $row['outcome']);
