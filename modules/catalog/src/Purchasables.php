@@ -46,33 +46,120 @@ final class Purchasables
      */
     public function get(int $productId, int $variantId, string $lang): ?array
     {
-        $db = $this->app->db();
-        $product = $db->row('SELECT * FROM {products} WHERE id = ?', [$productId]);
-        if ($product === null) {
-            return null;
-        }
-        $now = $this->app->clock()->sql();
-        $i18n = $this->app->i18n();
-        $default = $this->app->defaultLang();
+        return $this->many([[$productId, $variantId]], $lang)[$productId . ':' . $variantId];
+    }
 
-        $byLang = [];
-        foreach ($db->select('SELECT lang, name FROM {product_i18n} WHERE product_id = ?', [$productId]) as $row) {
-            $byLang[(string) $row['lang']] = ['name' => (string) $row['name']];
-        }
-        $picked = Texts::pick($byLang, $lang, $default);
-        $name = $picked !== null ? (string) $picked['name'] : '';
-
-        $hasVariants = (int) $product['has_variants'] === 1;
-        $variant = null;
-        $valueMap = [];
-        if ($variantId > 0) {
-            $variant = $db->row('SELECT * FROM {variants} WHERE id = ? AND product_id = ?', [$variantId, $productId]);
-            if ($variant !== null) {
-                foreach ($db->select('SELECT attribute_id, value_id FROM {variant_values} WHERE variant_id = ?', [$variantId]) as $row) {
-                    $valueMap[(int) $row['attribute_id']] = (int) $row['value_id'];
-                }
+    /**
+     * Varias a la vez con las consultas de una sola: para quien recorre el catálogo (los feeds), que con una por variante
+     * hacía cinco consultas o más por cada una.
+     *
+     * @param array<int,array{0:int,1:int}> $pairs [producto, variante]
+     *
+     * @return array<string,array<string,mixed>|null> «producto:variante» => lo mismo que get()
+     */
+    public function many(array $pairs, string $lang): array
+    {
+        $out = [];
+        $productIds = [];
+        $variantIds = [];
+        foreach ($pairs as $pair) {
+            $out[(int) $pair[0] . ':' . (int) $pair[1]] = null;
+            $productIds[(int) $pair[0]] = (int) $pair[0];
+            if ((int) $pair[1] > 0) {
+                $variantIds[(int) $pair[1]] = (int) $pair[1];
             }
         }
+        $products = [];
+        foreach ($this->rows('SELECT * FROM {products} WHERE id IN (%s)', $productIds) as $row) {
+            $products[(int) $row['id']] = $row;
+        }
+        if ($products === []) {
+            return $out;
+        }
+        $found = array_keys($products);
+        $names = [];
+        foreach ($this->rows('SELECT product_id, lang, name FROM {product_i18n} WHERE product_id IN (%s)', $found) as $row) {
+            $names[(int) $row['product_id']][(string) $row['lang']] = ['name' => (string) $row['name']];
+        }
+        $variants = [];
+        foreach ($this->rows('SELECT * FROM {variants} WHERE id IN (%s)', $variantIds) as $row) {
+            $variants[(int) $row['id']] = $row;
+        }
+        $categories = [];
+        foreach ($this->rows('SELECT product_id, category_id FROM {product_categories} WHERE product_id IN (%s) ORDER BY product_id, is_main DESC, position, category_id', $found) as $row) {
+            $categories[(int) $row['product_id']][] = (int) $row['category_id'];
+        }
+
+        $wanted = [];
+        foreach ($out as $key => $nothing) {
+            [$productId, $variantId] = array_map('intval', explode(':', $key));
+            if (!isset($products[$productId])) {
+                continue;
+            }
+            $variant = isset($variants[$variantId]) && (int) $variants[$variantId]['product_id'] === $productId ? $variants[$variantId] : null;
+            $wanted[$key] = [$productId, $variantId, $variant];
+        }
+        $values = [];
+        $matched = [];
+        foreach ($wanted as [, , $variant]) {
+            if ($variant !== null) {
+                $matched[(int) $variant['id']] = (int) $variant['id'];
+            }
+        }
+        foreach ($this->rows('SELECT variant_id, attribute_id, value_id FROM {variant_values} WHERE variant_id IN (%s)', $matched) as $row) {
+            $values[(int) $row['variant_id']][(int) $row['attribute_id']] = (int) $row['value_id'];
+        }
+        $images = $this->images($products, $wanted);
+
+        $default = $this->app->defaultLang();
+        $this->app->slugs()->preload('product', $found, $lang);
+        if ($lang !== $default) {
+            $this->app->slugs()->preload('product', $found, $default);
+        }
+        $now = $this->app->clock()->sql();
+        foreach ($wanted as $key => [$productId, $variantId, $variant]) {
+            $picked = Texts::pick($names[$productId] ?? [], $lang, $default);
+            $name = $picked !== null ? (string) $picked['name'] : '';
+            $out[$key] = $this->offer(
+                $products[$productId], $variantId, $variant, $variant !== null ? ($values[$variantId] ?? []) : [], $name,
+                $categories[$productId] ?? [], $images[$key] !== null ? Images::shape($images[$key], $name) : null, $lang, $now
+            );
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param int[] $ids
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function rows(string $sql, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $db = $this->app->db();
+        $params = [];
+        $marks = $db->in(array_values($ids), $params);
+
+        return $db->select(sprintf($sql, $marks), $params);
+    }
+
+    /**
+     * @param array<string,mixed>      $product
+     * @param array<string,mixed>|null $variant  la fila de la variante pedida, solo si es de este producto
+     * @param array<int,int>           $valueMap
+     * @param int[]                    $categoryIds
+     * @param array<string,mixed>|null $image
+     *
+     * @return array<string,mixed>
+     */
+    private function offer(array $product, int $variantId, ?array $variant, array $valueMap, string $name, array $categoryIds, ?array $image, string $lang, string $now): array
+    {
+        $productId = (int) $product['id'];
+        $i18n = $this->app->i18n();
+        $hasVariants = (int) $product['has_variants'] === 1;
 
         // Por qué no se puede comprar, en orden de importancia.
         $reason = '';
@@ -103,21 +190,11 @@ final class Purchasables
             }
         }
 
-        $categoryIds = [];
-        foreach ($db->select('SELECT category_id FROM {product_categories} WHERE product_id = ? ORDER BY is_main DESC, position, category_id', [$productId]) as $row) {
-            $categoryIds[] = (int) $row['category_id'];
-        }
-
         $kind = (string) $product['kind'];
         $usable = $variant !== null && $hasVariants;
         $sku = $usable && isset($variant['sku']) && $variant['sku'] !== null && $variant['sku'] !== ''
             ? (string) $variant['sku'] : (isset($product['sku']) && $product['sku'] !== null ? (string) $product['sku'] : '');
         $weight = $usable && isset($variant['weight']) && $variant['weight'] !== null ? (int) $variant['weight'] : (int) $product['weight'];
-
-        $this->app->slugs()->preload('product', [$productId], $lang);
-        if ($lang !== $default) {
-            $this->app->slugs()->preload('product', [$productId], $default);
-        }
 
         return [
             'product_id' => $productId,
@@ -135,7 +212,7 @@ final class Purchasables
             'backorders' => $backorders,
             'min_qty' => (int) $product['min_qty'],
             'max_qty' => (int) $product['max_qty'],
-            'image' => $this->image($product, $variant, $name),
+            'image' => $image,
             'url' => $this->app->url()->entity('product', $productId, $lang),
             'category_ids' => $categoryIds,
             'on_sale' => $eff['compare'] !== null,
@@ -155,40 +232,46 @@ final class Purchasables
     }
 
     /**
-     * La imagen de la variante, o la principal del producto, o la primera de su galería.
+     * La imagen de cada pedido: la de la variante, o la principal del producto, o la primera de su galería.
      *
-     * @param array<string,mixed>      $product
-     * @param array<string,mixed>|null $variant
+     * @param array<int,array<string,mixed>>                          $products
+     * @param array<string,array{0:int,1:int,2:array<string,mixed>|null}> $wanted
      *
-     * @return array<string,mixed>|null
+     * @return array<string,array<string,mixed>|null>
      */
-    private function image(array $product, ?array $variant, string $name): ?array
+    private function images(array $products, array $wanted): array
     {
+        $out = array_fill_keys(array_keys($wanted), null);
         if (!$this->app->has('media')) {
-            return null;
+            return $out;
+        }
+        $first = [];
+        foreach ($this->rows('SELECT product_id, media_id FROM {product_media} WHERE product_id IN (%s) ORDER BY product_id, position, media_id', array_keys($products)) as $row) {
+            $first += [(int) $row['product_id'] => (int) $row['media_id']];
         }
         $candidates = [];
-        if ($variant !== null && isset($variant['media_id']) && $variant['media_id'] !== null) {
-            $candidates[] = (int) $variant['media_id'];
-        }
-        if (isset($product['main_media_id']) && $product['main_media_id'] !== null) {
-            $candidates[] = (int) $product['main_media_id'];
-        }
-        $first = $this->app->db()->value('SELECT media_id FROM {product_media} WHERE product_id = ? ORDER BY position, media_id', [(int) $product['id']]);
-        if ($first !== null) {
-            $candidates[] = (int) $first;
+        $all = [];
+        foreach ($wanted as $key => [$productId, , $variant]) {
+            $ids = [(int) ($variant['media_id'] ?? 0), (int) ($products[$productId]['main_media_id'] ?? 0), $first[$productId] ?? 0];
+            $candidates[$key] = array_filter($ids, static function (int $id): bool {
+                return $id > 0;
+            });
+            $all = array_merge($all, $candidates[$key]);
         }
         $media = $this->app->service('media');
-        foreach ($candidates as $mediaId) {
-            if ($mediaId <= 0 || !is_callable([$media, 'image'])) {
-                continue;
-            }
-            $image = $media->image($mediaId);
-            if (is_array($image)) {
-                return Images::shape($image, $name);
+        if (!is_callable([$media, 'images'])) {
+            return $out;
+        }
+        $loaded = $media->images($all);
+        foreach ($candidates as $key => $ids) {
+            foreach ($ids as $id) {
+                if (isset($loaded[$id])) {
+                    $out[$key] = $loaded[$id];
+                    break;
+                }
             }
         }
 
-        return null;
+        return $out;
     }
 }

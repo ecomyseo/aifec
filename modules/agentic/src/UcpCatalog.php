@@ -131,9 +131,12 @@ final class UcpCatalog
         $variants = [];
         $prices = [];
         $source = !empty($p['variants']) && is_array($p['variants']) ? $p['variants'] : [['id' => 0, 'label' => $p['name']]];
+        $offers = $catalog->purchasables(array_map(static function (array $v) use ($id): array {
+            return [$id, (int) $v['id']];
+        }, $source));
         foreach ($source as $v) {
             $variantId = (int) $v['id'];
-            $buyable = $catalog->purchasable($id, $variantId);
+            $buyable = $offers[$id . ':' . $variantId] ?? null;
             if ($buyable === null) {
                 continue;
             }

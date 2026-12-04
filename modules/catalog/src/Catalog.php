@@ -256,6 +256,18 @@ final class Catalog
     }
 
     /**
+     * purchasable() de varios a la vez, con las consultas de uno: para quien recorre el catálogo (los feeds).
+     *
+     * @param array<int,array{0:int,1:int}> $pairs [producto, variante]
+     *
+     * @return array<string,array<string,mixed>|null> «producto:variante» => lo mismo que purchasable()
+     */
+    public function purchasables(array $pairs, ?string $lang = null): array
+    {
+        return $this->purchasablesService()->many($pairs, $this->lang($lang));
+    }
+
+    /**
      * Suma o resta existencias; false si no hay bastantes (ver Stock::adjust()).
      */
     public function adjustStock(int $productId, int $variantId, int $delta, string $reason, ?string $reference = null): bool

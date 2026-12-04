@@ -1764,10 +1764,12 @@ final class ShopTools
         $catalog = $this->app->service('catalog');
         $list = $catalog->listing(['price_min' => $gap, 'sort' => 'price_asc', 'in_stock' => true, 'per_page' => 8, 'facets' => false]);
         $ids = [];
+        $pairs = [];
         foreach ($list['items'] as $card) {
-            $id = (int) $card['id'];
-            if (in_array($id, $exclude, true) || !empty($card['has_variants'])) { continue; }
-            $item = $catalog->purchasable($id, 0, $this->app->lang());
+            if (!in_array((int) $card['id'], $exclude, true) && empty($card['has_variants'])) { $pairs[] = [(int) $card['id'], 0]; }
+        }
+        foreach ($catalog->purchasables($pairs, $this->app->lang()) as $item) {
+            $id = (int) ($item['product_id'] ?? 0);
             if (!$item || empty($item['available']) || !empty($item['variant_id']) || (int) $item['min_qty'] > 1 || (int) $item['unit_price'] < $gap) { continue; }
             $future = $package;
             $future['qty']++;

@@ -76,7 +76,15 @@ final class GoogleFeed
             do {
                 $listing = $catalog->listing(['sort' => 'newest', 'page' => $page, 'per_page' => 96, 'facets' => false]);
                 $ids = array_map('intval', array_column($listing['items'], 'id'));
-                foreach ($catalog->products($ids) as $product) {
+                $products = $catalog->products($ids);
+                $pairs = [];
+                foreach ($products as $product) {
+                    foreach (!empty($product['variants']) ? $product['variants'] : [['id' => 0]] as $variant) {
+                        $pairs[] = [(int) $product['id'], (int) $variant['id']];
+                    }
+                }
+                $offers = $catalog->purchasables($pairs);
+                foreach ($products as $product) {
                     $images = $semantic->images($product, 11);
                     if (!$images || empty($product['availability']['show_price'])) {
                         continue;
@@ -85,7 +93,7 @@ final class GoogleFeed
                     $variantImages = array_column($product['images'], 'url', 'id');
                     foreach ($variants as $variant) {
                         $id = (int) $variant['id'];
-                        $offer = $catalog->purchasable((int) $product['id'], $id);
+                        $offer = $offers[(int) $product['id'] . ':' . $id] ?? null;
                         if ($offer === null) {
                             continue;
                         }
