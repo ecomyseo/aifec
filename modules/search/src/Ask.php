@@ -119,6 +119,10 @@ final class Ask
         $plan = $this->understand->run($query, $lang, $this->hasRatings());
         $plan['lang'] = $lang;
         $plan['ai'] = false;
+        // Una referencia escrita entera se busca tal cual: su marca no es un filtro ni sus cifras una medida.
+        if ($this->search->isReference($query, $lang)) {
+            return $this->literal($plan);
+        }
         if ($allowAi && $plan['words'] >= 5 && $plan['text'] !== '') {
             $plan = $this->withAi($plan, $live);
         }
@@ -457,6 +461,16 @@ final class Ask
     public function run(array $plan, array $visitor = [], bool $allowAi = true, bool $live = true): array
     {
         $result = $this->execute($plan, $visitor);
+        // Lo interpretado no encuentra nada (o solo olvidando palabras), pero hay fichas que dicen todo lo escrito en su nombre,
+        // marca, categoría o atributos: mandan las palabras («camiseta running nike» no está en la categoría «Camisetas»).
+        if ((!$result['found'] || $result['dropped'] !== '') && $this->saidLiterally($plan)) {
+            $literal = $this->literal($plan);
+            $again = $this->execute($literal, $visitor, false);
+            if ($again['found']) {
+                $plan = $literal;
+                $result = $again;
+            }
+        }
         if (!$result['found'] && $allowAi && !$plan['ai'] && $plan['query'] !== '') {
             $withAi = $this->withAi($plan, $live);
             if ($withAi['ai']) {
@@ -464,7 +478,7 @@ final class Ask
                 $result = $this->execute($plan, $visitor);
             }
         }
-        if (!$result['found'] && $plan['text'] !== '' && $this->hasSubject($plan)) {
+        if (!$result['found'] && $plan['text'] !== '' && $this->canDrop($plan)) {
             // Las palabras encuentran algo, pero nada dentro de lo entendido («jamón para regalar por menos de 200 €»: «regalar»
             // solo sale en uno de 400 €). Antes de proponer quitar un filtro se prueba con los filtros solos: la categoría, el
             // color o el precio dicen más de lo que se busca que una palabra suelta.
@@ -588,7 +602,7 @@ final class Ask
                     $plan['text'] = $primary;
                     $out['text'] = $product;
                 } else {
-                    if (!$dropText || !$this->hasSubject($plan)) {
+                    if (!$dropText || !$this->canDrop($plan)) {
                         return $out;
                     }
                     $dropped = (string) $plan['text'];
@@ -622,16 +636,58 @@ final class Ask
     }
 
     /**
-     * ¿La frase entendida dice de qué se habla (una categoría, una marca, un atributo o una medida)? Solo un precio, un orden o una
-     * exclusión no bastan para listar sin el texto: saldría el catálogo entero.
+     * ¿Se puede listar sin el texto que no aparece? Si queda dicho de qué se habla (categoría, marca o medida), o si es una frase
+     * larga de la que se entendió algo. En una petición corta, un color o un material sueltos no bastan: «anillo de oro» no es
+     * cualquier cosa de color oro. Solo un precio, un orden o una exclusión tampoco: saldría el catálogo entero.
      *
      * @param array<string,mixed> $plan
      */
-    private function hasSubject(array $plan): bool
+    private function canDrop(array $plan): bool
     {
         $c = $plan['catalog'];
 
-        return $c['category_id'] !== null || $c['brand_id'] !== null || $c['filters'] !== [] || $plan['restrict']['numbers'] !== [];
+        return $c['category_id'] !== null || $c['brand_id'] !== null || $plan['restrict']['numbers'] !== []
+            || ($c['filters'] !== [] && (int) $plan['words'] >= 5);
+    }
+
+    /**
+     * ¿Hay fichas que digan todas las palabras escritas donde se dice qué es un producto? Las exclusiones y las medidas se
+     * respetan siempre: con ellas no se lee la frase al pie de la letra.
+     *
+     * @param array<string,mixed> $plan
+     */
+    private function saidLiterally(array $plan): bool
+    {
+        $c = $plan['catalog'];
+        if ($plan['restrict']['without'] !== [] || $plan['restrict']['numbers'] !== []
+            || ($c['category_id'] === null && $c['brand_id'] === null && $c['filters'] === [])) {
+            return false;
+        }
+        foreach ($plan['filters'] as $filter) {
+            if (in_array($filter['type'], ['price', 'stock', 'sale', 'sort'], true)) {
+                return false;
+            }
+        }
+        $found = $this->search->query((string) $plan['query'], ['lang' => $plan['lang'], 'limit' => 200, 'require_all_terms' => true]);
+
+        return !empty($found['confident']) && empty($found['weak']) && (int) $found['total'] > 0;
+    }
+
+    /**
+     * La frase leída al pie de la letra: todo es texto y no hay ningún filtro.
+     *
+     * @param array<string,mixed> $plan
+     *
+     * @return array<string,mixed>
+     */
+    private function literal(array $plan): array
+    {
+        $plan['text'] = (string) $plan['query'];
+        $plan['filters'] = [];
+        $plan['catalog'] = array_merge($plan['catalog'], ['filters' => [], 'category_id' => null, 'brand_id' => null, 'in_stock' => false, 'on_sale' => false, 'sort' => null, 'price_min' => null, 'price_max' => null]);
+        $plan['restrict'] = ['numbers' => [], 'without' => []];
+
+        return $plan;
     }
 
     /**
@@ -717,6 +773,9 @@ final class Ask
         } elseif ($query !== '') {
             if ($run['found']) {
                 $answer = $this->answers->count($plan, $total, $lang);
+                if (!empty($run['text']['mention'])) {
+                    $answer = $this->answers->mentioned($query, $lang) . ' ' . $answer;
+                }
                 $kind = 'exact';
             } elseif ($run['relaxed'] !== null) {
                 $answer = $this->answers->relaxed($plan, $run['relaxed'], $lang);

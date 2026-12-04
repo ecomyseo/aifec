@@ -88,6 +88,12 @@ final class Answers
         );
     }
 
+    /** El aviso que va delante cuando lo buscado solo aparece en las descripciones: nada se llama así. */
+    public function mentioned(string $query, string $lang): string
+    {
+        return $this->app->i18n()->t('We have no product that is {q}. These only mention it in their description.', ['q' => '«' . $query . '»'], $lang);
+    }
+
     /** La frase que va delante de los productos que salen por significado y no por las palabras escritas. */
     public function related(string $lang): string
     {

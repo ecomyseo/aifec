@@ -505,6 +505,8 @@ final class Search
         $rows = $this->docRows(array_keys($matched));
         $refIndex = (int) array_search('ref', Fields::ALL, true);
         $ranked = [];
+        // ¿La primera palabra (en castellano, casi siempre la cosa que se pide) está en algún campo de peso de alguna ficha?
+        $headStrong = false;
         foreach ($matched as $docId => $unused) {
             if (!isset($rows[$docId])) {
                 continue;
@@ -514,7 +516,7 @@ final class Search
             $presence = 0.0;
             $strong = false;
             $allStrong = true;
-            foreach ($plan as $alts) {
+            foreach ($plan as $gi => $alts) {
                 $best = 0.0;
                 $bestPresence = 0.0;
                 $groupStrong = false;
@@ -540,6 +542,7 @@ final class Search
                 $score += $best;
                 $presence += $bestPresence;
                 $allStrong = $allStrong && $groupStrong;
+                $headStrong = $headStrong || ($gi === 0 && $groupStrong);
             }
             $isExact = $exactTid > 0 && isset($post[$exactTid][$docId]) && $post[$exactTid][$docId][$refIndex] > 0;
             $ranked[] = [
@@ -605,6 +608,18 @@ final class Search
             }
             $confident = !$short;
         }
+        // Una sola palabra que está en un campo de peso es lo pedido, aunque ese campo puntúe poco: «chaquetas», que es el nombre de
+        // la categoría y no sale en el de ningún producto, no puede acabar en «no hemos encontrado nada».
+        if (!$confident && $type === 'product' && count($groups) === 1 && $fixes === [] && !$weak && $strongOnes !== []) {
+            $confident = true;
+        }
+        // Un producto no es lo pedido si ninguna ficha tiene todas las palabras donde se dice qué es (nombre, marca, categoría,
+        // atributos…) y la primera solo aparece de pasada en una descripción, o en ninguna: «bicicleta de montaña» traía gafas
+        // «para la bicicleta» y «teléfono móvil samsung», una riñonera que lo menciona.
+        if ($confident && !$hasExact && $type === 'product' && count($groups) >= 2 && $weak && !$headStrong
+            && !$this->looksMistyped($lang, $groups[0], $info)) {
+            $confident = false;
+        }
 
         $ids = [];
         foreach (array_slice($ranked, 0, $limit) as $item) {
@@ -614,6 +629,11 @@ final class Search
         // «terms»: cuántas palabras con significado traía la consulta. Con «relaxed» (se casó quitando una) dice cuánto de lo
         // pedido quedó sin encontrar: una de dos es la mitad.
         $result = ['ids' => $ids, 'total' => count($ranked), 'corrected' => $corrected, 'confident' => $confident, 'relaxed' => $relaxed, 'terms' => count($groups), 'weak' => $weak];
+        // «mention»: ningún producto se llama así ni es de esa marca, categoría o atributo; solo lo menciona en su descripción. Se
+        // enseña, pero avisando (una prenda que «se lava en lavadora» no es una lavadora).
+        if ($type === 'product' && $strongOnes === [] && !$hasExact) {
+            $result['mention'] = true;
+        }
         if ($explain) {
             $result['explain'] = [];
             foreach ($ranked as $item) {
@@ -886,10 +906,100 @@ final class Search
         if ($a === '' || $b === '' || strpos($a, '-') !== false || strpos($b, '-') !== false) {
             return true;
         }
-        $max = mb_strlen($a, 'UTF-8') <= 6 ? 1 : 2;
-
         // Una errata casi nunca está en la primera letra: «taza» no es «raza» ni «lampara» es «cámara» (14/11/2026, agentes de compra).
-        return $a[0] === $b[0] && Fuzzy::distance($a, $b) <= $max;
+        if ($a[0] !== $b[0]) {
+            return false;
+        }
+        $length = mb_strlen($a, 'UTF-8');
+        $distance = Fuzzy::distance($a, $b);
+        if ($distance > ($length <= 6 ? 1 : 2)) {
+            return false;
+        }
+        // Dos cambios en una palabra mediana ya hacen otra («lavadora» no es «lavado» ni «magento» es «momento»), salvo que suenen igual
+        // o que uno sea una letra doblada de más («mochilla» es «mochilas»).
+        if ($distance === 2 && $length < 9) {
+            return Fuzzy::distance(self::sound($a), self::sound($b)) <= 1
+                || Fuzzy::distance((string) preg_replace('/(.)\1+/', '$1', $a), (string) preg_replace('/(.)\1+/', '$1', $b)) <= 1;
+        }
+        // En una palabra corta, cambiar una letra por otra solo es una errata si suenan igual o están juntas en el teclado
+        // («traje» no es «trace» ni «cama» es «casa»). Una letra de más, de menos o cambiada de sitio sí lo es.
+        if ($distance === 1 && $length <= 6 && strlen($a) === strlen($b)) {
+            $differ = [];
+            for ($i = 0, $n = strlen($a); $i < $n; ++$i) {
+                if ($a[$i] !== $b[$i]) {
+                    $differ[] = $i;
+                }
+            }
+            if (count($differ) === 1) {
+                return self::slip($a[$differ[0]], $b[$differ[0]]) || self::sound($a) === self::sound($b);
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * ¿La palabra no existe en el catálogo pero está a una sola letra de una que sí («caalcetines»)? Entonces es una errata que no
+     * se llegó a corregir, no una cosa que la tienda no tiene.
+     *
+     * @param array<string,mixed>              $group
+     * @param array<string,array<string,mixed>> $info
+     */
+    private function looksMistyped(string $lang, array $group, array $info): bool
+    {
+        $stem = (string) $group['alts'][0][0];
+        if (!$group['typo'] || (isset($info[$stem]) && $info[$stem]['df'] > 0)) {
+            return false;
+        }
+        $near = $this->closest($lang, $stem);
+
+        return $near !== null && $stem[0] === ((string) $near['term'])[0] && Fuzzy::distance($stem, (string) $near['term']) <= 1;
+    }
+
+    /** Una palabra (sin tildes) reducida a cómo suena en castellano: b y v, c, s y z, ll e y, la h muda y las letras dobles. */
+    private static function sound(string $word): string
+    {
+        $word = strtr($word, ['ll' => 'y', 'qu' => 'k', 'ce' => 'se', 'ci' => 'si', 'ge' => 'je', 'gi' => 'ji']);
+        $word = strtr($word, ['v' => 'b', 'z' => 's', 'c' => 'k', 'q' => 'k', 'h' => '', 'y' => 'i']);
+
+        return (string) preg_replace('/(.)\1+/', '$1', $word);
+    }
+
+    /** ¿Es un resbalón del dedo (teclas vecinas) o la confusión de una vocal por otra? */
+    private static function slip(string $typed, string $meant): bool
+    {
+        if (strpos('aeiou', $typed) !== false && strpos('aeiou', $meant) !== false) {
+            return true;
+        }
+        $rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+        $at = static function (string $key) use ($rows): ?array {
+            foreach ($rows as $row => $keys) {
+                $column = strpos($keys, $key);
+                if ($column !== false) {
+                    return [$row, $column + $row * 0.4];
+                }
+            }
+
+            return null;
+        };
+        $a = $at($typed);
+        $b = $at($meant);
+
+        return $a !== null && $b !== null && abs($a[0] - $b[0]) <= 1 && abs($a[1] - $b[1]) <= 1.0;
+    }
+
+    /** ¿Lo escrito es, entero, una referencia del catálogo («Adidas KJ4855»)? */
+    public function isReference(string $q, string $lang): bool
+    {
+        $q = trim(Analyzer::clean($q));
+        // Una referencia es corta: una frase con un precio («sillas por menos de 200 €») ni se pregunta.
+        if ($q === '' || mb_strlen($q, 'UTF-8') > 64 || preg_match('/[0-9]{3}/', $q) !== 1 || count(preg_split('/\s+/u', $q)) > 3) {
+            return false;
+        }
+        $whole = '#' . (string) preg_replace('/\s+/', '', $this->analyzer($lang)->fold($q));
+        $found = $this->terms($lang, [$whole]);
+
+        return isset($found[$whole]) && $found[$whole]['df'] > 0;
     }
 
     public function spellingChoices(string $word, string $lang): array
