@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 use Aifec\Kernel\App;
+use Aifec\Kernel\Response;
 use Aifec\Modules\Webmcp\Webmcp;
 
 /*
@@ -21,14 +22,16 @@ return static function (App $app): void {
         return new Webmcp($application);
     });
 
-    // Cada petición empieza sin nombres de herramienta escritos (en una misma página no pueden repetirse, y la siguiente es otra).
-    $app->hooks()->filter('request.start', static function ($early) use ($app) {
-        /** @var Webmcp $webmcp */
-        $webmcp = $app->service('webmcp');
-        $webmcp->reset();
+    // En una misma página no pueden repetirse los nombres de herramienta: se numeran sobre el HTML terminado.
+    $app->hooks()->filter('response', static function ($response) use ($app) {
+        if ($response instanceof Response && strpos($response->contentType(), 'text/html') === 0) {
+            /** @var Webmcp $webmcp */
+            $webmcp = $app->service('webmcp');
+            $response->body = $webmcp->uniqueNames($response->body);
+        }
 
-        return $early;
-    }, 1);
+        return $response;
+    }, 90);
 
     // Las plantillas piden la marca del formulario y la de cada campo con los huecos «webmcp.form» y «webmcp.param».
     $app->hooks()->slot('webmcp.form', static function (string $form = '', array $vars = []) use ($app): string {

@@ -44,18 +44,9 @@ final class Webmcp
     /** @var App */
     private $app;
 
-    /** @var array<string,int> los nombres de herramienta ya escritos en esta petición (no pueden repetirse en una página) */
-    private $used = [];
-
     public function __construct(App $app)
     {
         $this->app = $app;
-    }
-
-    /** Empieza una petición nueva: los nombres de herramienta ya escritos son los de la página anterior, no los de esta. */
-    public function reset(): void
-    {
-        $this->used = [];
     }
 
     /** ¿Está encendido? Con el ajuste apagado no hay guion, ni marcas, ni dirección. */
@@ -260,18 +251,36 @@ final class Webmcp
             return '';
         }
         $name = $form . (isset($vars['n']) ? '_' . (int) $vars['n'] : '');
-        // Un nombre no puede repetirse en una página (dos buscadores, el panel móvil y la cabecera): el segundo lleva «_2», el tercero «_3».
-        if (isset($this->used[$name])) {
-            $base = $name;
-            $count = 2;
-            while (isset($this->used[$base . '_' . $count])) {
-                ++$count;
-            }
-            $name = $base . '_' . $count;
-        }
-        $this->used[$name] = 1;
 
         return ' toolname="' . e($name) . '" tooldescription="' . e($info['description']) . '"';
+    }
+
+    /**
+     * En una página no puede repetirse un nombre de herramienta (dos buscadores, un producto en dos bloques): el segundo
+     * lleva «_2», el tercero «_3». Se numera sobre el HTML ya montado y en su orden: un bloque que sale de la caché trae
+     * el nombre escrito dentro, así que numerar al dibujar dependería de qué se dibujó en cada petición.
+     */
+    public function uniqueNames(string $html): string
+    {
+        if (strpos($html, ' toolname="') === false) {
+            return $html;
+        }
+        $used = [];
+        $out = preg_replace_callback('/ toolname="([a-z0-9_]+)(?=" tooldescription=")/', static function (array $match) use (&$used): string {
+            $name = $match[1];
+            if (isset($used[$name])) {
+                $count = 2;
+                while (isset($used[$match[1] . '_' . $count])) {
+                    ++$count;
+                }
+                $name = $match[1] . '_' . $count;
+            }
+            $used[$name] = 1;
+
+            return ' toolname="' . $name;
+        }, $html);
+
+        return $out === null ? $html : $out;
     }
 
     /**

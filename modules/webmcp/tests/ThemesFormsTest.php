@@ -157,12 +157,13 @@ test('si un mismo nombre se pide dos veces en una página, el segundo lleva «_2
     $app = webmcpApp();
     /** @var Webmcp $webmcp */
     $webmcp = $app->service('webmcp');
-    $webmcp->reset();
-    contains('toolname="search_products"', $webmcp->formAttributes('search_products'));
-    contains('toolname="search_products_2"', $webmcp->formAttributes('search_products'));
-    contains('toolname="search_products_3"', $webmcp->formAttributes('search_products'));
-    $webmcp->reset();
-    contains('toolname="search_products"', $webmcp->formAttributes('search_products'), 'tras reset() vuelve a empezar');
+    $one = $webmcp->formAttributes('search_products');
+    contains('toolname="search_products"', $one);
+    same($one, $webmcp->formAttributes('search_products'), 'el nombre no depende de cuántas veces se haya dibujado antes');
+    $page = $webmcp->uniqueNames('<form' . $one . '></form><form' . $one . '></form><form' . $one . '></form>');
+    preg_match_all('/ toolname="([^"]*)"/', $page, $names);
+    same(['search_products', 'search_products_2', 'search_products_3'], $names[1]);
+    same($page, $webmcp->uniqueNames($page), 'numerar dos veces no cambia nada');
     // La tarjeta de un listado dice de qué producto es.
     contains('«Silla roja»', $webmcp->formAttributes('add_to_cart', ['n' => 7, 'name' => 'Silla roja']));
 });
