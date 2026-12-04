@@ -1,7 +1,8 @@
 <?php
 /**
- * AIFEC — cabecera de gmartos: franja de aviso, logotipo, menú, «Mi cuenta», carrito con contador y el botón oscuro de
- * contacto; en móvil, logotipo, carrito y menú. Solo pinta los accesos cuya ruta existe.
+ * AIFEC — cabecera de gmartos: franja de aviso, logotipo, menú, «Mi cuenta», la lupa del buscador (en ordenador; en móvil
+ * está en la barra de abajo), carrito con contador y el botón oscuro de contacto; en móvil, logotipo, carrito y menú.
+ * Solo pinta los accesos cuya ruta existe.
  *
  * @author    Ecom Experts <ecomyseo@gmail.com>
  * @copyright 2026 Ecom Experts
@@ -48,6 +49,11 @@ $gm_path = app()->request()->path;
             <?php endif; ?>
             <?php if (base_theme_can('account')) : ?>
                 <a class="gm-account af-hide-sm" href="<?= e(base_theme_link('account')) ?>" data-af-account><?= e(t('My account')) ?></a>
+            <?php endif; ?>
+            <?php if (base_theme_can('search')) : ?>
+                <a class="af-icon-btn af-hide-sm" href="<?= e(base_theme_link('search')) ?>" data-af-drawer-open="af-search" aria-controls="af-search" aria-label="<?= e(t('Search')) ?>">
+                    <?= gmartos_svg('search', 25) ?>
+                </a>
             <?php endif; ?>
             <?php if (base_theme_can('cart')) : ?>
                 <a class="af-icon-btn" href="<?= e(base_theme_link('cart')) ?>" data-af-drawer-open="af-cart" aria-controls="af-cart" aria-label="<?= e(t('Cart')) ?>">

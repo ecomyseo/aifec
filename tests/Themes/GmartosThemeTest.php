@@ -385,6 +385,19 @@ test('la cabecera: franja de aviso, logotipo del tema, menú limpio, cuenta, car
     notContains('gm-announce', (new TestClient($none))->get('/')->body, 'la franja se puede quitar');
 });
 
+test('la cabecera de ordenador lleva la lupa: enlace a /buscar sin JavaScript, que abre el mismo buscador que la barra del móvil', function (): void {
+    $app = gmApp();
+    gmShopRoutes($app);
+    $body = (new TestClient($app))->get('/')->body;
+    $header = gmSlice($body, '<header class="af-header gm-header">', '</header>');
+    check(
+        preg_match('#<a class="af-icon-btn af-hide-sm" href="/buscar" data-af-drawer-open="af-search" aria-controls="af-search" aria-label="Buscar">\s*<svg class="gm-ico"[^>]*aria-hidden="true"[^>]*><circle#', $header) === 1,
+        'la lupa es un enlace con nombre accesible y su icono'
+    );
+    check(strpos($header, 'href="/buscar"') < strpos($header, 'href="/carrito"'), 'la lupa va antes del carrito');
+    contains('id="af-search"', $body, 'el panel que abre existe');
+});
+
 test('la portada: titular con su raya, diagrama, buscador con atajos, tarjetas de portada, servicios y presentación, y un solo h1', function (): void {
     $app = gmApp([], ['catalog', 'media', 'orders']);
     gmSeed($app);
