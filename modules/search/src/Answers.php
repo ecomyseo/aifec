@@ -88,7 +88,6 @@ final class Answers
         );
     }
 
-    /** El aviso que va delante cuando lo buscado solo aparece en las descripciones: nada se llama así. */
     /** El aviso que toca poner delante de lo que se enseña, o nada. @param array<string,mixed> $text */
     public function warning(?array $text, string $query, string $lang): string
     {
@@ -99,6 +98,7 @@ final class Answers
         return empty($text['partial']) ? '' : $this->app->i18n()->t('Nothing we sell has all of “{q}” in its name or features. This is the closest.', ['q' => $query], $lang);
     }
 
+    /** El aviso que va delante cuando lo buscado solo aparece en las descripciones: nada se llama así. */
     public function mentioned(string $query, string $lang): string
     {
         return $this->app->i18n()->t('We have no product that is {q}. These only mention it in their description.', ['q' => '«' . $query . '»'], $lang);
