@@ -41,8 +41,11 @@ function notSoldShop(): array
 
 test('una frase cuya cosa principal solo sale de pasada no se da por encontrada', function (): void {
     [$app] = notSoldShop();
-    $found = searchService($app)->query('bicicleta de montaña', ['lang' => 'es']);
+    $found = searchService($app)->query('bicicleta gafas sol ocean plegable', ['lang' => 'es']);
     same(false, $found['confident']);
+    // Con todas las palabras en la descripción se enseña, pero avisando.
+    $found = searchService($app)->query('bicicleta de montaña', ['lang' => 'es']);
+    same(true, !empty($found['mention']));
 });
 
 test('lo que solo se menciona en una descripción se enseña avisando', function (): void {

@@ -616,9 +616,12 @@ final class Search
         // Un producto no es lo pedido si ninguna ficha tiene todas las palabras donde se dice qué es (nombre, marca, categoría,
         // atributos…) y la primera solo aparece de pasada en una descripción, o en ninguna: «bicicleta de montaña» traía gafas
         // «para la bicicleta» y «teléfono móvil samsung», una riñonera que lo menciona.
+        // Si faltaba además alguna palabra, no se da por encontrado; si la ficha las dice todas, se enseña avisando.
+        $byMention = false;
         if ($confident && !$hasExact && $type === 'product' && count($groups) >= 2 && $weak && !$headStrong
             && !$this->looksMistyped($lang, $groups[0], $info)) {
-            $confident = false;
+            $confident = !$relaxed;
+            $byMention = !$relaxed;
         }
 
         $ids = [];
@@ -629,9 +632,9 @@ final class Search
         // «terms»: cuántas palabras con significado traía la consulta. Con «relaxed» (se casó quitando una) dice cuánto de lo
         // pedido quedó sin encontrar: una de dos es la mitad.
         $result = ['ids' => $ids, 'total' => count($ranked), 'corrected' => $corrected, 'confident' => $confident, 'relaxed' => $relaxed, 'terms' => count($groups), 'weak' => $weak];
-        // «mention»: ningún producto se llama así ni es de esa marca, categoría o atributo; solo lo menciona en su descripción. Se
+        // «mention»: ningún producto se llama así ni es de esa marca, categoría o atributo (o la cosa pedida solo sale en su descripción). Se
         // enseña, pero avisando (una prenda que «se lava en lavadora» no es una lavadora).
-        if ($type === 'product' && $strongOnes === [] && !$hasExact) {
+        if ($type === 'product' && !$hasExact && ($strongOnes === [] || $byMention)) {
             $result['mention'] = true;
         }
         if ($explain) {
