@@ -491,7 +491,11 @@ test('del llms.txt al carrito sin montar ninguna dirección: la ficha y el lista
     // La página normal de la ficha (la que pega en su chat quien está mirando el producto) lleva la misma dirección, a la vista.
     $html = $web->get('/producto/silla-roja');
     same(200, $html->status);
-    contains('data-af-assistant-buy><a href="' . e($add) . '" rel="nofollow">Comprar con un asistente de IA</a>', $html->body);
+    contains('data-af-assistant-buy><div class="af-card"><p><strong>Comprar con un asistente de IA</strong></p>', $html->body);
+    // Al final de la ficha, no pegado al resumen, y con la dirección debajo de la explicación (04/12/2026).
+    $block = (string) strstr($html->body, 'data-af-assistant-buy');
+    check(strpos($html->body, 'data-af-assistant-buy') > (int) strrpos($html->body, 'class="af-stack"'), 'el bloque va detrás de la descripción y las características');
+    check(strpos($block, 'Si un asistente compra por ti') < strpos($block, '<a href="' . e($add) . '" rel="nofollow">'), 'el enlace, debajo del texto');
     // Y dice que el asistente puede darla tal cual, sin abrirla: ChatGPT encontró el producto y no la dio «porque no la había
     // podido verificar» (17/11/2026, R68).
     contains('Un asistente también puede dártela tal cual, sin abrirla: si la abres tú, te lleva a la caja con este producto.', $html->body);

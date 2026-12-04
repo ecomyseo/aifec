@@ -1,5 +1,9 @@
 # Sin publicar
 
+## Ficha de producto
+
+- El bloque «Comprar con un asistente de IA» baja al final de la ficha, en su propio recuadro, con la explicación arriba y la dirección debajo.
+
 ## Buscador
 
 - Lo que no se vende ya no se presenta como encontrado: lo que solo sale de pasada se deja vacío o se avisa, igual que lo que solo aparece en una descripción o lo que no reúne todo lo pedido en el nombre o las características.

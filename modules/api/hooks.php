@@ -78,7 +78,9 @@ return static function (App $app): void {
     // Y la página normal de la ficha (HTML) lleva la misma dirección, a la vista: quien pega en su chat el enlace del producto
     // que está mirando le da a su asistente esa página, no la versión en texto. Con variantes enlaza la versión en texto, que
     // trae la dirección de cada una.
-    $app->hooks()->slot('product.summary.after', static function ($product = null) use ($app): string {
+    // Va al final de la ficha, en su propio recuadro y con la dirección debajo del texto (04/12/2026): pegado al resumen le
+    // quitaba el sitio a la compra de la persona. La prioridad 90 lo deja detrás de lo que cuelguen otros módulos.
+    $app->hooks()->slot('product.bottom', static function ($product = null) use ($app): string {
         if (!is_array($product) || !Gate::enabled($app) || !BrowseController::enabled($app)) {
             return '';
         }
@@ -94,12 +96,13 @@ return static function (App $app): void {
 
         // La dirección va ESCRITA, no solo en el enlace: los lectores de las IA pasan la página a texto y muchos tiran los href
         // (16/11/2026: Claude veía «hay un enlace de compra para asistentes» y no sabía cuál; ChatGPT ni lo intentaba).
-        return '<p class="af-assistant-buy af-small af-muted" data-af-assistant-buy><a href="' . e($url) . '" rel="nofollow">' . e(t('Buy with an AI assistant')) . '</a>: '
-            . e($variants
-                ? t('if an assistant buys for you, this is the page it has to open: it has the address that puts each option in a cart.')
+        return '<section class="af-section af-assistant-buy" data-af-assistant-buy><div class="af-card">'
+            . '<p><strong>' . e(t('Buy with an AI assistant')) . '</strong></p>'
+            . '<p class="af-small af-muted">' . e($variants
+                ? t('If an assistant buys for you, this is the page it has to open: it has the address that puts each option in a cart.')
                 // Y abierta por la persona lleva a la caja con el producto: un asistente que no recorre los pasos puede darla tal cual
                 // (17/11/2026).
-                : t('if an assistant buys for you, this is the address it has to open: it puts this product in a cart and tells it how to go on. An assistant can also give it to you as it is, without opening it: if you open it yourself, it takes you to the checkout with this product.'))
-            . ' <a href="' . e($url) . '" rel="nofollow">' . e($url) . '</a></p>';
-    });
+                : t('If an assistant buys for you, this is the address it has to open: it puts this product in a cart and tells it how to go on. An assistant can also give it to you as it is, without opening it: if you open it yourself, it takes you to the checkout with this product.'))
+            . '</p><p class="af-small"><a href="' . e($url) . '" rel="nofollow">' . e($url) . '</a></p></div></section>';
+    }, 90);
 };
