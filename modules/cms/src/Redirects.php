@@ -36,10 +36,17 @@ final class Redirects
      */
     public static function handle($current, Request $request, App $app)
     {
-        // Una petición adelantada por el navegador no cuenta: recibe un «no encontrado», el navegador la descarta y la vuelve
-        // a pedir si la dirección se abre de verdad.
-        if ($current !== null || !in_array($request->method, ['GET', 'HEAD'], true) || \Aifec\Front\Speculation::requested($request)) {
+        if ($current !== null || !in_array($request->method, ['GET', 'HEAD'], true)) {
             return $current;
+        }
+        // Una petición adelantada por el navegador ni cuenta ni redirige: se contesta «ahora no», el navegador la descarta y la
+        // vuelve a pedir si la dirección se abre de verdad. Con un «no encontrado» no vale: una caché delante de PHP puede
+        // guardarlo y dárselo a quien después debía llegar a la redirección.
+        if (\Aifec\Front\Speculation::requested($request)) {
+            $later = Response::text('', 503);
+            $later->headers['Cache-Control'] = 'no-store';
+
+            return $later;
         }
         $path = self::normalize($request->path);
         if ($path === '' || strlen($path) > 191) {

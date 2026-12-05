@@ -133,8 +133,12 @@ test('una petición adelantada no suma redirecciones ni páginas no encontradas'
     $app->db()->insert('redirects', ['source' => 'viejo', 'target' => '/nuevo', 'code' => 301, 'hits' => 0, 'active' => 1, 'created_at' => $app->clock()->sql()]);
     $web = new TestClient($app);
     $ahead = ['sec-purpose' => 'prefetch'];
-    same(404, $web->get('/viejo', $ahead)->status, 'el navegador la descarta y la pide al abrirla');
-    same(404, $web->get('/no-existe', $ahead)->status);
+    // 503 y no 404: una caché delante de PHP guarda los 404 y se lo daría a quien después debía llegar a la redirección.
+    foreach (['/viejo', '/no-existe'] as $uri) {
+        $r = $web->get($uri, $ahead);
+        same(503, $r->status, $uri . ': el navegador la descarta y la pide al abrirla');
+        contains('no-store', (string) $r->headers['Cache-Control']);
+    }
     same(0, (int) $app->db()->value('SELECT hits FROM {redirects}'));
     same(0, (int) $app->db()->value('SELECT COUNT(*) FROM {not_found}'));
     same(301, $web->get('/viejo')->status);
