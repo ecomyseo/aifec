@@ -244,7 +244,8 @@ if (!function_exists('app')) {
      * con su tamaño, su texto alternativo, carga diferida y, si los trae, sus anchos alternativos.
      * Sin imagen devuelve un hueco neutro del mismo tamaño para que la página no salte.
      *
-     * @param array<string,mixed>|null $image url, alt, width, height, thumb, card, large, srcset
+     * @param array<string,mixed>|null $image url, alt, width, height, thumb, card, large, srcset y, en la primera fila de un listado,
+     *                                        eager (true, o 'high' para pedirla antes que lo demás)
      * @param string                   $size  thumb, card, large o full
      * @param array<string,mixed>      $attrs atributos extra (class, sizes, loading => 'eager' para la primera imagen…)
      */
@@ -259,7 +260,8 @@ if (!function_exists('app')) {
             'alt' => isset($image['alt']) ? (string) $image['alt'] : '',
             'width' => isset($image['width']) ? (int) $image['width'] : null,
             'height' => isset($image['height']) ? (int) $image['height'] : null,
-            'loading' => 'lazy',
+            'loading' => empty($image['eager']) ? 'lazy' : 'eager',
+            'fetchpriority' => isset($image['eager']) && $image['eager'] === 'high' ? 'high' : null,
             'decoding' => 'async',
         ];
         if (!empty($image['srcset'])) {

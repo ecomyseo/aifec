@@ -304,7 +304,7 @@ final class SearchController
             'heading' => t('Results for {q}', ['q' => $shown]),
             'description' => $app->view()->render('search::front/understood', $understood),
             'children' => [],
-            'result' => $listing,
+            'result' => ['items' => Support::firstImages($listing['items'])] + $listing,
             'facets' => $listing['facets'],
             'query' => $query,
             'base' => $base,

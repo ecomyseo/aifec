@@ -63,6 +63,18 @@ test('sin palabra: el formulario, sin indexar y sin caché de página', function
     same(0, $r->cacheTtl);
 });
 
+test('en los resultados, la primera foto se pide sin esperar y con prioridad', function (): void {
+    $app = searchApp();
+    $cat = aifecCategory($app, 'Muebles');
+    aifecProduct($app, ['name' => 'Silla Alta', 'slug' => 'silla-alta', 'categories' => [$cat], 'images' => 1, 'price' => 5000]);
+    searchService($app)->reindexNow();
+    $body = (new TestClient($app))->get('/buscar?q=silla')->body;
+    preg_match('#<img\b[^>]*af-product-card-img[^>]*>#', $body, $img);
+    check($img !== [], 'hay una tarjeta con foto');
+    contains('loading="eager"', $img[0]);
+    contains('fetchpriority="high"', $img[0]);
+});
+
 test('con palabra: lo que casa por relevancia, con la plantilla del catálogo, noindex, canónica y en caché de página', function (): void {
     $app = searchApp();
     searchShop($app);

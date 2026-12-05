@@ -137,6 +137,21 @@ test('las imágenes de las tarjetas de producto llevan el nombre del producto co
     }
 });
 
+test('las fotos de la primera fila de un listado se piden sin esperar y la primera con prioridad; las demás, diferidas', function (): void {
+    // Con las veinticuatro diferidas, el navegador no pedía ninguna hasta haber compuesto la página.
+    $app = catalogApp([], ['catalog', 'media']);
+    $cat = aifecCategory($app, 'Muebles');
+    for ($i = 1; $i <= 6; $i++) {
+        aifecProduct($app, ['name' => 'Silla ' . $i, 'slug' => 'silla-' . $i, 'categories' => [$cat], 'images' => 1, 'price' => 1000 * $i]);
+    }
+    $body = (new TestClient($app))->get('/categoria/muebles')->body;
+    preg_match_all('#<img\b[^>]*af-product-card-img[^>]*>#', $body, $imgs);
+    $loading = array_map(static function (string $img): string {
+        return (preg_match('#loading="([a-z]+)"#', $img, $m) === 1 ? $m[1] : '-') . (strpos($img, 'fetchpriority="high"') !== false ? ' alta' : '');
+    }, $imgs[0]);
+    same(['eager alta', 'eager', 'eager', 'eager', 'lazy', 'lazy'], $loading);
+});
+
 test('cada filtro por dirección: f[color][], min, max, stock y sale', function (): void {
     $app = catalogApp([], ['catalog', 'media']);
     frontListingShop($app);

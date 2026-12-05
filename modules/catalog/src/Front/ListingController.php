@@ -235,7 +235,7 @@ final class ListingController
                 ? ($app->settings()->str('catalog.category_description', 'bottom') === 'top' ? 'top' : 'bottom')
                 : '',
             'children' => is_array($ctx['children']) ? $ctx['children'] : [],
-            'result' => $result,
+            'result' => ['items' => Support::firstImages($result['items'])] + $result,
             'facets' => $facets,
             'query' => $query,
             'base' => $base,

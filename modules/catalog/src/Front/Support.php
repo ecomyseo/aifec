@@ -137,6 +137,32 @@ final class Support
         return $page > 1 ? $title . ' — ' . t('page {n}', ['n' => $page]) : $title;
     }
 
+    /** Cuántas fotos de un listado se piden sin esperar: la primera fila de la rejilla más ancha. */
+    public const FIRST_IMAGES = 4;
+
+    /**
+     * Marca las fotos de la primera fila de un listado para que image_tag no las difiera, y la que abre la lista, con prioridad.
+     * Con todas diferidas el navegador no pide ninguna hasta haber compuesto la página.
+     *
+     * @param array<int,array<string,mixed>> $items tarjetas del catálogo, en el orden en que se pintan
+     * @return array<int,array<string,mixed>>
+     */
+    public static function firstImages(array $items): array
+    {
+        $position = 0;
+        foreach ($items as $key => $item) {
+            if ($position === self::FIRST_IMAGES) {
+                break;
+            }
+            if (isset($item['image']) && is_array($item['image'])) {
+                $items[$key]['image']['eager'] = $position === 0 ? 'high' : true;
+            }
+            $position++;
+        }
+
+        return $items;
+    }
+
     /** La clase CSS de la disponibilidad (is-ok, is-low, is-out). */
     /**
      * Las etiquetas de caché de la página de una entidad del catálogo («product», «category» o «brand»). La página en HTML
