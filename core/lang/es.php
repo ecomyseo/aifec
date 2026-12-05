@@ -169,6 +169,8 @@ return [
     'Nothing to configure here' => 'Aquí no hay nada que configurar',
     'Open your authenticator app and type the six-digit code.' => 'Abre tu aplicación de códigos y escribe el de seis cifras.',
     'Page cache' => 'Caché de páginas',
+    'Preload the next page' => 'Precargar la página siguiente',
+    'When a visitor points at a link, the browser downloads that page before the click. The visit is only counted when the page is opened.' => 'Cuando un visitante señala un enlace, el navegador descarga esa página antes del clic. La visita solo se cuenta cuando la página se abre.',
     'Created with AIFEC' => 'Creado con AIFEC',
     'Free text for invoices, emails and the footer. If you fill in the fields below, it is written from them.' => 'Texto libre para facturas, correos y pie de página. Si rellenas los campos de abajo, se escribe a partir de ellos.',
     'Street and number' => 'Calle y número',

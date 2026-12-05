@@ -111,7 +111,7 @@ final class PageCache
         }
         $response = new Response($request->method === 'HEAD' ? '' : $body, 200, $headers);
         $response->headers['X-Cache'] = 'HIT';
-        if (isset($entry['n']) && $request->method === 'GET') {
+        if (isset($entry['n']) && $request->method === 'GET' && !\Aifec\Front\Speculation::requested($request)) {
             Tally::add($site, (array) $entry['n'], $clock);
         }
 

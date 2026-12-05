@@ -71,6 +71,9 @@ final class Csp
                 $csp->relax();
             }
             $csp->inline(self::ADMIN_THEME_JS);
+            if (\Aifec\Front\Speculation::enabled($app)) {
+                $csp->inline(\Aifec\Front\Speculation::rules($app));
+            }
             // Los vídeos incrustados en el contenido se ven en un marco de su servicio.
             foreach (HtmlSanitizer::EMBED_HOSTS as $host) {
                 $csp->add('frame-src', 'https://' . $host);

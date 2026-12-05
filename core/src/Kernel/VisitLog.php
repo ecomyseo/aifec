@@ -161,7 +161,8 @@ final class VisitLog
     public static function record(Site $site, Request $request, int $status, bool $cached, Clock $clock, bool $text = false): void
     {
         try {
-            if ($request->method !== 'GET' || strpos($request->path, '/admin') === 0 || strpos($request->path, '/assets/') === 0) {
+            if ($request->method !== 'GET' || strpos($request->path, '/admin') === 0 || strpos($request->path, '/assets/') === 0
+                || \Aifec\Front\Speculation::requested($request)) {
                 return;
             }
             $bot = self::bot($request->userAgent());

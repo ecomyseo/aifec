@@ -133,7 +133,7 @@ final class Page
             $html .= '<style id="af-theme-vars">' . $css . "</style>\n";
         }
 
-        return $html . $app->hooks()->render('head', $page);
+        return $html . Speculation::tag($app) . $app->hooks()->render('head', $page);
     }
 
     /**

@@ -53,6 +53,8 @@ return [
         ]],
         'coperformance' => ['label' => 'Performance', 'fields' => [
             'cache.pages' => ['type' => 'toggle', 'label' => 'Page cache', 'default' => true, 'hint' => 'Visitors without a cart or a session get a stored copy of each page.'],
+            'cache.prefetch' => ['type' => 'toggle', 'label' => 'Preload the next page', 'default' => true,
+                'hint' => 'When a visitor points at a link, the browser downloads that page before the click. The visit is only counted when the page is opened.'],
             'assets.minify_js' => ['type' => 'toggle', 'label' => 'Minify the JavaScript', 'default' => true, 'hint' => 'Publishes the scripts without comments or extra spaces. Off: the original files.'],
             'assets.minify_css' => ['type' => 'toggle', 'label' => 'Minify the CSS', 'default' => true, 'hint' => 'Writes the style sheets without comments or extra characters. Off: the original files.'],
         ]],

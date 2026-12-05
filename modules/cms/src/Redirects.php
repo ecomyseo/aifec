@@ -36,7 +36,9 @@ final class Redirects
      */
     public static function handle($current, Request $request, App $app)
     {
-        if ($current !== null || !in_array($request->method, ['GET', 'HEAD'], true)) {
+        // Una petición adelantada por el navegador no cuenta: recibe un «no encontrado», el navegador la descarta y la vuelve
+        // a pedir si la dirección se abre de verdad.
+        if ($current !== null || !in_array($request->method, ['GET', 'HEAD'], true) || \Aifec\Front\Speculation::requested($request)) {
             return $current;
         }
         $path = self::normalize($request->path);

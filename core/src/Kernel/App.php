@@ -1023,6 +1023,13 @@ final class App
         $request->lang = $this->lang;
         $this->i18n()->setLocale($this->lang);
 
+        // Lo que el navegador pide por adelantado no puede gastar nada que sea de una sola vez: ni el panel, ni un visitante
+        // con un aviso pendiente. El navegador descarta la respuesta y vuelve a pedir la página cuando de verdad se abre.
+        if (\Aifec\Front\Speculation::requested($request)
+            && ($path === '/admin' || strpos($path, '/admin/') === 0 || $request->cookie($this->cookieName('nc')) !== null)) {
+            return $this->noStore(Response::text('', 503));
+        }
+
         // Detrás de un proxy de confianza (ajuste security.trusted_proxies) la dirección de la petición pasa a ser la del
         // visitante que dice el proxy, antes de que nadie la lea (límites de intentos, registro, asistente). De serie, vacío.
         $trusted = Request::parseProxyList($this->settings()->str('security.trusted_proxies', ''));
@@ -1306,7 +1313,7 @@ final class App
                 if ($response->cacheTtl > 0) {
                     $response->headers['X-Cache'] = PageCache::store($this, $request, $response, $started) ? 'MISS' : 'BYPASS';
                 }
-                if ($response->tally !== [] && $request->method !== 'HEAD') {
+                if ($response->tally !== [] && $request->method !== 'HEAD' && !\Aifec\Front\Speculation::requested($request)) {
                     Tally::add($this->site, $response->tally, $this->clock());
                 }
             }
