@@ -1048,8 +1048,14 @@ final class Cart
     private function resolveLines(array $items, string $lang): array
     {
         $out = [];
+        // Todas de una vez: línea a línea eran cinco consultas o más por cada una.
+        $pairs = [];
         foreach ($items as $item) {
-            $p = $this->catalog()->purchasable($item['product_id'], $item['variant_id'], $lang);
+            $pairs[] = [$item['product_id'], $item['variant_id']];
+        }
+        $offers = $pairs === [] ? [] : $this->catalog()->purchasables($pairs, $lang);
+        foreach ($items as $item) {
+            $p = $offers[(int) $item['product_id'] . ':' . (int) $item['variant_id']];
             $warnings = [];
             $usable = false;
             if ($p === null) {

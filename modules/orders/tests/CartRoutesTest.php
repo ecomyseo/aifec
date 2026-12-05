@@ -194,6 +194,37 @@ test('POST destination: el país, el código postal y el transportista cambian l
     same(1, shippingCount($app, 'carts'));
 });
 
+test('GET summary.json: las líneas se buscan todas a la vez, con las mismas consultas para una que para cuatro', function (): void {
+    $app = aifecCartApp();
+    $cup = aifecProduct($app, ['name' => 'Taza', 'price' => 1210, 'tax_class_id' => 'standard', 'stock' => 10, 'weight' => 100]);
+    $plate = aifecProduct($app, ['name' => 'Plato', 'price' => 600, 'tax_class_id' => 'standard', 'stock' => 10, 'weight' => 100]);
+    $shirt = aifecProduct($app, ['name' => 'Camiseta', 'price' => 1500, 'tax_class_id' => 'standard', 'weight' => 100, 'variants' => [
+        ['stock' => 10, 'values' => ['talla' => 'm']], ['stock' => 10, 'price' => 1700, 'values' => ['talla' => 'xl']],
+    ]]);
+    $variants = array_map('intval', $app->db()->column('SELECT id FROM {variants} WHERE product_id = ? ORDER BY id', [$shirt]));
+    $web = new TestClient($app);
+    $count = static function () use ($web, $app): int {
+        $web->get('/carrito/summary.json');
+        $before = $app->db()->queries;
+        $web->get('/carrito/summary.json');
+
+        return $app->db()->queries - $before;
+    };
+    $web->postJson('/carrito/add', ['product_id' => $shirt, 'variant_id' => $variants[0], 'qty' => 1]);
+    $one = $count();
+    $web->postJson('/carrito/add', ['product_id' => $cup, 'qty' => 2]);
+    $web->postJson('/carrito/add', ['product_id' => $plate, 'qty' => 1]);
+    $web->postJson('/carrito/add', ['product_id' => $shirt, 'variant_id' => $variants[1], 'qty' => 1]);
+    $four = $count();
+    $lines = $web->json()['lines'];
+    same(['Camiseta' => [1500, 1700], 'Taza' => [1210], 'Plato' => [600]], array_reduce($lines, static function (array $by, array $line): array {
+        $by[$line['name']][] = $line['unit_price'];
+
+        return $by;
+    }, []), 'cada línea con su producto y su variante');
+    same($one, $four, 'consultas con cuatro líneas, como con una');
+});
+
 test('GET summary.json: sin cookie contesta {count: 0, lines: []} sin consultar nada ni poner cookies; con carrito, importes formateados', function (): void {
     $app = aifecCartApp();
     $p = aifecProduct($app, ['name' => 'Taza', 'price' => 1210, 'tax_class_id' => 'standard', 'stock' => 10, 'weight' => 100]);
