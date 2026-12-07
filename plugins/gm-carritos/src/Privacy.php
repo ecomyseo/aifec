@@ -55,6 +55,8 @@ final class Privacy
         $db = $app->db();
         $email = Permissions::email($email);
         $key = $email !== '' ? $email : '-';
+        // Sin cuenta (0) se borra solo por correo: nunca las filas de todos los invitados.
+        $customerId = $customerId > 0 ? $customerId : -1;
         $rows = $db->select('SELECT id, cart_id FROM {gm_carritos_cart} WHERE customer_id = ? OR email = ?', [$customerId, $key]);
         foreach ($rows as $row) {
             $db->run("UPDATE {gm_carritos_consents} SET email = '', phone = '' WHERE cart_id = ?", [(int) $row['cart_id']]);

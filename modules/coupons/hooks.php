@@ -23,4 +23,11 @@ return static function (App $app): void {
             $app->service('coupons')->release((int) $order['id']);
         }
     });
+
+    // Datos personales: el uso del cupón se queda en las cuentas, sin el correo de la persona.
+    $app->hooks()->on('customer.anonymised', static function ($customerId, $email = '') use ($app): void {
+        if ((string) $email !== '') {
+            $app->db()->run('UPDATE {coupon_uses} SET email = NULL WHERE LOWER(email) = ?', [strtolower((string) $email)]);
+        }
+    });
 };

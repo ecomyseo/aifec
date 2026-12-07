@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 return [
     'erp_webhook_paused' => [
+        'internal' => true,
         'subject' => 'Messages to the ERP are paused - {shop}',
         'view' => 'erp::emails/webhook_paused',
         'system' => true,
@@ -18,6 +19,7 @@ return [
         'sample' => ['connection' => 'ERP', 'url' => 'https://erp.example.com/hooks/aifec', 'reason' => 'It failed 5 times in a row. Last error: The server answered 500', 'panel_url' => 'https://tienda.test/admin/erp/connections/1'],
     ],
     'erp_export_file' => [
+        'internal' => true,
         'subject' => 'Export {profile} - {shop}',
         'view' => 'erp::emails/export_file',
         'system' => false,

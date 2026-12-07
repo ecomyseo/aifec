@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 return [
     'admin_reset' => [
+        'internal' => true,
         'sensitive' => true,
         'subject' => 'Choose a new password for {shop}',
         'view' => 'mail::emails/admin_reset',
@@ -26,5 +27,13 @@ return [
         'system' => true,
         'description' => 'Test message to check that email works',
         'sample' => [],
+    ],
+    'optout_shop' => [
+        'internal' => true,
+        'subject' => 'Unsubscribe request: {email}',
+        'view' => 'mail::emails/optout_shop',
+        'system' => false,
+        'description' => 'Notice to the shop when someone unsubscribes from advertising',
+        'sample' => ['email' => 'ana@example.com', 'date' => '2026-01-15 10:30:00'],
     ],
 ];

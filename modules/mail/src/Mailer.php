@@ -112,6 +112,12 @@ final class Mailer
                 'system' => !empty($def['system']),
                 // Lleva una credencial (enlace de un solo uso, código, clave): tras enviarse no se guarda su contenido en el registro.
                 'sensitive' => !empty($def['sensitive']),
+                // Publicidad: no sale hacia quien se ha dado de baja y lleva la cabecera List-Unsubscribe.
+                'marketing' => !empty($def['marketing']),
+                // Va a la propia tienda: sin enlace de baja en el pie.
+                'internal' => !empty($def['internal']),
+                // La plantilla ya pinta su enlace de baja.
+                'own_unsubscribe' => !empty($def['own_unsubscribe']),
                 'description' => isset($def['description']) ? (string) $def['description'] : '',
                 'sample' => isset($def['sample']) && is_array($def['sample']) ? $def['sample'] : [],
                 // Texto de serie de la entrada y de la despedida, en inglés y con {variables}, si la plantilla los declara.
@@ -135,10 +141,11 @@ final class Mailer
      *
      * @param array<string,mixed>       $data
      * @param array<string,string>|null $texts subject, greeting y farewell; null = los guardados
+     * @param string                    $recipient destinatario, para su enlace de baja; vacío (vista previa) = enlace sin él
      *
      * @return array{subject:string,html:string,text:string}
      */
-    public function render(string $template, array $data, string $locale, ?array $texts = null): array
+    public function render(string $template, array $data, string $locale, ?array $texts = null, string $recipient = ''): array
     {
         $def = $this->template($template);
         $locale = $this->cleanLocale($locale);
@@ -163,8 +170,9 @@ final class Mailer
             $body = $this->withTexts($view->render((string) $def['view'], $viewData), $texts, $def, $vars, $locale);
             $legalName = $settings->str('store.legal_name');
             $address = $settings->str('store.address');
+            $unsubscribeUrl = !empty($def['internal']) || !empty($def['own_unsubscribe']) ? '' : OptOut::url($this->app, $recipient, $locale);
             $html = $view->render('mail::emails/layout', $viewData + [
-                'content' => $body, 'subject' => $subject, 'legalName' => $legalName, 'address' => $address,
+                'content' => $body, 'subject' => $subject, 'legalName' => $legalName, 'address' => $address, 'unsubscribeUrl' => $unsubscribeUrl,
             ]);
 
             $textView = (string) $def['view'] . '_text';
@@ -183,6 +191,9 @@ final class Mailer
             $footer = trim($legalName . "\n" . $address);
             if ($footer !== '') {
                 $text .= "\n\n-- \n" . $footer;
+            }
+            if ($unsubscribeUrl !== '') {
+                $text .= "\n\n" . $i18n->t('Unsubscribe from advertising emails', [], $locale) . ': ' . $unsubscribeUrl;
             }
         } finally {
             $i18n->setLocale($previous);
@@ -204,7 +215,8 @@ final class Mailer
      * @param array<string,mixed> $data
      * @param array<string,mixed> $options
      *
-     * Con la aplicación en modo silencioso (App::silence(), lo usan las migraciones) no hace nada y devuelve 0.
+     * Con la aplicación en modo silencioso (App::silence(), lo usan las migraciones) no hace nada y devuelve 0. También
+     * devuelve 0, sin guardar nada, la publicidad dirigida a quien se ha dado de baja.
      *
      * @throws \InvalidArgumentException plantilla desconocida o dirección inválida (no se guarda nada)
      */
@@ -219,6 +231,9 @@ final class Mailer
         if (filter_var($toEmail, FILTER_VALIDATE_EMAIL) === false) {
             throw new \InvalidArgumentException('Invalid recipient address');
         }
+        if ($def['marketing'] && OptOut::has($this->app, $toEmail)) {
+            return 0;
+        }
         $replyTo = isset($options['reply_to']) && is_string($options['reply_to']) ? trim($options['reply_to']) : '';
         if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL) === false) {
             throw new \InvalidArgumentException('Invalid reply-to address');
@@ -226,7 +241,7 @@ final class Mailer
         $attachments = $this->cleanAttachments(isset($options['attachments']) && is_array($options['attachments']) ? $options['attachments'] : []);
         $locale = $this->cleanLocale(isset($options['locale']) && is_string($options['locale']) ? $options['locale'] : $this->app->defaultLang());
 
-        $rendered = $this->render($template, $data, $locale, isset($options['texts']) && is_array($options['texts']) ? $options['texts'] : null);
+        $rendered = $this->render($template, $data, $locale, isset($options['texts']) && is_array($options['texts']) ? $options['texts'] : null, $toEmail);
 
         $approved = !empty($options['approved']);
         $reason = $this->blockReason((bool) $def['system'], $approved, $template);
@@ -417,6 +432,9 @@ final class Mailer
             $id = $this->queue($template, $toEmail, $def['sample'], ['locale' => $locale, 'approved' => true, 'texts' => $texts]);
         } catch (\InvalidArgumentException $e) {
             return t('That email address is not valid');
+        }
+        if ($id === 0 && $def['marketing'] && OptOut::has($this->app, $toEmail)) {
+            return t('That address has unsubscribed from advertising emails');
         }
 
         return $this->deliverTest($id);
@@ -676,6 +694,8 @@ final class Mailer
     public function reasonText(string $code): string
     {
         switch ($code) {
+            case 'unsubscribed':
+                return t('Not sent: that address has unsubscribed from advertising emails');
             case 'hold':
                 return t('Email is on hold: nothing is being sent');
             case 'expired':
@@ -740,6 +760,12 @@ final class Mailer
         $envelope = $this->envelope($row);
         $templates = $this->templates();
         $system = isset($templates[(string) $row['template']]) && !empty($templates[(string) $row['template']]['system']);
+        // La baja pudo llegar con el mensaje ya en cola, o alguien lo libera o reenvía después: no sale.
+        if (!empty($templates[(string) $row['template']]['marketing']) && OptOut::has($this->app, (string) $row['to_email'])) {
+            $db->run("UPDATE {mail_messages} SET status = 'failed', error = ? WHERE id = ? AND status = 'pending'", ['unsubscribed', $id]);
+
+            return 'skipped';
+        }
         if ($this->blockReason($system, $envelope['approved'], (string) $row['template']) !== null) {
             return 'skipped';
         }
@@ -916,6 +942,11 @@ final class Mailer
         }
         if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL) !== false) {
             $message->replyTo($replyTo);
+        }
+        $templates = $this->templates();
+        if (!empty($templates[(string) $row['template']]['marketing'])) {
+            $url = OptOut::url($this->app, (string) $row['to_email'], isset($row['locale']) ? (string) $row['locale'] : null, '/baja/un-clic');
+            $message->header('List-Unsubscribe', '<' . $url . '>')->header('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
         }
         foreach ($envelope['attachments'] as $file) {
             $content = is_array($file) && isset($file['content']) ? base64_decode((string) $file['content'], true) : false;

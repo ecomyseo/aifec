@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Gm\Carritos;
 
 use Aifec\Kernel\App;
+use Aifec\Modules\Mail\OptOut;
 use Aifec\Modules\Orders\Checkout\BuyerCode;
 
 final class Permissions
@@ -29,12 +30,18 @@ final class Permissions
         return $phone === '' ? '' : BuyerCode::phone($app, $phone);
     }
 
+    /** Vale tanto la baja de los recordatorios como la baja general de publicidad de la tienda. */
     public static function unsubscribed(App $app, string $kind, string $value): bool
     {
         if ($value === '') {
             return false;
         }
 
+        return self::listed($app, $kind, $value) || ($kind === 'email' && $app->has('mailer') && OptOut::has($app, $value));
+    }
+
+    private static function listed(App $app, string $kind, string $value): bool
+    {
         return $app->db()->value('SELECT id FROM {gm_carritos_unsub} WHERE kind = ? AND value = ?', [$kind, $value]) !== null;
     }
 
@@ -45,13 +52,13 @@ final class Permissions
         $phone = self::phone($app, $phone);
         $now = $app->clock()->sql();
         foreach (['email' => $email, 'phone' => $phone] as $kind => $value) {
-            if ($value === '' || self::unsubscribed($app, $kind, $value)) {
+            if ($value === '' || self::listed($app, $kind, $value)) {
                 continue;
             }
             try {
                 $app->db()->insert('gm_carritos_unsub', ['kind' => $kind, 'value' => $value, 'source' => $source, 'created_at' => $now]);
             } catch (\Throwable $e) {
-                if (!self::unsubscribed($app, $kind, $value)) {
+                if (!self::listed($app, $kind, $value)) {
                     throw $e;
                 }
             }
@@ -67,6 +74,10 @@ final class Permissions
                 "UPDATE {gm_carritos_winback} SET status = 'skipped', reason = 'unsubscribed', updated_at = ? WHERE email = ? AND status = 'pending'",
                 [$now, $email]
             );
+            // Quien no quiere recordatorios tampoco quiere el resto de la publicidad. Repetirlo no hace nada.
+            if ($app->has('mailer')) {
+                OptOut::add($app, $email, 'carts');
+            }
         }
     }
 

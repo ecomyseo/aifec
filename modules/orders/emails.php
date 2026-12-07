@@ -58,6 +58,7 @@ return [
         'sample' => OrderMails::sample(),
     ],
     'admin_new_order' => [
+        'internal' => true,
         'subject' => 'New order {number} - {shop}',
         'view' => 'orders::emails/admin_new_order',
         'system' => false,

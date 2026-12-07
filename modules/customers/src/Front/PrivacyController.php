@@ -17,7 +17,7 @@ use Aifec\Kernel\Response;
 
 /**
  * Privacidad: descargar los datos propios (JSON) y eliminar la cuenta. Eliminar pide la contraseña y escribir la palabra
- * de confirmación; borra los datos personales con Customers::anonymise() (los pedidos se conservan sin nombre) y cierra
+ * de confirmación; borra los datos personales con Customers::eraseAccount() (los pedidos se conservan sin nombre) y cierra
  * la sesión.
  */
 final class PrivacyController
@@ -94,7 +94,7 @@ final class PrivacyController
             }
         }
         if ($messages === []) {
-            $a->customers()->anonymise((int) $me['id']);
+            $a->customers()->eraseAccount((int) $me['id']);
 
             return $a->goTo($a->link('account.login') . '?done=deleted');
         }

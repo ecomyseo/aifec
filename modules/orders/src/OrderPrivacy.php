@@ -5,7 +5,8 @@
  *
  * Se borra lo que la ley permite borrar y se conserva lo que obliga a guardar: los datos de facturación y de entrega de
  * un pedido que llegó a cobrarse (hay factura) se quedan; todo lo demás —carritos, correo de contacto, notas, dirección
- * de red, origen de la visita— se quita, y un pedido que nunca se cobró se queda sin ningún dato de la persona.
+ * de red, origen de la visita— se quita, y un pedido que nunca se cobró se queda sin ningún dato de la persona. Los que
+ * se están sirviendo sin cobrar todavía (contra reembolso, transferencia) conservan sus direcciones: hay que entregarlos.
  *
  * @author    Ecom Experts <ecomyseo@gmail.com>
  * @copyright 2026 Ecom Experts
@@ -22,6 +23,9 @@ final class OrderPrivacy
 {
     /** Dominio reservado que no existe ni existirá: un correo así no llega a nadie. */
     private const NOBODY = '@anonymous.invalid';
+
+    /** Estados en los que la tienda todavía tiene que servir el pedido. */
+    private const OPEN = ['on_hold', 'processing', 'shipped'];
 
     /**
      * Acción «customer.anonymised» (id del cliente y el correo que tenía).
@@ -48,11 +52,11 @@ final class OrderPrivacy
             $paramsCart
         );
 
-        foreach ($db->select('SELECT id, paid_total, paid_at FROM {orders} WHERE ' . $whoOrder, $paramsOrder) as $order) {
+        foreach ($db->select('SELECT id, status, paid_total, paid_at FROM {orders} WHERE ' . $whoOrder, $paramsOrder) as $order) {
             $id = (int) $order['id'];
             $changes = ['email' => 'deleted-' . $id . self::NOBODY, 'customer_note' => null, 'ip' => null, 'attribution' => null];
-            if ((int) $order['paid_total'] === 0 && $order['paid_at'] === null) {
-                // Nunca se cobró: no hay factura que conservar.
+            if (!self::mustKeep($order)) {
+                // Nunca se cobró ni hay que entregarlo: no hay nada que conservar.
                 $changes['billing'] = null;
                 $changes['shipping'] = null;
                 ++$out['orders_emptied'];
@@ -63,6 +67,35 @@ final class OrderPrivacy
         }
 
         return $out;
+    }
+
+    /**
+     * Filtro «customer.erasure.kept»: qué pedidos conservan los datos de la persona, para contárselo a la tienda.
+     *
+     * @param array<int,array{number:string,open:bool}> $kept
+     *
+     * @return array<int,array{number:string,open:bool}>
+     */
+    public static function kept(App $app, array $kept, int $customerId, string $email): array
+    {
+        if ($customerId < 1 && $email === '') {
+            return $kept;
+        }
+        list($who, $params) = self::who($customerId, $email);
+        foreach ($app->db()->select('SELECT number, status, paid_total, paid_at FROM {orders} WHERE ' . $who . ' ORDER BY id', $params) as $order) {
+            if (self::mustKeep($order)) {
+                $kept[] = ['number' => (string) $order['number'], 'open' => in_array((string) $order['status'], self::OPEN, true)];
+            }
+        }
+
+        return $kept;
+    }
+
+    /** @param array<string,mixed> $order */
+    private static function mustKeep(array $order): bool
+    {
+        return (int) $order['paid_total'] !== 0 || $order['paid_at'] !== null
+            || in_array((string) $order['status'], self::OPEN, true) || (string) $order['status'] === 'completed';
     }
 
     /**

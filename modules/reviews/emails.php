@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 return [
     'review_request' => [
+        'marketing' => true,
         'subject' => 'How was your order? Tell us what you think - {shop}',
         'view' => 'reviews::emails/review_request',
         'system' => false,

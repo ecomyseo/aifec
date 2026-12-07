@@ -13,6 +13,7 @@
  * @var string $locale    idioma del destinatario
  * @var string $legalName razón social
  * @var string $address   dirección postal
+ * @var string $unsubscribeUrl enlace de baja de la publicidad; vacío en los avisos a la tienda
  */
 
 declare(strict_types=1);
@@ -43,6 +44,9 @@ declare(strict_types=1);
 <?php endif; ?>
 <?php if ($legalName === '' && $address === '') : ?>
 <?= e($shop) ?>
+<?php endif; ?>
+<?php if (!empty($unsubscribeUrl)) : ?>
+<br><br><a href="<?= e($unsubscribeUrl) ?>" style="color:#6b7280;text-decoration:underline;"><?= e(t('Unsubscribe from advertising emails')) ?></a>
 <?php endif; ?>
 </td></tr>
 </table>

@@ -353,7 +353,7 @@ test('cada conjunto pinta su barra de pestañas bajo el título, con la primera 
         'Impuestos: [Ajustes]|Clases|Tipos',
         'Ventas: [Ajustes]|Estados de pedido|Facturas|Devoluciones',
         'Suscripciones: [Suscripciones]|Planes mensuales|Ajustes',
-        'Correo: [Ajustes]|Plantillas|Registro de envíos',
+        'Correo: [Ajustes]|Plantillas|Registro de envíos|Bajas',
         'Equipo: [Personas]|Papeles',
         'API y ERP: [Claves de la API]|Conexiones|Exportaciones|Importaciones|Pasadas|Ajustes',
         'Seguridad: [Auditoría]|Passkeys|Ajustes',
@@ -395,7 +395,7 @@ test('la pestaña de la pantalla en la que se está va marcada, y su entrada del
         '/admin/r/subscription_plans' => 'Suscripciones: Suscripciones|[Planes mensuales]|Ajustes',
         '/admin/settings/subscriptions' => 'Suscripciones: Suscripciones|Planes mensuales|[Ajustes]',
         '/admin/settings/invoices' => 'Ventas: Ajustes|Estados de pedido|[Facturas]|Devoluciones',
-        '/admin/r/mail' => 'Correo: Ajustes|Plantillas|[Registro de envíos]',
+        '/admin/r/mail' => 'Correo: Ajustes|Plantillas|[Registro de envíos]|Bajas',
         '/admin/cms/not-found' => 'Redirecciones: Redirecciones|[Sin resultado]',
     ];
     foreach ($cases as $path => $bar) {
@@ -494,7 +494,7 @@ test('con el módulo de impuestos apagado no salen ni su entrada ni sus pestaña
     $rest[0] = 'Ajustes: General · Impuestos · Correo · Equipo · Todos los ajustes';
     same($rest, array_slice(menuTabsLines(menuTabsNav($on)), 1), 'encendido, la misma lista con «Impuestos» en su sitio');
     $mail = $web->get('/admin/settings/mail')->body;
-    same('Correo: [Ajustes]|Plantillas|Registro de envíos', menuTabsBarText($mail), 'las barras de los demás no cambian');
+    same('Correo: [Ajustes]|Plantillas|Registro de envíos|Bajas', menuTabsBarText($mail), 'las barras de los demás no cambian');
     foreach (['/admin/settings/tax', '/admin/r/tax_classes', '/admin/r/tax_rates'] as $path) {
         notContains($path, $off);
         notContains($path, $mail);

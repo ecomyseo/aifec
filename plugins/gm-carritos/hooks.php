@@ -12,6 +12,7 @@ declare(strict_types=1);
 use Aifec\Kernel\App;
 use Gm\Carritos\Checkout;
 use Gm\Carritos\Config;
+use Gm\Carritos\Permissions;
 use Gm\Carritos\Privacy;
 use Gm\Carritos\Sequence;
 use Gm\Carritos\Winback;
@@ -42,6 +43,11 @@ return static function (App $app): void {
         if ($module === 'gm-carritos') {
             Config::gate($app);
         }
+    });
+
+    // La baja general de publicidad de la tienda corta también los recordatorios.
+    $hooks->on('mail.optout', static function ($email) use ($app): void {
+        Permissions::unsubscribe($app, (string) $email, '', 'mail');
     });
 
     // Los derechos de la persona: su copia de datos y su anonimización.

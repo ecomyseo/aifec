@@ -74,6 +74,9 @@ return static function (App $app): void {
     $app->hooks()->on('customer.anonymised', static function (int $customerId, string $email) use ($app): void {
         OrderPrivacy::forget($app, $customerId, $email);
     });
+    $app->hooks()->filter('customer.erasure.kept', static function ($kept, int $customerId, string $email) use ($app) {
+        return is_array($kept) ? OrderPrivacy::kept($app, $kept, $customerId, $email) : $kept;
+    });
     $app->hooks()->filter('customer.export', static function ($data, int $customerId) use ($app) {
         return is_array($data) ? OrderPrivacy::export($app, $data, $customerId) : $data;
     });

@@ -16,6 +16,7 @@ use Aifec\Modules\Cms\AiApply;
 use Aifec\Modules\Cms\BlocksEditor;
 use Aifec\Modules\Cms\Cms;
 use Aifec\Modules\Cms\Front\FormState;
+use Aifec\Modules\Cms\FormPrivacy;
 use Aifec\Modules\Cms\Front\HomeSection;
 use Aifec\Modules\Cms\Front\PageController;
 use Aifec\Modules\Cms\Redirects;
@@ -126,6 +127,11 @@ return static function (App $app): void {
         }
 
         return $items;
+    });
+
+    // Datos personales: los mensajes que esa persona dejó en los formularios se borran con ella.
+    $app->hooks()->on('customer.anonymised', static function ($customerId, $email = '') use ($app): void {
+        FormPrivacy::forget($app, (string) $email);
     });
 
     // La biblioteca de medios pregunta dónde se usa una imagen: aquí, como imagen destacada de una entrada.

@@ -59,6 +59,13 @@ return static function (App $app): void {
         ]);
     });
 
+    // Datos personales: quien pide que se le olvide deja de estar en la lista de «avísame».
+    $hooks->on('customer.anonymised', static function ($customerId, $email = '') use ($app): void {
+        if ((string) $email !== '') {
+            $app->db()->run('DELETE FROM {gm_soon_requests} WHERE LOWER(email) = ?', [strtolower((string) $email)]);
+        }
+    });
+
     // El panel: su pestaña en la ficha del producto y su guardado.
     $hooks->filter('admin.definitions', [ProductFields::class, 'definitions']);
     $hooks->on('admin.resource.saved', static function ($resource, $id, $values = []) use ($app): void {

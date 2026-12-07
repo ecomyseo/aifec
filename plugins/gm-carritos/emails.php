@@ -30,6 +30,8 @@ $sample = [
 
 return [
     Mails::TEMPLATE => [
+        'marketing' => true,
+        'own_unsubscribe' => true,
         'subject' => '{subject}',
         'view' => 'gm-carritos::emails/recovery',
         'system' => false,
@@ -38,6 +40,8 @@ return [
         'sample' => $sample,
     ],
     Mails::WINBACK => [
+        'marketing' => true,
+        'own_unsubscribe' => true,
         'subject' => '{subject}',
         'view' => 'gm-carritos::emails/recovery',
         'system' => false,

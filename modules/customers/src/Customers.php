@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Aifec\Modules\Customers;
 
 use Aifec\Kernel\App;
+use Aifec\Modules\Mail\OptOut;
 use Aifec\Security\Passwords;
 use Aifec\Security\Random;
 
@@ -41,6 +42,8 @@ final class Customers
     public const MAGIC_SECONDS = 900;
     public const VERIFY_SECONDS = 604800;
     public const MAIL_BURST = 3;
+    /** Lo que vale el enlace para confirmar el borrado de los datos. */
+    public const ERASE_SECONDS = 86400;
     public const MAIL_WINDOW = 600;
 
     private const CONSENT_KINDS = ['terms', 'privacy', 'marketing', 'withdrawal_waiver'];
@@ -722,13 +725,120 @@ final class Customers
             $db->delete('sessions', ['guard' => 'customer', 'user_id' => $customerId]);
             // La prueba de cada consentimiento se queda, pero sin el correo ni la dirección IP de la persona.
             $db->run('UPDATE {consents} SET email = ?, ip = NULL WHERE customer_id = ? OR (customer_id IS NULL AND email = ?)', [$marker, $customerId, $old]);
-            $db->run("DELETE FROM {tokens} WHERE kind IN ('customer_reset', 'customer_magic', 'customer_verify', 'customer_exists') AND subject = ?", [$old]);
+            $db->run("DELETE FROM {tokens} WHERE kind IN ('customer_reset', 'customer_magic', 'customer_verify', 'customer_exists', 'data_deletion') AND subject = ?", [$old]);
             $db->run("DELETE FROM {login_attempts} WHERE guard = 'customer' AND identifier = ?", [$old]);
         });
         if ($app->auth()->customerId() === $customerId) {
             $app->session('customer')->logout();
         }
         $app->hooks()->fire('customer.anonymised', $customerId, $old);
+    }
+
+    // ------------------------------------------------------------------ borrado a petición de la persona
+
+    /** Manda el enlace de un solo uso para confirmar el borrado. Vale haya o no datos: quien pide no se entera de nada. */
+    public function requestErasure(string $email): void
+    {
+        $email = Rules::email($email);
+        if ($email === '' || !$this->app->has('mailer')) {
+            return;
+        }
+        $token = $this->issueToken('data_deletion', $email, 0, self::ERASE_SECONDS);
+        $this->quietMail('data_deletion_confirm', $email, [
+            'url' => $this->app->url()->abs('/borrar-mis-datos/' . $token),
+            'hours' => (int) (self::ERASE_SECONDS / 3600),
+        ]);
+    }
+
+    /** La dirección de un enlace de borrado que aún vale, o null. */
+    public function erasureEmail(string $token): ?string
+    {
+        $row = $this->findToken('data_deletion', $token);
+
+        return $row === null ? null : (string) $row['subject'];
+    }
+
+    /** Gasta el enlace y borra los datos de esa dirección, tenga cuenta o comprara como invitado. */
+    public function eraseByToken(string $token): bool
+    {
+        $row = $this->findToken('data_deletion', $token);
+        if ($row === null || !$this->consumeToken((int) $row['id'])) {
+            return false;
+        }
+        $email = (string) $row['subject'];
+        $customer = $this->rawByEmail($email);
+        if ($customer !== null) {
+            $this->eraseAccount((int) $customer['id']);
+
+            return true;
+        }
+        $kept = $this->keptOrders(0, $email);
+        $this->app->db()->transaction(static function ($db) use ($email): void {
+            $db->run('UPDATE {consents} SET email = ?, ip = NULL WHERE email = ?', ['anonymised-0@anonymised.invalid', $email]);
+            $db->run("DELETE FROM {tokens} WHERE kind IN ('customer_reset', 'customer_magic', 'customer_verify', 'customer_exists', 'data_deletion') AND subject = ?", [$email]);
+            $db->run("DELETE FROM {login_attempts} WHERE guard = 'customer' AND identifier = ?", [$email]);
+        });
+        $this->app->hooks()->fire('customer.anonymised', 0, $email);
+        $this->tellShopErased($email, $kept);
+
+        return true;
+    }
+
+    /** El borrado que pide la propia persona (desde su cuenta o con el enlace): anonimiza y avisa a la tienda. */
+    public function eraseAccount(int $customerId): void
+    {
+        $row = $this->raw($customerId);
+        if ($row === null) {
+            return;
+        }
+        $email = (string) $row['email'];
+        $kept = $this->keptOrders($customerId, $email);
+        $this->anonymise($customerId);
+        $this->tellShopErased($email, $kept);
+    }
+
+    /**
+     * Lo que se va a conservar; se pregunta ANTES de borrar, que después ya no se sabe de quién era.
+     *
+     * @return array<int,array{number:string,open:bool}>
+     */
+    private function keptOrders(int $customerId, string $email): array
+    {
+        $kept = $this->app->hooks()->apply('customer.erasure.kept', [], $customerId, $email);
+
+        return is_array($kept) ? $kept : [];
+    }
+
+    /** @param array<int,array{number:string,open:bool}> $kept */
+    private function tellShopErased(string $email, array $kept): void
+    {
+        $owner = Rules::email($this->app->settings()->str('store.email'));
+        if ($owner === '' || !$this->app->has('mailer')) {
+            return;
+        }
+        $orders = [];
+        $open = [];
+        foreach ($kept as $order) {
+            $orders[] = (string) $order['number'];
+            if (!empty($order['open'])) {
+                $open[] = (string) $order['number'];
+            }
+        }
+        $this->quietMail('deletion_shop', $owner, ['email' => $email, 'date' => $this->app->clock()->sql(), 'orders' => $orders, 'open' => $open]);
+    }
+
+    /**
+     * Un fallo del correo nunca tumba el borrado.
+     *
+     * @param array<string,mixed> $data
+     */
+    private function quietMail(string $template, string $to, array $data): void
+    {
+        try {
+            $this->app->service('mailer')->queue($template, $to, $data, ['now' => true, 'related' => 'erasure']);
+        } catch (\Throwable $e) {
+            $this->app->log()->exception($e, 'mail');
+        }
     }
 
     // ------------------------------------------------------------------ piezas
@@ -898,6 +1008,10 @@ final class Customers
             'ip' => substr($this->app->request()->ip, 0, 45),
             'created_at' => $this->app->clock()->sql(),
         ]);
+        // Marcar la casilla de publicidad es pedirla otra vez: la baja anterior deja de contar.
+        if ($kind === 'marketing' && $granted && $email !== '' && $this->app->has('mailer')) {
+            OptOut::remove($this->app, $email);
+        }
     }
 
     // ------------------------------------------------------------------ fichas de un solo uso

@@ -13,6 +13,7 @@ declare(strict_types=1);
 // siempre guardado y visible en el panel, con o sin aviso.
 return [
     'form_entry' => [
+        'internal' => true,
         'subject' => 'New message in the form {form} of {shop}',
         'view' => 'cms::emails/form_entry',
         'system' => false,

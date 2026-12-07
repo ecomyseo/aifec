@@ -50,4 +50,21 @@ return [
         'description' => 'Notice to the owner of an account when someone tries to register with the same email',
         'sample' => ['name' => 'Ana', 'login_url' => 'https://example.com/mi-cuenta', 'reset_url' => 'https://example.com/mi-cuenta/recuperar'],
     ],
+    'data_deletion_confirm' => [
+        'sensitive' => true,
+        'subject' => 'Confirm that we delete your data - {shop}',
+        'view' => 'customers::emails/data_deletion_confirm',
+        'system' => true,
+        'description' => 'One-use link to confirm that the personal data must be deleted',
+        'sample' => ['url' => 'https://example.com/borrar-mis-datos/abc', 'hours' => 24],
+    ],
+    'deletion_shop' => [
+        'internal' => true,
+        'sensitive' => true,
+        'subject' => 'Data deleted: {email}',
+        'view' => 'customers::emails/deletion_shop',
+        'system' => false,
+        'description' => 'Notice to the shop when someone deletes their data',
+        'sample' => ['email' => 'ana@example.com', 'date' => '2026-01-15 10:30:00', 'orders' => ['A-1001'], 'open' => []],
+    ],
 ];

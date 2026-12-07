@@ -23,6 +23,7 @@ return [
         'sample' => ReturnMails::sample(),
     ],
     'return_requested_shop' => [
+        'internal' => true,
         'subject' => 'New return request {number} for order {order_number} - {shop}',
         'view' => 'returns::emails/return_requested_shop',
         'system' => false,

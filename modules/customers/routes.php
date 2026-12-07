@@ -15,6 +15,7 @@ use Aifec\Modules\Customers\CustomersController;
 use Aifec\Modules\Customers\Front\AccountController;
 use Aifec\Modules\Customers\Front\AddressesController;
 use Aifec\Modules\Customers\Front\AuthController;
+use Aifec\Modules\Customers\Front\ErasureController;
 use Aifec\Modules\Customers\Front\OrdersController;
 use Aifec\Modules\Customers\Front\PrivacyController;
 use Aifec\Modules\Customers\Front\ProfileController;
@@ -39,6 +40,12 @@ return static function (Router $r, App $app): void {
         $r->post('/salir', [AuthController::class, 'logout'])->name('account.logout');
         // Quién ha entrado, para la cabecera: sin caché y solo el nombre de pila.
         $r->get('/estado.json', [AccountController::class, 'status'])->name('account.status');
+    });
+
+    // Borrar mis datos, sin haber entrado (también quien compró como invitado): se confirma con un enlace del correo.
+    $r->group(['prefix' => '/borrar-mis-datos', 'middleware' => ['csrf']], static function (Router $r): void {
+        $r->add(['GET', 'POST'], '', [ErasureController::class, 'ask'])->name('account.erase');
+        $r->add(['GET', 'POST'], '/{token}', [ErasureController::class, 'confirm'])->name('account.erase.confirm');
     });
 
     // Lo que pide haber entrado: sin sesión, a la pantalla de entrada (y de vuelta a la página pedida).
