@@ -4,8 +4,13 @@
  * categoría. Sin JavaScript, o sin categoría vista, el enlace sigue yendo a la portada. Sin cadenas visibles.
  * Autor: Ecom Experts · 2026 · Ver LICENSE.md
  */
-(function (window, document) {
+(function boot(window, document) {
   'use strict';
+
+  // Preparada por adelantado (prerender), lo que escribiera en sessionStorage se perdería: espera a que se abra.
+  if (document.prerendering) {
+    return document.addEventListener('prerenderingchange', boot.bind(0, window, document));
+  }
 
   var KEY = 'af-last-category';
   var store = null;

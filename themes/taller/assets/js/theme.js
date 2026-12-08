@@ -93,6 +93,12 @@
 
   loadAmount();
   document.addEventListener('aifec:cart', loadAmount);
+  document.addEventListener('prerenderingchange', loadAmount);
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      loadAmount();
+    }
+  });
 
   // ------------------------------------------------------------------ IVA incluido y sin IVA al cambiar de variante
 

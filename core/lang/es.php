@@ -171,6 +171,8 @@ return [
     'Page cache' => 'Caché de páginas',
     'Preload the next page' => 'Precargar la página siguiente',
     'When a visitor points at a link, the browser downloads that page before the click. The visit is only counted when the page is opened.' => 'Cuando un visitante señala un enlace, el navegador descarga esa página antes del clic. La visita solo se cuenta cuando la página se abre.',
+    'Paint the next page before the click' => 'Pintar la página siguiente antes del clic',
+    'The browser also builds the page it downloads, so it appears at once. Needs the preload above.' => 'El navegador además monta la página que descarga, así que aparece al momento. Necesita la precarga de arriba.',
     'Created with AIFEC' => 'Creado con AIFEC',
     'Free text for invoices, emails and the footer. If you fill in the fields below, it is written from them.' => 'Texto libre para facturas, correos y pie de página. Si rellenas los campos de abajo, se escribe a partir de ellos.',
     'Street and number' => 'Calle y número',

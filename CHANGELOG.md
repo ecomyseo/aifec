@@ -1,5 +1,6 @@
 # Sin publicar
 
+- **Página siguiente pintada antes del clic** (prerender): al señalar un enlace el navegador la descarga y la monta, y al pulsar aparece al momento. El consentimiento, la medición y «seguir comprando» esperan a que se abra. Al volver con «atrás» se ponen al día el carrito, la cuenta y el aviso de cookies. Se apaga en Ajustes › Rendimiento.
 - **Baja de correos publicitarios** (`/baja`): enlace en el pie de los correos y cabecera de baja con un clic en los de publicidad. Deja de enviar ofertas, recordatorios de carrito y peticiones de opinión; los de pedidos y cuenta siguen llegando. La tienda recibe un aviso y las bajas se ven en Correo › Bajas.
 - **Borrar mis datos** (`/borrar-mis-datos`): también para quien compró como invitado, con enlace de confirmación. Se conserva lo que obliga la ley (pedidos cobrados y facturas) y la tienda recibe un aviso.
 - Al borrar una cuenta, un pedido aún por entregar y sin cobrar (contra reembolso, transferencia) conserva sus direcciones; además se limpian cupones usados, «avísame» y mensajes de formularios.

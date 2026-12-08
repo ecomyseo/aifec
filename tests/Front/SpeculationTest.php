@@ -49,9 +49,23 @@ test('las páginas de la tienda llevan las reglas de precarga y su huella en la 
     check($js !== null, 'lleva la etiqueta');
     $rules = json_decode((string) $js, true);
     same('moderate', $rules['prefetch'][0]['eagerness'], 'solo al señalar un enlace');
-    check(!isset($rules['prerender']), 'se descarga, no se pinta: nada se ejecuta antes de abrirla');
+    same($rules['prefetch'], $rules['prerender'], 'se pinta por adelantado lo mismo que se descarga, nada más');
     contains(Csp::hash((string) $js), (string) $r->headers['Content-Security-Policy']);
     same(null, specTag(adminClient($app)->get('/admin')), 'el panel no precarga');
+});
+
+test('el pintado por adelantado se apaga solo y la descarga sigue', function (): void {
+    $app = cmsApp(['cms'], ['cache.prerender' => false]);
+    $rules = json_decode(Speculation::rules($app), true);
+    same(['prefetch'], array_keys($rules));
+});
+
+test('los guiones que cuentan o guardan algo esperan a que la página preparada se abra', function (): void {
+    $root = dirname(__DIR__, 2);
+    foreach (['modules/consent/assets/consent.js', 'modules/datalayer/assets/datalayer.js', 'modules/catalog/assets/continue.js',
+        'themes/base/assets/js/theme.js'] as $file) {
+        contains('prerenderingchange', (string) file_get_contents($root . '/' . $file), $file);
+    }
 });
 
 test('el ajuste sale en Rendimiento, en castellano y encendido', function (): void {

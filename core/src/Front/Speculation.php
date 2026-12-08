@@ -2,8 +2,9 @@
 /**
  * AIFEC — la precarga de la página siguiente (Speculation Rules).
  *
- * Cuando el visitante señala un enlace de la tienda, el navegador descarga esa página antes del clic. Solo se descarga:
- * no se pinta ni se ejecuta nada, así que la medición del navegador no cuenta nada hasta que la página se abre de verdad.
+ * Cuando el visitante señala un enlace de la tienda, el navegador descarga esa página antes del clic y, con «prerender»,
+ * además la deja pintada: al pulsar aparece al momento. Los guiones que cuentan algo (consentimiento, medición, «seguir
+ * comprando») esperan al evento «prerenderingchange», que llega cuando la página se abre de verdad.
  * En el servidor, una petición adelantada no apunta visitas, búsquedas, redirecciones ni páginas no encontradas.
  *
  * Quedan fuera las direcciones con parámetros, los ficheros y las que son de cada visitante o hacen algo al abrirse
@@ -49,6 +50,11 @@ final class Speculation
         return $app->settings()->bool('cache.prefetch', true);
     }
 
+    public static function prerender(App $app): bool
+    {
+        return $app->settings()->bool('cache.prerender', true);
+    }
+
     /** ¿La pide el navegador por adelantado, sin que nadie haya abierto todavía la página? */
     public static function requested(Request $request): bool
     {
@@ -73,7 +79,7 @@ final class Speculation
         }, array_values(array_unique($words)));
         $private = $lead . '/:page(' . implode('|', $words) . ')';
 
-        $rules = ['prefetch' => [[
+        $rule = [
             'source' => 'document',
             'where' => ['and' => [
                 ['href_matches' => $base . '/*'],
@@ -81,7 +87,9 @@ final class Speculation
                 ['not' => ['selector_matches' => self::LINKS]],
             ]],
             'eagerness' => 'moderate',
-        ]]];
+        ];
+        // La descarga se pide aparte: es lo que queda cuando el navegador no pinta por adelantado (poca memoria, ahorro de datos).
+        $rules = self::prerender($app) ? ['prerender' => [$rule], 'prefetch' => [$rule]] : ['prefetch' => [$rule]];
 
         return (string) json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
     }

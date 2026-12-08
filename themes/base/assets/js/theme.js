@@ -738,11 +738,17 @@
   }
 
   // Al volver con «atrás» la página puede salir de la caché del navegador con el contador viejo.
+  // Al volver con «atrás», o al abrir una página pintada por adelantado (prerender), se actualiza.
+  function refresh() {
+    loadCart(false);
+    loadAccount();
+  }
   window.addEventListener('pageshow', function (event) {
     if (event.persisted) {
-      loadCart(false);
+      refresh();
     }
   });
+  document.addEventListener('prerenderingchange', refresh);
 
   window.Aifec = Aifec;
 })(window, document);

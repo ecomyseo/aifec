@@ -130,5 +130,6 @@
   });
 
   window.addEventListener('pageshow', paint);
+  document.addEventListener('prerenderingchange', paint);
   paint();
 })();

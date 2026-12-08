@@ -55,6 +55,8 @@ return [
             'cache.pages' => ['type' => 'toggle', 'label' => 'Page cache', 'default' => true, 'hint' => 'Visitors without a cart or a session get a stored copy of each page.'],
             'cache.prefetch' => ['type' => 'toggle', 'label' => 'Preload the next page', 'default' => true,
                 'hint' => 'When a visitor points at a link, the browser downloads that page before the click. The visit is only counted when the page is opened.'],
+            'cache.prerender' => ['type' => 'toggle', 'label' => 'Paint the next page before the click', 'default' => true,
+                'hint' => 'The browser also builds the page it downloads, so it appears at once. Needs the preload above.'],
             'assets.minify_js' => ['type' => 'toggle', 'label' => 'Minify the JavaScript', 'default' => true, 'hint' => 'Publishes the scripts without comments or extra spaces. Off: the original files.'],
             'assets.minify_css' => ['type' => 'toggle', 'label' => 'Minify the CSS', 'default' => true, 'hint' => 'Writes the style sheets without comments or extra characters. Off: the original files.'],
         ]],
