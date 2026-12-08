@@ -124,3 +124,6 @@ Free software under the [GNU AGPL v3 with additional terms](LICENSE.md): you can
 Ecom Experts — ecomyseo@gmail.com · https://aifec.dev/
 
 If you work on agentic commerce, MCP or a store platform and want to talk about this, write to us: we are happy to give a 20-minute demo.
+
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/ecomyseo-aifec-j8qe4f?v=4fcf9644da9e556c09ebafc7e7b98d3b)](https://m8ven.ai/mcp/ecomyseo-aifec-j8qe4f?s=readme)
