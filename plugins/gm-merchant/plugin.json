@@ -1,0 +1,19 @@
+{
+    "name": "GM Google Merchant Center",
+    "version": "1.0.0",
+    "description": "Links the categories of the shop with the Google product taxonomy, on its own with the AI of the shop or by hand, and completes the Google Merchant Center feed with category, colour, size, gender and age group",
+    "namespace": "Gm\\Merchant",
+    "essential": false,
+    "default": false,
+    "requires": {
+        "php": ">=7.4",
+        "aifec": ">=1.0.0",
+        "modules": ["catalog", "semantic", "jobs"]
+    },
+    "contract": {
+        "hosts": [],
+        "personal_data": [],
+        "tables": ["gm_merchant_categories"],
+        "capabilities": []
+    }
+}
