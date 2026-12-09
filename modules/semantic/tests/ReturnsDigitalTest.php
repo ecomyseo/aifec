@@ -56,7 +56,7 @@ test('un producto físico conserva su método y sus gastos, y también lleva el 
     $shop = returnsShop();
     $policy = returnsPolicyOf($shop['app'], 'silla');
     same('https://schema.org/ReturnByMail', $policy['returnMethod'] ?? '');
-    same('https://schema.org/ReturnShippingFees', $policy['returnFees'] ?? '');
+    same('https://schema.org/OriginalShippingFees', $policy['returnFees'] ?? '');
     same('https://tienda.test/envios-y-devoluciones', $policy['merchantReturnLink'] ?? '');
 });
 

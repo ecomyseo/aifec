@@ -239,3 +239,70 @@ test('el servicio jsonld() de un producto devuelve la lista de objetos y la pasa
     same(['Product', 'FAQPage', 'Thing'], array_column($objects, '@type'));
     same(['product'], $seen);
 });
+
+test('con zonas por provincia, la oferta lleva el envío usando el código postal de la tienda (y el de Madrid si no hay)', function (): void {
+    $app = semanticApp(['semantic', 'catalog', 'media', 'shipping']);
+    foreach ($app->db()->select('SELECT id FROM {shipping_zones}') as $zone) {
+        $app->db()->update('shipping_zones', ['active' => 0], ['id' => (int) $zone['id']]);
+    }
+    $madrid = shippingAddZone($app, 'Madrid', [['country' => 'ES', 'region' => '28']]);
+    $gipuzkoa = shippingAddZone($app, 'Gipuzkoa', [['country' => 'ES', 'region' => '20']]);
+    $carrier = shippingAddCarrier($app, 'seur', ['min_days' => 1, 'max_days' => 2]);
+    shippingAddRate($app, $carrier, $madrid, 'weight', 0, 0, 599);
+    shippingAddRate($app, $carrier, $gipuzkoa, 'weight', 0, 0, 750);
+    semanticProduct($app, ['weight' => 800]);
+    $web = new TestClient($app);
+
+    $offer = semanticFind(semanticLd($web->get('/producto/silla')->body), 'Product')['offers'];
+    check(isset($offer['shippingDetails']), 'sin código postal de la tienda, sale el envío a la península (Madrid)');
+    same('5.99', $offer['shippingDetails']['shippingRate']['value']);
+
+    $app->settings()->set('tax.base_postcode', '20570');
+    $app->invalidate(['catalog']);
+    $offer = semanticFind(semanticLd($web->get('/producto/silla')->body), 'Product')['offers'];
+    same('7.50', $offer['shippingDetails']['shippingRate']['value'], 'con el código postal de la tienda, el de su provincia');
+});
+
+test('cada variante lleva imagen y descripción (las del producto si no tiene propias) y los identificadores sin espacios', function (): void {
+    $app = semanticApp();
+    semanticProduct($app, ['sku' => 'Ecoon ECO 28', 'description' => '<p>Parca larga de invierno.</p>', 'variants' => [
+        ['sku' => 'Ecoon ECO 28 XS', 'price' => 1999, 'stock' => 3, 'values' => ['color' => 'rojo']],
+        ['sku' => 'Ecoon ECO 28 S', 'price' => 1999, 'stock' => 3, 'values' => ['color' => 'azul']],
+    ]]);
+    $group = semanticFind(semanticLd((new TestClient($app))->get('/producto/silla')->body), 'ProductGroup');
+    check($group !== null, 'hay un ProductGroup');
+    same('Ecoon-ECO-28', $group['productGroupID'], 'el grupo, sin espacios');
+    same('Ecoon-ECO-28', $group['sku']);
+    same(2, count($group['hasVariant']));
+    foreach ($group['hasVariant'] as $variant) {
+        check(preg_match('/\s/', $variant['sku']) === 0, 'el sku de la variante, sin espacios: ' . $variant['sku']);
+        same('Ecoon-ECO-28', $variant['inProductGroupWithID'], 'apunta al grupo ya limpio');
+        check(is_array($variant['image']) && $variant['image'] !== [], 'la variante lleva imagen');
+        same('Parca larga de invierno.', $variant['description'], 'y la descripción del producto');
+    }
+    same('Ecoon-ECO-28-XS', $group['hasVariant'][0]['sku']);
+});
+
+test('quien paga la devolución es el cliente: con importe fijo, ReturnShippingFees con su importe; sin él, OriginalShippingFees', function (): void {
+    $app = semanticApp(['semantic', 'catalog', 'media'], ['semantic.returns.days' => 14, 'semantic.returns.payer' => 'customer']);
+    semanticProduct($app);
+    $web = new TestClient($app);
+
+    $policy = semanticFind(semanticLd($web->get('/producto/silla')->body), 'Product')['offers']['hasMerchantReturnPolicy'];
+    same('https://schema.org/OriginalShippingFees', $policy['returnFees'], 'sin importe fijo, los gastos de envío originales');
+    check(!isset($policy['returnShippingFeesAmount']), 'y sin importe');
+
+    $app->settings()->set('semantic.returns.fee', 495);
+    $app->invalidate(['catalog']);
+    $policy = semanticFind(semanticLd($web->get('/producto/silla')->body), 'Product')['offers']['hasMerchantReturnPolicy'];
+    same('https://schema.org/ReturnShippingFees', $policy['returnFees']);
+    same('4.95', $policy['returnShippingFeesAmount']['value']);
+    same('EUR', $policy['returnShippingFeesAmount']['currency']);
+    same('MonetaryAmount', $policy['returnShippingFeesAmount']['@type']);
+
+    $app->settings()->set('semantic.returns.payer', 'merchant');
+    $app->invalidate(['catalog']);
+    $policy = semanticFind(semanticLd($web->get('/producto/silla')->body), 'Product')['offers']['hasMerchantReturnPolicy'];
+    same('https://schema.org/FreeReturn', $policy['returnFees'], 'si paga la tienda, devolución gratis');
+    check(!isset($policy['returnShippingFeesAmount']), 'y sin importe');
+});

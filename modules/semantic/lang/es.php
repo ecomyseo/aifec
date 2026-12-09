@@ -34,6 +34,8 @@ return [
     'Who pays the return' => 'Quién paga la devolución',
     'The customer' => 'El cliente',
     'The shop' => 'La tienda',
+    'Cost of the return for the customer' => 'Coste de la devolución para el cliente',
+    'A fixed amount the customer pays to send the product back. 0 = it depends on the carrier: the policy says the customer pays the original shipping costs.' => 'Un importe fijo que paga el cliente por devolver el producto. 0 = depende del transportista: la política dice que el cliente paga los gastos de envío originales.',
     'How the product comes back' => 'Cómo vuelve el producto',
     'By mail' => 'Por correo',
     'In a physical shop' => 'En una tienda física',

@@ -238,7 +238,7 @@ class Semantic
     /**
      * La política de devoluciones de los ajustes, o null si no se ha definido (0 días).
      *
-     * @return array{days:int,payer:string,method:string,country:string}|null
+     * @return array{days:int,payer:string,method:string,country:string,fee:int}|null
      */
     public function returns(): ?array
     {
@@ -259,6 +259,8 @@ class Semantic
             'payer' => $payer === 'merchant' ? 'merchant' : 'customer',
             'method' => in_array($method, ['mail', 'store', 'kiosk', 'none'], true) ? $method : 'mail',
             'country' => $this->country(),
+            // Lo que paga el cliente por devolver (céntimos); 0 = depende del transportista y no se publica un importe.
+            'fee' => max(0, $this->app->settings()->int('semantic.returns.fee')),
         ];
     }
 
@@ -478,6 +480,32 @@ class Semantic
     }
 
     /**
+     * Un identificador para Google (sku, productGroupID, inProductGroupWithID): sin espacios, que Search Console marca como no válidos.
+     * Los espacios y saltos pasan a un guion; el resto del valor no se toca.
+     */
+    public function identifier(string $value): string
+    {
+        return trim((string) preg_replace('/\s+/u', '-', trim($value)), '-');
+    }
+
+    /**
+     * El código postal con el que se pide el envío: las zonas de España van por provincia, y con solo el país ninguna coincide
+     * (sin esto la ficha salía sin shippingDetails). El de la tienda y, si no hay, el de Madrid como envío a la península.
+     */
+    private function shippingPostcode(): string
+    {
+        $postcode = trim($this->app->settings()->str('tax.base_postcode'));
+
+        return $postcode !== '' ? $postcode : ($this->country() === 'ES' ? '28001' : '');
+    }
+
+    /** La imagen principal para Google Merchant Center: la misma si mide 500 px o más de lado menor, o una copia ampliada a ese mínimo. */
+    public function merchantImage(string $url): string
+    {
+        return MerchantImage::ensure($this->app, $url);
+    }
+
+    /**
      * La ruta de categorías de un producto: «Muebles > Sillas».
      *
      * @param array<string,mixed> $product
@@ -515,11 +543,11 @@ class Semantic
         $weight = isset($product['weight']) ? max(0, (int) $product['weight']) : 0;
         // Con el producto: un transporte que cobra por producto (ShippingHandler, «lines») da su precio, no uno genérico.
         $productId = isset($product['id']) ? (int) $product['id'] : 0;
-        $key = $productId . '|' . $weight . '|' . $gross . '|' . $this->country();
+        $key = $productId . '|' . $weight . '|' . $gross . '|' . $this->country() . '|' . $this->shippingPostcode();
         if (array_key_exists($key, $this->shipping)) {
             return $this->shipping[$key];
         }
-        $destination = ['country' => $this->country()];
+        $destination = ['country' => $this->country(), 'postcode' => $this->shippingPostcode()];
         try {
             $options = $this->app->service('shipping')->options(['weight' => $weight, 'items_total' => $gross, 'qty' => 1, 'needs_shipping' => true, 'lines' => $productId > 0 ? [['product_id' => $productId, 'variant_id' => 0, 'qty' => 1]] : []], $destination);
         } catch (\Throwable $e) {

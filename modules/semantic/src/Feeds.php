@@ -410,7 +410,7 @@ final class Feeds
                 'title' => Str::limit($label !== '' ? $name . ' - ' . $label : $name, 150, ''),
                 'description' => $description !== '' ? $description : $name,
                 'link' => $url,
-                'image_link' => $gallery[0],
+                'image_link' => $s->merchantImage($gallery[0]),
                 'additional_image_link' => array_slice($gallery, 1, 10),
                 'availability' => self::availability(isset($availability['status']) ? (string) $availability['status'] : 'in_stock'),
                 'price' => $s->decimal($compare !== null ? $compare : $gross) . ' ' . $currency,

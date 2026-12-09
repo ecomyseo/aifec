@@ -163,7 +163,7 @@ final class JsonLd
             $description = $s->plain(isset($p['summary']) ? (string) $p['summary'] : '', 5000);
         }
         // Sin SKU en el catálogo, el identificador del producto (el mismo que lleva products.json con sku_source = product_id).
-        $sku = $s->sku($p)[0];
+        $sku = $s->identifier($s->sku($p)[0]);
         $brandName = $s->brand($p);
         $brand = $brandName !== '' ? ['@type' => 'Brand', 'name' => $brandName] : [];
         $rating = [];
@@ -194,7 +194,7 @@ final class JsonLd
             $has = [];
             foreach ($variants as $variant) {
                 if (is_array($variant)) {
-                    $has[] = self::variant($s, $p, $variant, $group);
+                    $has[] = self::variant($s, $p, $variant, $group, $description);
                 }
             }
             $object = array_merge(['@context' => self::CONTEXT, '@type' => 'ProductGroup'], $common, [
@@ -242,7 +242,7 @@ final class JsonLd
      *
      * @return array<string,mixed>
      */
-    private static function variant(Semantic $s, array $p, array $v, string $group): array
+    private static function variant(Semantic $s, array $p, array $v, string $group, string $description): array
     {
         $url = isset($p['url_abs']) ? (string) $p['url_abs'] : '';
         $label = isset($v['label']) && $v['label'] !== null ? trim((string) $v['label']) : '';
@@ -253,11 +253,16 @@ final class JsonLd
                 $image = [$s->abs((string) $img['url'])];
             }
         }
+        // Google exige imagen y descripción en cada variante: sin foto propia, las del producto.
+        if ($image === []) {
+            $image = $s->images($p);
+        }
         $object = [
             '@type' => 'Product',
             '@id' => $url . '#variant-' . (int) $v['id'],
             'name' => $label !== '' ? $name . ' — ' . $label : $name,
-            'sku' => isset($v['sku']) && $v['sku'] !== null ? trim((string) $v['sku']) : '',
+            'description' => $description,
+            'sku' => isset($v['sku']) && $v['sku'] !== null ? $s->identifier((string) $v['sku']) : '',
             'gtin' => isset($v['gtin']) && $v['gtin'] !== null ? trim((string) $v['gtin']) : '',
             'mpn' => isset($p['mpn']) ? trim((string) $p['mpn']) : '',
             'url' => $url,
@@ -418,7 +423,16 @@ final class JsonLd
             // Una descarga o un servicio no vuelven por correo ni se pagan los portes: sin método ni gastos de devolución.
             if ($method !== 'none') {
                 $policy['returnMethod'] = self::CONTEXT . '/' . $methods[$method];
-                $policy['returnFees'] = self::CONTEXT . '/' . ($returns['payer'] === 'merchant' ? 'FreeReturn' : 'ReturnShippingFees');
+                if ($returns['payer'] === 'merchant') {
+                    $policy['returnFees'] = self::CONTEXT . '/FreeReturn';
+                } elseif ($returns['fee'] > 0) {
+                    // Un importe fijo: ReturnShippingFees pide el importe (returnShippingFeesAmount).
+                    $policy['returnFees'] = self::CONTEXT . '/ReturnShippingFees';
+                    $policy['returnShippingFeesAmount'] = ['@type' => 'MonetaryAmount', 'value' => $s->decimal($returns['fee']), 'currency' => $currency];
+                } else {
+                    // Sin importe fijo (depende del transportista): el cliente paga los gastos de envío originales.
+                    $policy['returnFees'] = self::CONTEXT . '/OriginalShippingFees';
+                }
             }
             $link = $s->returnLink();
             if ($link !== '') {

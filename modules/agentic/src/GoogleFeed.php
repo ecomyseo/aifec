@@ -67,6 +67,7 @@ final class GoogleFeed
         $app = $this->app;
         require_once $app->root() . '/modules/semantic/src/Semantic.php';
         require_once $app->root() . '/modules/semantic/src/FeedEligibility.php';
+        require_once $app->root() . '/modules/semantic/src/MerchantImage.php';
         $semantic = new Semantic($app);
         $catalog = $app->service('catalog');
 
@@ -123,7 +124,7 @@ final class GoogleFeed
                             'title' => $semantic->plain($title . ($id && !empty($variant['label']) ? ' - ' . $variant['label'] : ''), 150),
                             'description' => $semantic->plain((string) ($product['description'] ?: $title), 5000) ?: $title,
                             'link' => $url,
-                            'image_link' => $pictures[0],
+                            'image_link' => $semantic->merchantImage($pictures[0]),
                             'additional_image_link' => array_slice($pictures, 1, 10),
                             'availability' => self::availability(empty($offer['available']) ? 'out_of_stock' : (isset($offer['stock']) && $offer['stock'] <= 0 ? 'backorder' : 'in_stock')),
                             'price' => self::price($semantic->decimal($regular !== null && $regular > $amount ? $regular : $amount), $currency),

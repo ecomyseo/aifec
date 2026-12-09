@@ -154,6 +154,74 @@ final class ImageProcessor
     }
 
     /**
+     * Amplía una imagen hasta que su lado menor mida `$minSide` píxeles, conservando la proporción (la única operación que amplía).
+     * Es para los canales que exigen un tamaño mínimo (Google Merchant Center: 500 × 500). El original no se toca. Si ya llega al
+     * mínimo se escribe igual, sin ampliar. Opciones: `format` (`jpeg` por defecto), `quality` y `background` como en resize().
+     * No amplía más de `$maxFactor` veces: una miniatura de 20 px no se convierte en una foto.
+     *
+     * @param array<string,mixed> $options
+     *
+     * @throws MediaException si el origen no es una imagen, la ampliación pasa del límite o no se puede escribir
+     */
+    public static function enlarge(string $source, string $target, int $minSide, array $options = [], float $maxFactor = 12.0): ImageInfo
+    {
+        if ($minSide < 1 || $minSide > self::MAX_SIDE) {
+            throw new MediaException('The minimum side must be between 1 and ' . self::MAX_SIDE);
+        }
+        $info = self::probe($source);
+        if ($info->format === 'svg') {
+            throw new MediaException('SVG images cannot be rasterised');
+        }
+        $options += ['format' => 'jpeg'];
+        $format = self::readFormat($options, $info);
+        $quality = self::readQuality($options, $format);
+        [$background] = self::readBackground($options);
+        $factor = max(1.0, $minSide / max(1, min($info->width, $info->height)));
+        if ($factor > $maxFactor) {
+            throw new MediaException('The image is too small to enlarge');
+        }
+        $dstW = max(1, (int) ceil($info->width * $factor));
+        $dstH = max(1, (int) ceil($info->height * $factor));
+        if ($dstW > self::MAX_SIDE || $dstH > self::MAX_SIDE || $dstW * $dstH > self::MAX_PIXELS) {
+            throw new MediaException('The enlarged image would be too big');
+        }
+
+        $image = self::loadOriented($source, $info);
+        try {
+            // El lado menor ya puede haber cambiado con la orientación EXIF: se recalcula con lo que se ha cargado.
+            $width = imagesx($image);
+            $height = imagesy($image);
+            $factor = max(1.0, $minSide / max(1, min($width, $height)));
+            $dstW = max(1, (int) ceil($width * $factor));
+            $dstH = max(1, (int) ceil($height * $factor));
+            $canvas = imagecreatetruecolor($dstW, $dstH);
+            if ($canvas === false) {
+                throw new MediaException('Could not allocate the image');
+            }
+            try {
+                if (in_array($format, ['png', 'webp', 'avif'], true)) {
+                    imagealphablending($canvas, false);
+                    imagesavealpha($canvas, true);
+                    imagefilledrectangle($canvas, 0, 0, $dstW - 1, $dstH - 1, (int) imagecolorallocatealpha($canvas, 0, 0, 0, 127));
+                } else {
+                    imagealphablending($canvas, true);
+                    imagefilledrectangle($canvas, 0, 0, $dstW - 1, $dstH - 1, (int) imagecolorallocate($canvas, $background[0], $background[1], $background[2]));
+                }
+                if (!imagecopyresampled($canvas, $image, 0, 0, 0, 0, $dstW, $dstH, $width, $height)) {
+                    throw new MediaException('Could not resample the image');
+                }
+                self::writeAtomic($canvas, $format, $target, $quality);
+            } finally {
+                self::release($canvas);
+            }
+        } finally {
+            self::release($image);
+        }
+
+        return self::probe($target);
+    }
+
+    /**
      * Color medio de la imagen en `#rrggbb` (se reduce a 1×1), para el fondo mientras carga.
      * La transparencia se compone sobre blanco.
      *

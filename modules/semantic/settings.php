@@ -34,6 +34,7 @@ return [
         'smreturns' => ['label' => 'Returns', 'fields' => [
             'semantic.returns.days' => ['type' => 'number', 'label' => 'Days to return a product', 'hint' => '0 = no return policy is published.', 'default' => 0, 'rules' => 'between:0,365', 'width' => 'sm'],
             'semantic.returns.payer' => ['type' => 'select', 'label' => 'Who pays the return', 'options' => ['customer' => 'The customer', 'merchant' => 'The shop'], 'default' => 'customer', 'width' => 'md'],
+            'semantic.returns.fee' => ['type' => 'money', 'label' => 'Cost of the return for the customer', 'hint' => 'A fixed amount the customer pays to send the product back. 0 = it depends on the carrier: the policy says the customer pays the original shipping costs.', 'default' => 0, 'rules' => 'min:0|max:1000000', 'width' => 'sm'],
             'semantic.returns.method' => ['type' => 'select', 'label' => 'How the product comes back', 'options' => ['mail' => 'By mail', 'store' => 'In a physical shop', 'kiosk' => 'At a drop-off point', 'none' => 'Download or service: nothing is sent back'], 'default' => 'mail', 'width' => 'md'],
         ]],
         'smtext' => ['label' => 'Text versions', 'fields' => [
