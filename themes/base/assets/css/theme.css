@@ -408,3 +408,27 @@ a.af-nav-link:hover{background:var(--surface-2)}
   .af-footer .af-nav-link,.af-footer a.af-nav-link{min-height:44px}
   .af-btn-sm{min-height:44px}
 }
+
+/* ---------- refinado: tipografía, ritmo y movimiento sin coste de carga (solo CSS, sin fuentes ni scripts nuevos) ---------- */
+/* Titulares: tracking cerrado y líneas equilibradas; el texto corrido, sin palabras sueltas al final del párrafo. */
+h1,h2,h3,.af-title,.af-hero-title{text-wrap:balance}
+h1,.af-hero-title{letter-spacing:-.025em}
+h2,h3{letter-spacing:-.015em}
+.af-hero-title{line-height:1.05}
+.af-hero-text,.af-subtitle,.af-prose p,.af-prose li{text-wrap:pretty}
+/* Cifras que cambian (precios, cantidades) con ancho fijo: no bailan al actualizarse. */
+.af-price,.af-qty{font-variant-numeric:tabular-nums}
+/* Etiquetas en mayúsculas con más aire, como piden los rótulos pequeños. */
+.af-product-card-brand,.af-footer-title{letter-spacing:.08em}
+::selection{background:var(--accent-soft);color:var(--ink)}
+/* Botones y tarjetas: curva de entrada suave y respuesta al pulsar. */
+.af-btn{transition:background-color .2s,border-color .2s,box-shadow .2s,transform .2s cubic-bezier(.16,1,.3,1)}
+.af-btn:active:not([disabled]){transform:scale(.98)}
+.af-product-card{transition:border-color .2s,box-shadow .25s,transform .35s cubic-bezier(.16,1,.3,1)}
+.af-product-card-media img{transition:transform .6s cubic-bezier(.16,1,.3,1)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .af-product-card:hover{transform:translateY(-3px)}
+  .af-product-card:hover .af-product-card-media img{transform:scale(1.04)}
+}
+/* El pie queda fuera del primer pintado: se calcula al acercarse. */
+.af-footer{content-visibility:auto;contain-intrinsic-size:auto 22rem}
