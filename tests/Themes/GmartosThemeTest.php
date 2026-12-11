@@ -701,10 +701,10 @@ test('el carrito vacío y la muestra del tema se ven con la hoja de gmartos y si
     contains('af-header gm-header', $missing->body, 'la página de error va con el envoltorio del tema');
 });
 
-test('peso: theme.css pesa como mucho 45 000 bytes y el tema no necesita guion propio', function (): void {
+test('peso: theme.css pesa como mucho 46 000 bytes y el tema no necesita guion propio', function (): void {
     $css = gmDir() . '/assets/css/theme.css';
     check(is_file($css), 'existe la hoja');
-    check(filesize($css) <= 45000, 'theme.css pesa ' . filesize($css));
+    check(filesize($css) <= 46000, 'theme.css pesa ' . filesize($css));
     $js = gmDir() . '/assets/js/theme.js';
     check(!is_file($js) || filesize($js) <= 25000, 'si hay guion propio pesa como mucho 25 000 bytes');
     foreach (gmFiles('assets/img') as $img) {

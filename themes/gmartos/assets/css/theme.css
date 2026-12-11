@@ -623,3 +623,15 @@ a.af-nav-link:hover{color:var(--accent)}
 .af-footer-grid>*{min-width:0}
 /* Bloque final de la ficha: titular blanco aunque falle la variable */
 .gm-cta h2{color:var(--on-dark)}
+
+/* ---------- plataforma moderna: mejora progresiva, sin scripts (donde no se admite, todo sigue igual) ---------- */
+/* Paso suave entre páginas de la tienda; nunca con «reducir movimiento». */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+}
+/* Un campo mal rellenado se marca al salir de él o al intentar enviar, no mientras se escribe. El signo del rótulo evita que dependa solo del color. */
+.af-input:user-invalid,.af-select:user-invalid,.af-textarea:user-invalid{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.af-field:has(.af-input:user-invalid,.af-select:user-invalid,.af-textarea:user-invalid)>label::after{content:" ⚠";color:var(--bad)}
+/* El cuadro de texto crece con lo escrito. */
+.af-textarea{field-sizing:content;max-height:24rem}
