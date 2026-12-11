@@ -1,0 +1,19 @@
+{
+    "name": "SEO IA Connect",
+    "version": "1.0.0",
+    "description": "Connects the shop with Sistema SEO IA: sends the catalogue and the daily sales totals per product, and applies the SEO changes you allow, with history and undo",
+    "namespace": "Plugins\\SeoIaConnect",
+    "essential": false,
+    "default": false,
+    "requires": {
+        "php": ">=7.4",
+        "aifec": ">=1.0.0",
+        "modules": ["catalog", "orders", "jobs", "ai", "cms"]
+    },
+    "contract": {
+        "hosts": ["seotools.gmartos.es"],
+        "personal_data": ["orders"],
+        "tables": ["seo_ia_connect_queue", "seo_ia_connect_history", "seo_ia_connect_nonces", "seo_ia_connect_skipped"],
+        "capabilities": []
+    }
+}
