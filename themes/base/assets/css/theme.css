@@ -432,3 +432,15 @@ h2,h3{letter-spacing:-.015em}
 }
 /* El pie queda fuera del primer pintado: se calcula al acercarse. */
 .af-footer{content-visibility:auto;contain-intrinsic-size:auto 22rem}
+
+/* ---------- plataforma moderna: mejora progresiva, sin scripts (donde no se admite, todo sigue igual) ---------- */
+/* Paso suave entre páginas de la tienda; nunca con «reducir movimiento». */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+}
+/* Un campo mal rellenado se marca al salir de él o al intentar enviar, no mientras se escribe. El signo del rótulo evita que dependa solo del color. */
+.af-input:user-invalid,.af-select:user-invalid,.af-textarea:user-invalid{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.af-field:has(.af-input:user-invalid,.af-select:user-invalid,.af-textarea:user-invalid)>label::after{content:" ⚠";color:var(--bad)}
+/* El cuadro de texto crece con lo escrito. */
+.af-textarea{field-sizing:content;max-height:24rem}
