@@ -49,9 +49,20 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
     <?= $this->partial('partials/messages', ['messages' => $c['messages']]) ?>
     <div data-af-fragment="problems"><?= $this->partial('orders::front/checkout-problems', ['c' => $c]) ?></div>
     <?= hook('checkout.before', $c['summary']) ?>
-    <details class="af-card af-show-sm af-co-mobile-summary" open data-af-summary-details>
-        <summary class="af-row"><span><?= e(t('Order summary')) ?></span> <?= $af_summary_total ?></summary>
-        <div data-af-fragment="summary"><?= $this->partial('orders::front/checkout-summary', ['c' => $c]) ?></div>
+    <?php
+    $af_summary = $this->partial('orders::front/checkout-summary', ['c' => $c]);
+    $af_preview = [];
+    foreach (array_slice($c['lines'], 0, 2) as $af_item) {
+        $af_preview[] = $af_item['qty'] . ' × ' . $af_item['name']
+            . ($af_item['variant_label'] !== '' ? ' (' . $af_item['variant_label'] . ')' : '');
+    }
+    ?>
+    <details class="af-card af-show-sm af-co-mobile-summary" data-af-summary-details>
+        <summary>
+            <span class="af-row"><span><?= e(t('Order summary')) ?></span> <?= $af_summary_total ?></span>
+            <span class="af-small" data-af-summary-preview><?= e(implode(' · ', $af_preview)) ?><?= count($c['lines']) > 2 ? ' …' : '' ?></span>
+        </summary>
+        <div data-af-fragment="summary"><?= $af_summary ?></div>
     </details>
     <div class="af-split">
         <form class="af-stack af-co-form" method="post" action="<?= e($c['urls']['place']) ?>" data-af-checkout-form>
@@ -212,7 +223,7 @@ $af_summary_total = '<strong data-af-checkout-total>' . e($c['view']['total_form
         </form>
         <aside class="af-summary af-card af-stack af-hide-sm" aria-labelledby="af-co-summary-h">
             <h2 id="af-co-summary-h"><?= e(t('Order summary')) ?></h2>
-            <div data-af-fragment="summary"><?= $this->partial('orders::front/checkout-summary', ['c' => $c]) ?></div>
+            <div data-af-fragment="summary"><?= $af_summary ?></div>
         </aside>
     </div>
 <?php if ($af_customer !== null) : ?>

@@ -46,44 +46,52 @@ final class Orders
      *
      * @return array<string,mixed>
      */
-    public static function review(App $app, ?array $key = null): array
+    public static function review(App $app, ?array $key = null, ?string $resume = null): array
     {
         $r = $app->service('checkout')->review();
         if (!is_array($r['lines']) || $r['lines'] === []) {
             throw new McpFailure('The cart is empty');
         }
+        $checkoutUrl = $resume ?? self::checkoutUrl($app);
         if (!$r['ready']) {
-            return ['ready' => false, 'missing' => array_values($r['missing']), 'errors' => $r['errors']];
+            return ['ready' => false, 'next_action' => 'complete_checkout', 'checkout_url' => $checkoutUrl, 'missing' => array_values($r['missing']), 'errors' => $r['errors']];
         }
         $total = (int) $r['total'];
         $max = self::maxOrder($app);
         if ($max > 0 && $total > $max) {
             return [
                 'ready' => true, 'over_limit' => true, 'total_cents' => $total, 'total' => (string) $r['total_formatted'], 'currency' => (string) $r['currency'],
-                'checkout_url' => self::checkoutUrl($app),
+                'checkout_url' => $checkoutUrl, 'next_action' => 'open_checkout',
                 'message' => 'This order is above the highest amount that can be placed by API or MCP. Send the person to the checkout page.',
             ];
         }
         $address = $r['needs_shipping'] ? $r['address'] : $r['billing'];
         $next = 'Show the person this total and the terms, ask for a clear yes, and then call checkout_place with the confirm_token and buyer_confirmed true.';
+        $action = 'confirm_order';
         $confirmation = null;
         if (!BuyerCode::trusted($key, self::SCOPE)) {
             $mode = BuyerCode::mode($app);
+            $action = $mode === BuyerCode::MODE_CODE ? 'confirm_with_code' : 'open_checkout';
             if ($mode === BuyerCode::MODE_CODE) {
                 // Sin una clave de confianza, la tienda comprueba ella misma que la persona quiere el pedido: le manda un código.
                 $phone = is_array($address) && isset($address['phone']) ? (string) $address['phone'] : '';
                 $confirmation = BuyerCode::send($app, (string) $r['confirm_token'], (string) $r['email'], (string) $r['total_formatted'], Masker::email((string) $r['email']), $phone, Masker::phone($phone));
+                if (empty($confirmation['sent'])) {
+                    $action = 'open_checkout';
+                }
                 $next = str_replace('call place with', 'call checkout_place with', (string) $confirmation['message']);
                 $confirmation['message'] = $next;
             } elseif ($mode === BuyerCode::MODE_OFF) {
-                $next = 'This shop does not take orders placed by programs. Show the person this total and send them to the checkout page: ' . self::checkoutUrl($app);
+                $next = 'This shop does not take orders placed by programs. Show the person this total and send them to the checkout page: ' . $checkoutUrl;
             } else {
-                $next = 'Show the person this total and the terms and ask for a clear yes. Placing the order needs an API key with the scope ' . self::SCOPE . '; without one, send the person to the checkout page: ' . self::checkoutUrl($app);
+                $next = 'Show the person this total and the terms and ask for a clear yes. Placing the order needs an API key with the scope ' . self::SCOPE . '; without one, send the person to the checkout page: ' . $checkoutUrl;
             }
         }
 
         return ($confirmation !== null ? ['confirmation' => $confirmation] : []) + [
             'ready' => true,
+            'next_action' => $action,
+            'checkout_url' => $checkoutUrl,
             'lines' => $r['lines'],
             'discounts' => $r['discounts'],
             'shipping' => $r['shipping'],
@@ -118,7 +126,7 @@ final class Orders
         $mode = BuyerCode::mode($app);
         $trusted = BuyerCode::trusted($key, self::SCOPE);
         if ($mode === BuyerCode::MODE_OFF) {
-            throw new McpFailure('This shop does not take orders placed by programs. Send the person to the checkout page: ' . self::checkoutUrl($app) . '. No order was placed');
+            throw new McpFailure('This shop does not take orders placed by programs. Use checkout_link for this cart. No order was placed');
         }
         if (!$trusted && $mode !== BuyerCode::MODE_CODE) {
             if ($key === null) {
@@ -133,14 +141,6 @@ final class Orders
         $token = isset($input['confirm_token']) && is_string($input['confirm_token']) ? strtolower(trim($input['confirm_token'])) : '';
         if (preg_match('/^[a-f0-9]{64}$/D', $token) !== 1) {
             throw new McpFailure('confirm_token is required: it comes from checkout_review. No order was placed');
-        }
-        if (!$trusted) {
-            // Sin clave de confianza manda el código que la tienda envió al comprador: es la persona quien confirma.
-            $refusal = BuyerCode::refusal($app, $token, isset($input['buyer_code']) ? $input['buyer_code'] : null);
-            AgentLog::record($app, 'mcp', 'buyer_code', $refusal === null ? null : (string) $refusal[1]);
-            if ($refusal !== null) {
-                throw new McpFailure($refusal[1]);
-            }
         }
         $keyId = $trusted ? (int) $key['id'] : 0;
         $keyName = $trusted ? (string) $key['name'] : 'buyer code';
@@ -159,9 +159,22 @@ final class Orders
         $total = (int) $r['total'];
         $max = self::maxOrder($app);
         if ($max > 0 && $total > $max) {
-            throw new McpFailure('This order is above the highest amount that can be placed by API or MCP. Send the person to the checkout page: ' . self::checkoutUrl($app));
+            throw new McpFailure('This order is above the highest amount that can be placed by API or MCP. Use checkout_link for this cart. No order was placed');
         }
 
+        // Validar el importe aceptado antes de usar el código de compra de la persona.
+        if ((array_key_exists('expected_total_cents', $input) && $input['expected_total_cents'] !== $total)
+            || (array_key_exists('expected_currency', $input) && $input['expected_currency'] !== (string) $r['currency'])) {
+            throw new McpFailure('The total or currency differs from the accepted review. Run checkout_review again and ask the buyer to confirm. No order was placed');
+        }
+        if (!$trusted) {
+            // Sin clave de confianza manda el código que la tienda envió al comprador: es la persona quien confirma.
+            $refusal = BuyerCode::refusal($app, $token, isset($input['buyer_code']) ? $input['buyer_code'] : null);
+            AgentLog::record($app, 'mcp', 'buyer_code', $refusal === null ? null : (string) $refusal[1]);
+            if ($refusal !== null) {
+                throw new McpFailure($refusal[1]);
+            }
+        }
         $result = $co->place($token, [
             'source' => Sessions::SOURCE,
             'ip' => $app->request()->ip,

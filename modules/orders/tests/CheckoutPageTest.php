@@ -294,6 +294,9 @@ test('un cliente con una dirección guardada compra con un clic: todo viene pues
 test('el resumen enseña la miniatura de cada línea con su cantidad, y en móvil va plegado arriba con el total a la vista', function (): void {
     [$app, $web] = ckPageShop();
     $body = $web->get('/finalizar-compra')->body;
+    $preview = frontNode($body, '//details[@data-af-summary-details and not(@open)]/summary/span[@data-af-summary-preview]');
+    check($preview !== null);
+    same('2 × Mesa de roble', trim($preview->textContent));
     $qty = frontNode($body, '//ul[@data-af-summary-lines]/li//span[contains(@class,"af-co-qty")]');
     check($qty !== null && trim($qty->textContent) === '2', 'la cantidad de la línea');
     check(frontNode($body, '//ul[@data-af-summary-lines]/li//span[contains(@class,"af-co-thumb")]') !== null, 'la miniatura de la línea');
@@ -411,4 +414,16 @@ test('checkout.css cumple el contrato: sin colores fuera de las variables, sin r
     foreach (['min-height:44px', 'scroll-margin-bottom', 'env(safe-area-inset-bottom)', 'prefers-reduced-motion', ':focus-visible'] as $needle) {
         contains($needle, $css, 'checkout.css no contiene «' . $needle . '»');
     }
+});
+
+test('la vista previa de la caja escapa los nombres y acota la lista sin perder líneas en el detalle', function (): void {
+    [$app, $web] = ckPageShop();
+    frontAdd($web, frontProduct($app, ['name' => 'Café & té']));
+    frontAdd($web, frontProduct($app, ['name' => 'Cacao']));
+    $page = $web->get('/finalizar-compra')->body;
+    $preview = frontNode($page, '//summary/span[@data-af-summary-preview]');
+    check($preview !== null);
+    contains(' …', trim($preview->textContent));
+    contains('Café &amp; té', $page);
+    same(3, count(frontNodes($page, '//details[@data-af-summary-details]//ul[@data-af-summary-lines]/li')));
 });

@@ -53,7 +53,15 @@
 .af-co-thumb img,.af-co-thumb .af-noimage{display:block;width:100%;height:100%;border-radius:var(--radius);object-fit:contain}
 .af-co-qty{position:absolute;top:-.45rem;right:-.45rem;display:grid;place-items:center;min-width:1.4rem;height:1.4rem;padding:0 .3rem;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.75rem;font-weight:700;line-height:1}
 .af-co-line-name{min-width:0;overflow-wrap:anywhere}
-.af-co-mobile-summary>summary{min-height:44px;cursor:pointer}
+.af-co-mobile-summary>summary{min-height:44px;cursor:pointer;list-style:none}
+.af-co-mobile-summary>summary::-webkit-details-marker{display:none}
+.af-co-mobile-summary>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.af-co-mobile-summary>summary>.af-row{gap:.5rem;flex-wrap:wrap}
+.af-co-mobile-summary>summary strong{margin-inline-start:auto}
+.af-co-mobile-summary>summary>.af-row:after{content:"";width:.5rem;height:.5rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 .25rem .25rem 0}
+.af-co-mobile-summary[open]>summary>.af-row:after{transform:rotate(225deg);margin-top:.5rem}
+[data-af-summary-preview]{display:block;margin-top:.25rem;overflow-wrap:anywhere;line-height:1.4}
+.af-co-mobile-summary[open] [data-af-summary-preview]{display:none}
 
 /* ---------- el botón de pagar nunca queda tapado por la barra inferior del móvil ---------- */
 .af-co-pay{scroll-margin-bottom:calc(var(--bar-h) + env(safe-area-inset-bottom) + 1rem)}

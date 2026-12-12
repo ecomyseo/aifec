@@ -111,6 +111,9 @@ test('con el ajuste en «solo con clave»: sin clave o con una clave sin el ámb
     [$sid, $review] = mcpBuy($app, [[$ids['silla_roja'], 1]]);
     $args = ['confirm_token' => $review['confirm_token'], 'buyer_confirmed' => true];
 
+    same('open_checkout', $review['next_action']);
+    same(mcpTool($app, 'checkout_link', [], $sid)['structuredContent']['url'], $review['checkout_url']);
+    contains($review['checkout_url'], $review['next']);
     $none = mcpTool($app, 'checkout_place', $args, $sid);
     same(true, $none['isError']);
     contains('API key', $none['structuredContent']['error']);
@@ -186,10 +189,12 @@ test('el tope de importe de la API vale también aquí: por encima, la revisión
     $over = mcpTool($app, 'checkout_review', [], $sid)['structuredContent'];
     same(true, $over['over_limit']);
     check(!isset($over['confirm_token']), 'sin ficha');
-    contains('https://tienda.test/finalizar-compra', $over['checkout_url']);
+    same('open_checkout', $over['next_action']);
+    same(mcpTool($app, 'checkout_link', [], $sid)['structuredContent']['url'], $over['checkout_url']);
+    contains('/carrito/retomar/', $over['checkout_url']);
     $r = mcpPlace($app, $sid, $key, ['confirm_token' => $review['confirm_token'], 'buyer_confirmed' => true]);
     same(true, $r['isError']);
-    contains('finalizar-compra', $r['structuredContent']['error']);
+    contains('checkout_link', $r['structuredContent']['error']);
     same(0, count(apiOrders($app)));
 });
 
@@ -278,6 +283,7 @@ test('cualquier asistente, sin clave: checkout_review manda un código al compra
     $ids = assistantShop($app);
     [$sid, $review] = mcpBuy($app, [[$ids['silla_roja'], 1]]);
 
+    same('confirm_with_code', $review['next_action']);
     same('buyer_code', $review['confirmation']['method']);
     same(true, $review['confirmation']['sent']);
     contains('verification code', $review['next'], 'la tienda le DICE al asistente que ha mandado un código');
@@ -286,6 +292,13 @@ test('cualquier asistente, sin clave: checkout_review manda un código al compra
     $mail = mcpBuyerMail($app);
     same('ana@correo.test', $mail['to']);
     same(6, strlen($mail['code']));
+    $changed = mcpTool($app, 'checkout_place', [
+        'buyer_confirmed' => true, 'confirm_token' => $review['confirm_token'], 'buyer_code' => $mail['code'],
+        'expected_total_cents' => $review['total_cents'] + 1, 'expected_currency' => $review['currency'],
+    ], $sid);
+    same(true, $changed['isError']);
+    contains('currency', $changed['structuredContent']['error']);
+    same(0, count(apiOrders($app)));
     notContains($mail['code'], (string) json_encode($review), 'el código no va en la respuesta al asistente');
 
     $args = ['confirm_token' => $review['confirm_token'], 'buyer_confirmed' => true];
@@ -348,4 +361,40 @@ test('lo que el MCP le cuenta al asistente habla del código: las instrucciones,
     check(isset($tools['checkout_place']['inputSchema']['properties']['buyer_code']), 'el esquema admite buyer_code');
     same(['confirm_token', 'buyer_confirmed'], $tools['checkout_place']['inputSchema']['required'], 'y no lo exige: con clave no hace falta');
     contains('verification code', $tools['checkout_review']['description']);
+});
+
+test('el último paso admite la sesión por argumento y contrasta lo aceptado antes de crear un pedido', function (): void {
+    $app = mcpApp(['api.agent_orders' => 'key']);
+    $ids = assistantShop($app);
+    $key = apiKey($app, ['orders:create']);
+    $tools = array_column(mcpRpc($app, 'tools/list')['result']['tools'], 'inputSchema', 'name');
+    $props = $tools['checkout_place']['properties'];
+    check(isset($props['session_id'], $props['expected_currency'], $props['expected_total_cents']));
+    [$sid] = mcpBuy($app, [[$ids['silla_roja'], 1]]);
+    $header = ['authorization' => 'Bearer ' . $key];
+    $review = mcpTool($app, 'checkout_review', ['session_id' => $sid], null, $header)['structuredContent'];
+    same('confirm_order', $review['next_action']);
+    $args = ['session_id' => $sid, 'buyer_confirmed' => true, 'confirm_token' => $review['confirm_token'],
+        'expected_total_cents' => $review['total_cents'], 'expected_currency' => $review['currency']];
+    foreach ([['expected_total_cents' => 0], ['expected_total_cents' => (string) $review['total_cents']],
+        ['expected_currency' => 'USD'], ['expected_currency' => ''], ['session_id' => 'caducada']] as $bad) {
+        same(true, mcpTool($app, 'checkout_place', $bad + $args, null, $header)['isError']);
+        same(0, count(apiOrders($app)));
+    }
+    $placed = mcpTool($app, 'checkout_place', $args, null, $header);
+    same(false, $placed['isError'], json_encode($placed));
+    same($args['expected_total_cents'], $placed['structuredContent']['total_cents']);
+    same(1, count(apiOrders($app)));
+});
+
+test('la revisión incompleta mantiene el carrito original y no permite confirmar', function (): void {
+    $app = mcpApp();
+    $ids = assistantShop($app);
+    $added = mcpTool($app, 'cart_add', ['product_id' => $ids['mesa']])['structuredContent'];
+    $review = mcpTool($app, 'checkout_review', ['session_id' => $added['session_id']])['structuredContent'];
+    same(false, $review['ready']);
+    same('complete_checkout', $review['next_action']);
+    same($added['checkout_url'], $review['checkout_url']);
+    check(!isset($review['confirm_token']));
+    same(0, count(apiOrders($app)));
 });

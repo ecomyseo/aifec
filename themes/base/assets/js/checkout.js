@@ -5,10 +5,7 @@
  * @copyright 2026 Ecom Experts
  * @license   Ver LICENSE.md
  *
- * Solo se carga en la caja. Sin este guion la caja funciona igual (el botón «Actualizar» guarda y recalcula). Ningún texto
- * visible vive aquí: viene de la página (data-*) o del servidor, ya traducido. Aquí no se suma ningún importe.
- * Cada cambio manda lo escrito a la ruta de actualización, que lo guarda en el carrito y devuelve los avisos de cada campo,
- * los fragmentos de envío, pago y resumen y el total. Todo va por delegación sobre la caja: los fragmentos se sustituyen.
+ * El servidor calcula los importes y traduce los textos. Sin JavaScript se usa el botón de actualización.
  */
 (function () {
   'use strict';
@@ -44,7 +41,6 @@
     return null;
   }
 
-  // El primer control activo con ese nombre (la provincia tiene dos, lista y texto, y solo una está activa).
   function byName(name) {
     return all('[name="' + name + '"]', form).filter(function (control) {
       return !control.disabled;
@@ -77,14 +73,21 @@
   }
   showUpdateButton(false);
 
-  // En móvil el resumen empieza plegado (con el total a la vista); en escritorio no se ve.
-  all('details[data-af-summary-details]').forEach(function (details) {
-    if (window.getComputedStyle(details).display !== 'none') {
-      details.removeAttribute('open');
+  function preview() {
+    var box = root.querySelector('[data-af-summary-details]');
+    var note = box && box.querySelector('[data-af-summary-preview]');
+    if (!note) {
+      return;
     }
-  });
+    var lines = all('.af-co-line', box);
+    note.textContent = lines.slice(0, 2).map(function (row) {
+      var qty = row.querySelector('.af-co-qty');
+      var name = row.querySelector('.af-co-line-name');
+      return name ? (qty ? qty.textContent + ' \u00d7 ' : '') + name.textContent.trim() : '';
+    }).join(' \u00b7 ') + (lines.length > 2 ? ' \u2026' : '');
+  }
 
-  // ---------------------------------------------------------------- avisos junto a cada campo
+  // avisos junto a cada campo
 
   function mark(field, message) {
     var wrap = closest(field, '.af-field');
@@ -143,7 +146,7 @@
     });
   }
 
-  // ---------------------------------------------------------------- país, provincia y código postal
+  // país, provincia y código postal
 
   function swapRegion(select) {
     var scope = closest(select, '[data-af-address]');
@@ -166,7 +169,6 @@
     }
   }
 
-  // En España el código postal da la provincia: sus dos primeras cifras son el valor de la lista.
   function setProvince(scope, prefix) {
     var select = scope.querySelector('[data-af-region-es] select');
     if (select && !select.disabled && select.querySelector('option[value="' + prefix + '"]')) {
@@ -174,7 +176,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- guardar y recalcular
+  // guardar y recalcular
 
   function schedule() {
     window.clearTimeout(timer);
@@ -208,7 +210,6 @@
     });
   }
 
-  // Pone lo que ha calculado el servidor y devuelve el foco al control que lo tenía si se ha sustituido.
   function apply(data) {
     var active = document.activeElement;
     var focus = active && active.name ? { name: active.name, value: active.value } : null;
@@ -218,6 +219,9 @@
         node.innerHTML = html[key];
       });
     });
+    if (html.summary) {
+      preview();
+    }
     all('[data-af-checkout-total]').forEach(function (node) {
       node.textContent = data.total_formatted;
     });
@@ -242,7 +246,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- «Rellénalo de una vez»
+  // «Rellénalo de una vez»
 
   function clearDoubt(control) {
     var wrap = closest(control, '.af-field');
@@ -313,7 +317,6 @@
     box.hidden = false;
   }
 
-  // Con una dirección guardada elegida, los campos de una dirección nueva sobran.
   function toggleNewAddress() {
     var fields = root.querySelector('[data-af-new-address]');
     var chosen = form.querySelector('input[name="address_id"]:checked');
@@ -323,7 +326,7 @@
   }
   toggleNewAddress();
 
-  // ---------------------------------------------------------------- eventos
+  // eventos
 
   root.addEventListener('click', function (event) {
     if (box && closest(event.target, '[data-af-understand-run]')) {
@@ -366,7 +369,6 @@
     schedule();
   });
 
-  // Una pulsación doble no manda el pedido dos veces; si el navegador vuelve a esta página desde su caché, se libera.
   form.addEventListener('submit', function (event) {
     if (submitted) {
       event.preventDefault();
