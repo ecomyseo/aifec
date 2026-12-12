@@ -90,7 +90,10 @@ return static function (App $app): void {
     // los ajustes. Van aquí y no en las rutas porque también tienen que oírse desde la consola (`setting:set`).
     $app->hooks()->filter('admin.palette', [TaxonomyHooks::class, 'palette']);
     $app->hooks()->filter('admin.palette', [ProductHooks::class, 'palette']);
-    $app->hooks()->filter('admin.status', [ProductAdmin::class, 'status']);
+    // Las visitas a la tienda no necesitan cargar el panel de productos.
+    $app->hooks()->filter('admin.status', static function (array $status, App $app): array {
+        return ProductAdmin::status($status, $app);
+    });
     $app->hooks()->on('settings.saved', [TaxonomyHooks::class, 'settingsSaved']);
 
     // Comprar desde la tarjeta de un listado (elegir combinación y unidades). Su hoja va DENTRO de la página (un kilobyte,

@@ -1,5 +1,26 @@
 # Sin publicar
 
+# AIFEC 1.4.4
+
+La compra con un asistente conserva el carrito al pasar a la web. El resumen de la caja muestra el producto y la variante antes de desplegar los detalles.
+
+- El buscador aplica las restricciones de precio y disponibilidad antes de limitar los resultados.
+- Si falta información para calcular el envío, el asistente indica qué dato necesita y ofrece continuar en la tienda.
+- Los clientes MCP pueden enviar el importe y la moneda que aceptó el comprador. Si alguno cambia, la compra se detiene antes de consumir el código de confirmación.
+- Se refuerza el cierre de sesiones tras un cambio de correo y se restringe la ejecución de scripts de medición.
+- Las fichas de producto dejan de cargar código exclusivo del panel de administración.
+- Esta entrega también incorpora mejoras de búsqueda, carga de páginas, gestión de bajas y borrado de datos, junto con los complementos de carritos abandonados, Merchant Center y SEO IA.
+
+**Actualización de una tienda existente**
+
+Haz una copia de los datos y del código antes de actualizar. Conserva la configuración, los archivos de los clientes y los temas propios. Ejecuta `php aifec migrate --site=<id>` para cada sitio, incluida la migración de bajas de correo. Actualiza los recursos con `php aifec assets:publish` y limpia la caché de cada sitio. Si utilizas precarga de OPcache, regenera la precarga y recarga PHP-FPM. Consulta la guía de actualización en `docs/08-operacion/07-actualizar.md`.
+
+**Descargas**
+
+El instalador incluye el tema base. Los ocho temas adicionales se ofrecen por separado junto a sus sumas SHA-256. AIFEC se distribuye bajo GNU AGPL v3 con los términos adicionales de origen de `LICENSE.md`.
+
+## Navegación, correo y cuenta
+
 - **Página siguiente pintada antes del clic** (prerender): al señalar un enlace el navegador la descarga y la monta, y al pulsar aparece al momento. El consentimiento, la medición y «seguir comprando» esperan a que se abra. Al volver con «atrás» se ponen al día el carrito, la cuenta y el aviso de cookies. Se apaga en Ajustes › Rendimiento.
 - **Baja de correos publicitarios** (`/baja`): enlace en el pie de los correos y cabecera de baja con un clic en los de publicidad. Deja de enviar ofertas, recordatorios de carrito y peticiones de opinión; los de pedidos y cuenta siguen llegando. La tienda recibe un aviso y las bajas se ven en Correo › Bajas.
 - **Borrar mis datos** (`/borrar-mis-datos`): también para quien compró como invitado, con enlace de confirmación. Se conserva lo que obliga la ley (pedidos cobrados y facturas) y la tienda recibe un aviso.
@@ -137,7 +158,7 @@ El asistente de compras incorpora consultas sobre fichas y destinos, búsqueda g
 - **Pago declarado:** el perfil de UCP (`payment_handlers`), el descubrimiento de ACP y `/.well-known/aifec.json` dicen qué formas de pago tiene encendidas la caja y que paga siempre la persona en ella, sin ningún dato de las pasarelas.
 - **Feeds y llms-full.txt en páginas:** los feeds JSON (`openai.json`, `products.json`) se reparten en páginas de menos de 80 KB con `?page=N`, cabecera `Link` y `/feeds/index.json`; el feed entero con `?all=1` y `google.xml` no se trocea. `llms-full.txt` y el feed de ACP (`?page=`) también. Se anuncian en llms.txt, `aifec.json` y `ard.json`.
 - **Precio doble:** base sin impuestos y total con ellos, con divisa, tipo y país, en la ficha, en la versión en texto, en la API, en MCP y en los feeds.
-- **Datos mercantiles:** el NIF-IVA se valida con formato VIES y sale así en `Organization`; entidad de resolución extrajudicial de litigios y hoja de reclamaciones en las páginas legales (la plataforma ODR europea cerró en julio de 2025: no se enlaza); el teléfono se valida.
+- **Datos mercantiles:** se comprueba el formato VIES del NIF-IVA y sale así en `Organization`; entidad de resolución extrajudicial de litigios y hoja de reclamaciones en las páginas legales (la plataforma ODR europea cerró en julio de 2025: no se enlaza); se comprueba el teléfono.
 - **Compra con enlaces documentada:** cada campo de cada paso (tipo, obligatorio, ejemplo con datos inventados) y los códigos de error, en la propia página, en OpenAPI y en llms.txt.
 - **Panel:** una columna lateral con su propio formulario («Proponer con IA») ya no rompe Guardar, Guardar y cerrar y Borrar.
 
@@ -151,7 +172,7 @@ El asistente de compras incorpora consultas sobre fichas y destinos, búsqueda g
 - El FTPS del ERP comprueba el certificado (autoridad conocida o huella fijada en el perfil); el FTP sin cifrar se rotula como tal.
 - Un `lang/es.php` de un plugin con código no se ejecuta al validarlo.
 - La IA exige además el permiso de lo que escribe (`catalog.edit`, `content.edit`); la vista previa del ERP y la búsqueda de menús respetan sus permisos.
-- Ninguna dirección deja una barra invertida que lea el navegador como otra web (redirecciones, selector de idioma); `robots.txt` ya no publica la dirección escondida del panel; «Compra con enlaces» solo acepta un `cart` con forma de carrito.
+- Ninguna dirección deja una barra invertida que lea el navegador como otra web (redirecciones, selector de idioma); `robots.txt` ya no revela la dirección escondida del panel; «Compra con enlaces» solo acepta un `cart` con forma de carrito.
 
 ---
 

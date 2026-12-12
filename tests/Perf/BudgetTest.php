@@ -147,7 +147,8 @@ $request->secure = true;
 $app->boot();
 $boot = count(get_included_files()) - $before;
 $response = $app->handle($request);
-echo json_encode(['status' => $response->status, 'boot' => $boot, 'total' => count(get_included_files()) - $before]);
+echo json_encode(['status' => $response->status, 'boot' => $boot, 'total' => count(get_included_files()) - $before,
+    'product_admin' => class_exists(\Aifec\Modules\Catalog\Admin\ProductAdmin::class, false)]);
 PHP;
     file_put_contents($dir . '/child.php', $script);
     // Medido + 10 %: [ficheros del arranque, ficheros de la petición entera].
@@ -161,6 +162,7 @@ PHP;
         $result = json_decode(trim($out), true);
         check(is_array($result) && isset($result['status'], $result['boot'], $result['total']), 'el proceso hijo contesta (' . substr($out, 0, 300) . ')');
         same(200, $result['status'], $uri);
+        same(false, $result['product_admin'], $uri . ' no carga el panel de productos');
         if ($result['boot'] > $max[0] || $result['total'] > $max[1]) {
             $over[] = $uri . ': arranque ' . $result['boot'] . ' ficheros (máximo ' . $max[0] . '), petición entera ' . $result['total'] . ' (máximo ' . $max[1] . ')';
         }
