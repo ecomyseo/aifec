@@ -30,12 +30,10 @@ return static function (App $app): void {
         return $dl()->head()->render();
     });
 
-    // Con algún destino en el navegador (GTM, Google, Meta, TikTok, Microsoft) la política de contenido deja de limitar los
-    // guiones: los suyos escriben y cargan otros. Sin ninguno (o midiendo solo desde el servidor) la política sigue estricta.
-    // El panel y el acceso a la cuenta no se relajan nunca.
+    // Los destinos registrados no deben abrir la ejecución de cualquier guion en la tienda.
     $app->hooks()->filter('csp', static function ($csp, $request = null) use ($dl) {
-        if ($csp instanceof \Aifec\Kernel\Csp && $dl()->head()->hasLoaders() && !$dl()->head()->isProtected($request instanceof \Aifec\Kernel\Request ? $request : null)) {
-            $csp->relax();
+        if ($csp instanceof \Aifec\Kernel\Csp && !$dl()->head()->isProtected($request instanceof \Aifec\Kernel\Request ? $request : null)) {
+            $dl()->head()->addCsp($csp);
         }
 
         return $csp;

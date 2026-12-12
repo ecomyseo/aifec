@@ -137,6 +137,18 @@ test('una dirección que no existe se apunta con su contador, su última vez y s
     same(1, (int) $app->db()->value('SELECT COUNT(*) FROM {not_found}'));
 });
 
+test('los registros de páginas no encontradas conservan el texto válido sin cortar una tilde', function (): void {
+    $app = cmsApp();
+    $web = new TestClient($app);
+    $prefix = str_pad('https://buscador.test/', 190, 'a');
+    $web->get('/referencia-larga', ['referer' => $prefix . 'ñandú']);
+    same($prefix . 'ñ', $app->db()->value("SELECT referer FROM {not_found} WHERE path = 'referencia-larga'"));
+    $web->get('/referencia-invalida', ['referer' => "https://buscador.test/\xC3"]);
+    same(null, $app->db()->value("SELECT referer FROM {not_found} WHERE path = 'referencia-invalida'"));
+    $web->get("/ruta-\xC3");
+    same(2, (int) $app->db()->value('SELECT COUNT(*) FROM {not_found}'));
+});
+
 test('solo se apuntan las peticiones de lectura y las direcciones que caben', function (): void {
     $app = cmsApp();
     $web = new TestClient($app);

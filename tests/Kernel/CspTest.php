@@ -173,7 +173,7 @@ test('el panel lleva la política y su guion del tema claro u oscuro tiene su hu
     }
 });
 
-test('con una etiqueta de medición en el navegador la política se relaja sola; midiendo solo desde el servidor sigue estricta', function (): void {
+test('la medición usa huellas y orígenes concretos sin relajar la política', function (): void {
     $strict = dlApp();
     $r = (new TestClient($strict))->get('/');
     same(false, in_array("'unsafe-inline'", cspParse($r)['script-src'], true), 'sin destinos en el navegador');
@@ -182,11 +182,11 @@ test('con una etiqueta de medición en el navegador la política se relaja sola;
     $tags = dlApp(['settings' => ['datalayer.ga4_id' => 'G-ABCDEF1234']]);
     $r = (new TestClient($tags))->get('/');
     $csp = cspParse($r);
-    same(true, in_array("'unsafe-inline'", $csp['script-src'], true), 'con GA4 los guiones no se limitan');
-    same(true, in_array('https:', $csp['script-src'], true));
-    same(0, count(array_filter($csp['script-src'], static function (string $s): bool {
-        return strpos($s, "'sha256-") === 0;
-    })), 'sin huellas: con una, el navegador ignoraría unsafe-inline');
+    same(false, in_array("'unsafe-inline'", $csp['script-src'], true));
+    same(false, in_array('https:', $csp['script-src'], true));
+    same(true, in_array('https://www.googletagmanager.com', $csp['script-src'], true));
+    same(false, in_array('https://connect.facebook.net', $csp['script-src'], true));
+    cspCovers($r, 'portada con GA4');
     same(["'none'"], $csp['object-src'], 'lo demás sigue en pie');
 });
 

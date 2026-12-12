@@ -171,3 +171,18 @@ test('el propio correo y contraseña por la pantalla del equipo piden la contras
         notContains('$2y$', $body, $path);
     }
 });
+
+test('al cambiar el correo de otra cuenta se cierran sus sesiones, sin expulsar al administrador', function (): void {
+    $app = testApp();
+    $boss = adminClient($app, 'admin');
+    $editor = adminClient($app, 'editor');
+    $id = (int) $app->db()->value("SELECT id FROM {users} WHERE email = 'editor@tienda.test'");
+    same(200, $editor->get('/admin')->status);
+    same(302, teSaveUser($boss, $id, ['name' => 'Luz', 'email' => 'editor@tienda.test'])->status);
+    same(200, $editor->get('/admin')->status);
+    same(302, teSaveUser($boss, $id, ['name' => 'Luz', 'email' => 'nuevo@tienda.test'])->status);
+    same('nuevo@tienda.test', $app->db()->value('SELECT email FROM {users} WHERE id = ?', [$id]));
+    same(0, (int) $app->db()->value("SELECT COUNT(*) FROM {sessions} WHERE guard = 'admin' AND user_id = ?", [$id]));
+    same(302, $editor->get('/admin')->status);
+    same(200, $boss->get('/admin')->status);
+});

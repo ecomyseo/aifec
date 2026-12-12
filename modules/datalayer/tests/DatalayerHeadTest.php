@@ -53,6 +53,10 @@ test('cada destino sale como text/plain con su categoría: el navegador no ejecu
     }
     preg_match_all('#<script([^>]*)>#', $head, $tags);
     foreach ($tags[1] as $attrs) {
+        // Las reglas de precarga del navegador son datos JSON del tema.
+        if (trim($attrs) === 'type="speculationrules"') {
+            continue;
+        }
         if (strpos($attrs, 'application/json') !== false || strpos($attrs, 'datalayer.js') !== false || strpos($attrs, 'consent.js') !== false || strpos($attrs, '/assets/') !== false || trim($attrs) === '') {
             continue;
         }
@@ -193,7 +197,18 @@ test('el panel y el acceso a la cuenta conservan la política estricta y no carg
         return [$m[1], $response->body];
     };
     [$shop, $body] = $scripts('/');
-    contains("'unsafe-inline'", $shop, 'el escaparate sigue admitiendo las etiquetas');
+    notContains("'unsafe-inline'", $shop);
+    same(false, in_array('https:', explode(' ', $shop), true));
+    foreach (['www.googletagmanager.com', 'connect.facebook.net', 'analytics.tiktok.com', 'bat.bing.com'] as $domain) {
+        contains('https://' . $domain, $shop);
+    }
+    preg_match_all('~<script type="text/plain" data-consent="[^"]+"[^>]*>(.*?)</script>~is', $body, $tags);
+    check(count($tags[1]) >= 5, 'hay etiquetas de medición a la espera del consentimiento');
+    foreach ($tags[1] as $code) {
+        if ($code !== '') {
+            contains(\Aifec\Kernel\Csp::hash($code), $shop);
+        }
+    }
     contains('googletagmanager.com', $body);
     foreach (['/admin/login', '/admin/forgot', '/mi-cuenta/entrar', '/mi-cuenta/registro', '/mi-cuenta/recuperar'] as $path) {
         [$policy, $page] = $scripts($path);

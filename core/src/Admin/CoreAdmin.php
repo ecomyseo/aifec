@@ -126,7 +126,7 @@ final class CoreAdmin
     }
 
     /**
-     * Si cambia la contraseña, el papel o se le quita el acceso, sus sesiones abiertas dejan de valer.
+     * Si cambia el correo de acceso, la contraseña, el papel o se le quita el acceso, sus sesiones abiertas dejan de valer.
      *
      * @param array<string,mixed>      $values
      * @param array<string,mixed>|null $current
@@ -136,7 +136,8 @@ final class CoreAdmin
         if ($current === null || $id === $app->auth()->adminId()) {
             return;
         }
-        if (isset($values['password']) || empty($values['active']) || (string) $values['role'] !== (string) $current['role']) {
+        if (isset($values['password']) || empty($values['active']) || (string) $values['role'] !== (string) $current['role']
+            || strcasecmp((string) $values['email'], (string) $current['email']) !== 0) {
             $app->db()->delete('sessions', ['guard' => 'admin', 'user_id' => $id]);
         }
     }

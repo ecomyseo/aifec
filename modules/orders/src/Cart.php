@@ -1237,6 +1237,7 @@ final class Cart
         // Envío.
         $options = [];
         $chosen = null;
+        $postcodeRequired = false;
         $shipping = null;
         if ($needsShipping && $app->has('shipping')) {
             $options = $app->service('shipping')->options(['weight' => $weight, 'items_total' => $itemsTotal, 'qty' => $shipQty, 'needs_shipping' => true, 'lines' => $shipLines], $destination);
@@ -1258,6 +1259,8 @@ final class Cart
                 }
             }
             if ($chosen === null) {
+                // Una cotización previa no guarda el destino en el carrito.
+                $postcodeRequired = $destination['country'] === 'ES' && !Front\CartPage::destinationKnown($destination);
                 $problems[] = t('We cannot deliver to this destination');
             } else {
                 $classId = isset($chosen['tax_class_id']) && $chosen['tax_class_id'] !== null ? (int) $chosen['tax_class_id'] : null;
@@ -1288,6 +1291,7 @@ final class Cart
             'needs_shipping' => $needsShipping,
             'weight' => $weight,
             'shipping_options' => $options,
+            'shipping_postcode_required' => $postcodeRequired,
             'carrier_id' => $chosen !== null ? (int) $chosen['carrier_id'] : null,
             'payment_methods' => [],
             'payment_method' => null,

@@ -49,7 +49,7 @@ final class Redirects
             return $later;
         }
         $path = self::normalize($request->path);
-        if ($path === '' || strlen($path) > 191) {
+        if ($path === '' || strlen($path) > 191 || preg_match('//u', $path) !== 1) {
             return null;
         }
         $db = $app->db();
@@ -128,7 +128,8 @@ final class Redirects
         $db = $app->db();
         $now = $app->clock()->sql();
         $referer = trim((string) $request->header('referer', ''));
-        $referer = $referer !== '' ? substr($referer, 0, 191) : null;
+        // La columna admite 191 caracteres. No partir una secuencia UTF-8 ni guardar bytes inválidos.
+        $referer = preg_match('/\A.{1,191}/us', $referer, $match) === 1 ? $match[0] : null;
 
         $row = $db->row('SELECT path FROM {not_found} WHERE path = ?', [$path]);
         if ($row !== null) {

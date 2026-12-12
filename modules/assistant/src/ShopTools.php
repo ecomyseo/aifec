@@ -674,7 +674,7 @@ final class ShopTools
     /** ¿Pide lo más barato? («barata», «el más barato», «cheapest»): el orden por precio manda. */
     public static function wantsCheapest(string $text): bool
     {
-        return preg_match('/\b(?:barat[oa]s?|mas barat[oa]s?|economic[oa]s?|cheap|cheaper|cheapest|lowest price|menor precio|precio mas bajo)\b/', RuleBrain::norm($text)) === 1;
+        return preg_match('/\b(?:barat[oa]s?|m[aá]s barat[oa]s?|economic[oa]s?|cheap|cheaper|cheapest|lowest price|menor precio|precio m[aá]s bajo)\b/', RuleBrain::norm($text)) === 1;
     }
 
     private static function rank(string $kind): int
@@ -738,7 +738,15 @@ final class ShopTools
     {
         $app = $this->app;
         $lang = $app->lang();
-        $found = $app->service('search')->ask($q, ['lang' => $lang, 'limit' => $limit, 'ai' => $ai]);
+        // Los límites de compra se aplican al catálogo antes de contar y recortar candidatos.
+        $options = ['lang' => $lang, 'limit' => $limit, 'ai' => $ai];
+        if (!empty($in['max_price_cents'])) {
+            $options['max_price_cents'] = (int) $in['max_price_cents'];
+        }
+        if (!empty($in['in_stock_only'])) {
+            $options['in_stock_only'] = true;
+        }
+        $found = $app->service('search')->ask($q, $options);
         $found = is_array($found) ? $found : [];
         $kind = isset($found['answer_kind']) ? (string) $found['answer_kind'] : 'none';
         $out = ['query' => $q, 'total' => 0, 'items' => [], 'answer_kind' => 'none'];
@@ -2004,7 +2012,7 @@ final class ShopTools
             return ['error' => t('The cart is not available')];
         }
 
-        return $this->cartData($cart->summary());
+        return $this->cartData($this->cartForAssistant($cart->summary()));
     }
 
     /**
@@ -2096,7 +2104,7 @@ final class ShopTools
         if ($cart === null || !method_exists($cart, 'summary')) {
             return ['error' => t('The cart is not available')];
         }
-        $summary = $cart->summary();
+        $summary = $this->cartForAssistant($cart->summary());
         if (!isset($summary['count']) || (int) $summary['count'] < 1) {
             return ['error' => t('The cart is empty')];
         }
@@ -2111,6 +2119,16 @@ final class ShopTools
         }
 
         return $out;
+    }
+
+    /** @param array<string,mixed> $summary @return array<string,mixed> */
+    private function cartForAssistant(array $summary): array
+    {
+        if (!empty($summary['shipping_postcode_required']) && !empty($summary['problems'])) {
+            $summary['problems'] = array_values(array_diff($summary['problems'], [t('We cannot deliver to this destination')]));
+        }
+
+        return $summary;
     }
 
     // ------------------------------------------------------------------ pedidos
@@ -2195,6 +2213,11 @@ final class ShopTools
             'total_cents' => $total,
             'items_total_cents' => $items,
         ];
+        if (!empty($summary['shipping_postcode_required'])) {
+            $out['shipping_status'] = 'postcode_required';
+            $out['shipping_note'] = t('Enter the postcode');
+            $out['missing_fields'] = ['postcode'];
+        }
         if ($short) {
             return ['cart' => $out];
         }

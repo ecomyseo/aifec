@@ -615,6 +615,11 @@ final class Ask
         }
         $catalog = $this->app->service('catalog');
         $query = $this->catalogQuery($plan, $visitor);
+        // Mantener también el mínimo y el máximo expresados en la frase del comprador.
+        if (isset($visitor['max_price_cents'])) {
+            $max = $this->written((int) $visitor['max_price_cents']);
+            $query['price_max'] = isset($query['price_max']) ? min((int) $query['price_max'], $max) : $max;
+        }
         $listing = $catalog->listing($query);
         if ($this->ratingSort($plan, $visitor)) {
             $items = $listing['items'];
@@ -729,7 +734,8 @@ final class Ask
             $other['lang'] = $plan['lang'];
             $other['ai'] = false;
             // Sin «dejar el texto»: quitar un filtro no es dar por buena una frase cuyas palabras no aparecen en ningún sitio.
-            $result = $this->execute($other, ['per_page' => self::SIMILAR, 'facets' => false], false);
+            $constraints = array_intersect_key($visitor, ['max_price_cents' => true, 'in_stock' => true]);
+            $result = $this->execute($other, ['per_page' => self::SIMILAR, 'facets' => false] + $constraints, false);
             if ($result['found'] && ($best === null || (int) $result['listing']['total'] > $best['total'])) {
                 $best = [
                     'key' => (string) $filter['key'], 'label' => (string) $filter['label'], 'remove_query' => (string) $filter['remove_query'],
@@ -770,9 +776,16 @@ final class Ask
         // Una pregunta sobre la tienda («¿cuánto tarda el envío?») se contesta con los datos de la tienda: no se gasta IA en ella.
         $allowAi = $allowAi && $shop === null;
         $plan = $this->plan($searched, $lang, $allowAi, $live);
+        $visitor = ['per_page' => $limit, 'page' => 1, 'facets' => false];
+        if (isset($options['max_price_cents']) && (int) $options['max_price_cents'] > 0) {
+            $visitor['max_price_cents'] = (int) $options['max_price_cents'];
+        }
+        if (!empty($options['in_stock_only'])) {
+            $visitor['in_stock'] = true;
+        }
         $run = $query === ''
             ? ['plan' => $plan, 'listing' => null, 'text' => null, 'found' => false, 'relaxed' => null, 'related' => null, 'dropped' => '']
-            : $this->run($plan, ['per_page' => $limit, 'page' => 1, 'facets' => false], $allowAi, $live);
+            : $this->run($plan, $visitor, $allowAi, $live);
         $plan = $run['plan'];
         $listing = $run['listing'];
         $total = $run['found'] ? (int) $listing['total'] : 0;

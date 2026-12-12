@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Aifec\Modules\Datalayer;
 
 use Aifec\Kernel\App;
+use Aifec\Kernel\Csp;
 use Aifec\Kernel\Request;
 use Aifec\Kernel\VisitLog;
 use Aifec\Modules\Consent\ConsentService;
@@ -121,12 +122,58 @@ final class Head
     }
 
     /**
-     * ¿Se pinta en las páginas algún guion de un destino (GTM, Google, Meta, TikTok, Microsoft)? Esos guiones escriben y cargan
-     * los suyos, y con una política de contenido estricta no funcionarían: quien pregunta es el filtro «csp».
+     * ¿Se pinta en las páginas algún guion de medición?
      */
     public function hasLoaders(): bool
     {
         return $this->config->enabled() && $this->loaders() !== '';
+    }
+
+    /**
+     * Autoriza únicamente los cargadores propios, incluso cuando consent.js los active después.
+     * Las etiquetas adicionales del comercio pueden declarar sus orígenes mediante el filtro csp.
+     */
+    public function addCsp(Csp $csp): void
+    {
+        $c = $this->config;
+        if (!$c->enabled() || $this->app->site()->isDemo()) {
+            return;
+        }
+        // Solo el HTML generado aquí a partir de los ajustes del comercio, nunca el cuerpo de la respuesta.
+        $html = $this->loaders();
+        if ($html === '') {
+            return;
+        }
+        if (preg_match_all('~<script\b[^>]*>(.*?)</script>~is', $html, $matches)) {
+            foreach ($matches[1] as $content) {
+                if ($content !== '') {
+                    $csp->inline(str_replace(["\r\n", "\r"], "\n", $content));
+                }
+            }
+        }
+        $gtm = $c->gtm() !== '';
+        if ($gtm || $c->ga4() !== '' || $c->adsId() !== '') {
+            $csp->add('script-src', 'https://www.googletagmanager.com');
+            $csp->add('connect-src', 'https://*.googletagmanager.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://*.g.doubleclick.net', 'https://www.google.com');
+            $csp->add('frame-src', 'https://www.googletagmanager.com');
+        }
+        if ($gtm || $c->adsId() !== '') {
+            $csp->add('script-src', 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net', 'https://www.google.com');
+            $csp->add('connect-src', 'https://www.googleadservices.com', 'https://google.com', 'https://*.google.com', 'https://*.google.es', 'https://*.doubleclick.net');
+            $csp->add('frame-src', 'https://*.doubleclick.net');
+        }
+        if ($c->metaPixel() !== '') {
+            $csp->add('script-src', 'https://connect.facebook.net');
+            $csp->add('connect-src', 'https://www.facebook.com', 'https://connect.facebook.net');
+        }
+        if ($c->tiktok() !== '') {
+            $csp->add('script-src', 'https://analytics.tiktok.com');
+            $csp->add('connect-src', 'https://*.tiktok.com');
+        }
+        if ($c->uet() !== '') {
+            $csp->add('script-src', 'https://bat.bing.com');
+            $csp->add('connect-src', 'https://bat.bing.com');
+        }
     }
 
     /**
