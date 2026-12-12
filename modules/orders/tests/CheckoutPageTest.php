@@ -370,8 +370,8 @@ test('la caja solo carga lo que usa: su guion y su hoja de estilos, y solo en la
     $page = $web->get('/finalizar-compra')->body;
     same(1, substr_count($page, 'js/checkout.js'), 'un solo guion de la caja');
     same(1, substr_count($page, 'css/checkout.css'), 'una sola hoja de la caja');
-    check(preg_match('#<link rel="stylesheet" href="[^"]*/assets/t/base/[^"]*/css/checkout\.css">#', $page) === 1, 'la hoja va en la cabecera');
-    check(preg_match('#<script src="[^"]*/assets/t/base/[^"]*/js/checkout\.js" defer></script>#', $page) === 1, 'el guion va con defer');
+    check(preg_match('#<link rel="stylesheet" href="[^"]*/assets/t/base/[^"]*/css/checkout\.css\?v=[0-9a-f]{12}">#', $page) === 1, 'la hoja va en la cabecera');
+    check(preg_match('#<script src="[^"]*/assets/t/base/[^"]*/js/checkout\.js\?v=[0-9a-f]{12}" defer></script>#', $page) === 1, 'el guion va con defer');
     foreach (['/carrito', '/'] as $other) {
         $body = $web->get($other)->body;
         notContains('checkout.js', $body, 'el guion no se carga en ' . $other);

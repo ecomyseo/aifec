@@ -28,8 +28,15 @@
 declare(strict_types=1);
 
 $this->layout('layout', ['page' => $page]);
-$this->push('styles', '<link rel="stylesheet" href="' . e(app()->url()->asset('t', 'base', 'css/checkout.css')) . '">');
-$this->push('scripts', '<script src="' . e(app()->url()->asset('t', 'base', 'js/checkout.js')) . '" defer></script>');
+// La caja también puede actualizarse sin reconstruir el resto del tema.
+$af_asset = static function (string $path): string {
+    $file = \Aifec\Autoload::root() . '/themes/base/assets/' . $path;
+    $version = is_file($file) ? substr((string) hash_file('sha256', $file), 0, 12) : '';
+
+    return app()->url()->asset('t', 'base', $path) . ($version !== '' ? '?v=' . $version : '');
+};
+$this->push('styles', '<link rel="stylesheet" href="' . e($af_asset('css/checkout.css')) . '">');
+$this->push('scripts', '<script src="' . e($af_asset('js/checkout.js')) . '" defer></script>');
 if ($c['voice'] !== 'off') {
     $this->push('scripts', '<script src="' . e(app()->url()->asset('t', 'base', 'js/checkout-voice.js')) . '" defer></script>');
 }
